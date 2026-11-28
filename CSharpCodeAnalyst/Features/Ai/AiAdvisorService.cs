@@ -9,19 +9,15 @@ namespace CSharpCodeAnalyst.Features.Ai;
 /// </summary>
 public class AiAdvisorService
 {
-    private readonly AiClient _client = new();
-
     public async Task<string> GetCycleAdviceAsync(
         CycleGroup cycleGroup,
-        string endpoint,
-        string apiKey,
-        string model,
+        IAiClient client,
         CancellationToken cancellationToken = default)
     {
         var level = GetCycleLevel(cycleGroup.CodeGraph);
         var serialized = CodeGraphSerializer.Serialize(cycleGroup.CodeGraph);
         var prompt = BuildCyclePrompt(level, serialized);
-        return await _client.SendAsync(endpoint, apiKey, model, prompt, cancellationToken);
+        return await client.SendAsync(prompt, cancellationToken);
     }
 
     private static string GetCycleLevel(CodeGraph.Graph.CodeGraph cycleGraph)

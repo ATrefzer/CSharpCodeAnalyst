@@ -2,6 +2,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using CSharpCodeAnalyst.CodeParser.Parser.Config;
+using CSharpCodeAnalyst.Features.Ai;
 using CSharpCodeAnalyst.Resources;
 using CSharpCodeAnalyst.Shared.Services;
 
@@ -35,6 +36,13 @@ public partial class SettingsDialog
 
         SelectComboBoxItemByTag(PreferredEditorComboBox, UserPreferences.PreferredEditor?.ToString() ?? "Auto");
 
+        var provider = UserPreferences.ResolveAiProvider(AiCredentialStorage.HasApiKey());
+        SelectComboBoxItemByTag(AiProviderComboBox, provider.ToString());
+        UpdateAiProviderPanels();
+
+        CopilotModelTextBox.Text = UserPreferences.CopilotModel;
+        CopilotPathTextBox.Text = UserPreferences.CopilotExecutablePath;
+
         AiEndpointTextBox.Text = UserPreferences.AiEndpoint;
         AiModelTextBox.Text = UserPreferences.AiModel;
         if (AiCredentialStorage.HasApiKey())
@@ -65,6 +73,11 @@ public partial class SettingsDialog
         UserPreferences.PreferredEditor =
             Enum.TryParse<EditorType>(selectedEditorTag, out var editor) ? editor : null;
 
+        var selectedProviderTag = (AiProviderComboBox.SelectedItem as ComboBoxItem)?.Tag as string;
+        UserPreferences.AiProvider = Enum.TryParse<AiProvider>(selectedProviderTag, out var provider) ? provider : AiProvider.CopilotCli;
+        UserPreferences.CopilotModel = CopilotModelTextBox.Text.Trim();
+        UserPreferences.CopilotExecutablePath = CopilotPathTextBox.Text.Trim().Trim('"');
+
         UserPreferences.AiEndpoint = AiEndpointTextBox.Text.Trim();
         UserPreferences.AiModel = AiModelTextBox.Text.Trim();
 
@@ -81,8 +94,26 @@ public partial class SettingsDialog
         AppSettings = new AppSettings();
         UserPreferences.AiEndpoint = UserPreferences.DefaultAiEndpoint;
         UserPreferences.AiModel = UserPreferences.DefaultAiModel;
+        UserPreferences.AiProvider = AiProvider.CopilotCli;
+        UserPreferences.CopilotModel = string.Empty;
+        UserPreferences.CopilotExecutablePath = string.Empty;
         UserPreferences.PreferredEditor = null;
         LoadSettingsToUi();
+    }
+
+    private void AiProviderComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        UpdateAiProviderPanels();
+    }
+
+    /// <summary>
+    ///     Shows only the fields of the selected provider: the Copilot CLI needs neither endpoint nor key.
+    /// </summary>
+    private void UpdateAiProviderPanels()
+    {
+        var isCopilot = (AiProviderComboBox.SelectedItem as ComboBoxItem)?.Tag as string != nameof(AiProvider.HttpEndpoint);
+        CopilotSettingsPanel.Visibility = isCopilot ? Visibility.Visible : Visibility.Collapsed;
+        HttpSettingsPanel.Visibility = isCopilot ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private static void SelectComboBoxItemByTag(ComboBox comboBox, string tag)
@@ -103,6 +134,13 @@ public partial class SettingsDialog
         {
             MessageBox.Show(Strings.InvalidFilter_Message, Strings.InvalidFilter_Title, MessageBoxButton.OK,
                 MessageBoxImage.Error);
+            return;
+        }
+
+        if (!CopilotCliAiClient.IsValidModelName(CopilotModelTextBox.Text))
+        {
+            MessageBox.Show(string.Format(Strings.AiAdvisor_CopilotInvalidModel, CopilotModelTextBox.Text.Trim()),
+                Strings.Settings_AiAdvisor, MessageBoxButton.OK, MessageBoxImage.Error);
             return;
         }
 

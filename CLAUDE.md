@@ -138,7 +138,11 @@ Dart has no namespaces, so the hierarchy is derived (assembly = package, namespa
 `TestSuiteDart/` is the fixture package (the Dart counterpart of `TestSuite/`), dependency-free so it resolves offline. Its mapping is pinned in two halves: `DartFixtureApprovalTests` asserts against the recorded extractor output in `Tests/TestData/dart-fixture-graph.json` and runs without a Dart SDK, while `DartFixtureRecordingTests` (`[Explicit]`) re-runs the extractor and compares. **After changing `DartExtractor`, run `RecordedGraphIsUpToDate`, then `ReRecordTheGraph`, then update the expectations.** `DartImportEndToEndTests` is a separate `[Explicit]` test against an arbitrary project via `CSCA_DART_TEST_PROJECT`.
 
 ### AI Advisor
-`Features/Ai/AiClient.cs` talks to any OpenAI-compatible endpoint (including Anthropic, Ollama). Credentials are stored via `Configuration/AiCredentialStorage`. The service is stateless and is invoked from the cycle-group UI to summarize a cycle.
+`AiAdvisorService` builds the prompt and hands it to an `IAiClient`; `AiClientFactory` picks the implementation from `UserPreferences.AiProvider` (all in `Features/Ai/`). The service is stateless and is invoked from the cycle-group UI to summarize a cycle.
+
+- `HttpAiClient` talks to any OpenAI-compatible endpoint (including Anthropic, Ollama). Credentials are stored via `Configuration/AiCredentialStorage`.
+- `CopilotCliAiClient` runs the locally installed **GitHub Copilot CLI** as a process instead — no endpoint, no key, the CLI's own login. The prompt goes through **stdin** (command-line limit), the answer is read from `--output-format json` events (the text output loses the Markdown), tools are disabled, the working directory is an empty temp folder, and `GITHUB_TOKEN`/`GH_TOKEN` are removed from the child's environment because the CLI would prefer them over its login. The prompt is wrapped in a prefix/suffix because Copilot's own system prompt asks for short chat replies. Keep the flags in sync with the user's tested reference implementation (`utils/call_llm.py` on branch `feature/copilot-cli` of `ATrefzer/PocketFlow-Tutorial-Codebase-Knowledge`). Process start goes through `ProcessRunner` (`StandardInput`, `Encoding`, `RemovedEnvironmentVariables`).
+- **Default provider:** `AiProvider` is nullable. Null (never chosen) resolves to the Copilot CLI — unless an API key is stored, which marks a user who configured an endpoint before the option existed (`UserPreferences.ResolveAiProvider`).
 
 ### MCP server
 

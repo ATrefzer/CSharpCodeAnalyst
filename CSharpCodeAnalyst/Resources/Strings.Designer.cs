@@ -161,7 +161,160 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to No AI endpoint configured. Please open Settings and enter your API endpoint and key..
+        ///   Looks up a localized string similar to Provider.
+        /// </summary>
+        public static string Settings_AiProvider {
+            get {
+                return ResourceManager.GetString("Settings_AiProvider", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to How the AI advisor reaches a model: the GitHub Copilot CLI installed on this machine, or an HTTP endpoint with an API key..
+        /// </summary>
+        public static string Settings_AiProvider_Tooltip {
+            get {
+                return ResourceManager.GetString("Settings_AiProvider_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to GitHub Copilot CLI (no API key needed).
+        /// </summary>
+        public static string Settings_AiProvider_CopilotCli {
+            get {
+                return ResourceManager.GetString("Settings_AiProvider_CopilotCli", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to API endpoint (Anthropic or OpenAI-compatible).
+        /// </summary>
+        public static string Settings_AiProvider_HttpEndpoint {
+            get {
+                return ResourceManager.GetString("Settings_AiProvider_HttpEndpoint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Runs the GitHub Copilot CLI installed on this machine with the account logged in to it. Run 'copilot login' once in a terminal. Every request consumes Copilot premium requests..
+        /// </summary>
+        public static string Settings_Copilot_Hint {
+            get {
+                return ResourceManager.GetString("Settings_Copilot_Hint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Model (optional).
+        /// </summary>
+        public static string Settings_CopilotModel {
+            get {
+                return ResourceManager.GetString("Settings_CopilotModel", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Model the Copilot CLI should use, e.g. claude-sonnet-5.5. Leave empty to use the default model of the CLI. Which models are available depends on your Copilot plan and policies..
+        /// </summary>
+        public static string Settings_CopilotModel_Tooltip {
+            get {
+                return ResourceManager.GetString("Settings_CopilotModel_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Copilot CLI executable (optional).
+        /// </summary>
+        public static string Settings_CopilotPath {
+            get {
+                return ResourceManager.GetString("Settings_CopilotPath", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Full path to the copilot executable. Leave empty to look up 'copilot' on the PATH..
+        /// </summary>
+        public static string Settings_CopilotPath_Tooltip {
+            get {
+                return ResourceManager.GetString("Settings_CopilotPath_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to GitHub Copilot CLI not found ({0}). Install it (e.g. 'winget install GitHub.Copilot' or 'npm install -g @github/copilot') and run 'copilot login' once, or set the path to the executable in Settings..
+        /// </summary>
+        public static string AiAdvisor_CopilotNotFound {
+            get {
+                return ResourceManager.GetString("AiAdvisor_CopilotNotFound", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Invalid Copilot model name '{0}'. Use only letters, digits and the characters . - _ :.
+        /// </summary>
+        public static string AiAdvisor_CopilotInvalidModel {
+            get {
+                return ResourceManager.GetString("AiAdvisor_CopilotInvalidModel", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to GitHub Copilot CLI did not answer within {0} minutes..
+        /// </summary>
+        public static string AiAdvisor_CopilotTimeout {
+            get {
+                return ResourceManager.GetString("AiAdvisor_CopilotTimeout", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to GitHub Copilot CLI could not be started ({0}): {1}.
+        /// </summary>
+        public static string AiAdvisor_CopilotStartFailed {
+            get {
+                return ResourceManager.GetString("AiAdvisor_CopilotStartFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to GitHub Copilot CLI failed (exit code {0}): {1}.
+        /// </summary>
+        public static string AiAdvisor_CopilotFailed {
+            get {
+                return ResourceManager.GetString("AiAdvisor_CopilotFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to no answer received.
+        /// </summary>
+        public static string AiAdvisor_CopilotNoAnswer {
+            get {
+                return ResourceManager.GetString("AiAdvisor_CopilotNoAnswer", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Unknown error.
+        /// </summary>
+        public static string AiAdvisor_CopilotUnknownError {
+            get {
+                return ResourceManager.GetString("AiAdvisor_CopilotUnknownError", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Run 'copilot login' in a terminal or set COPILOT_GITHUB_TOKEN. GITHUB_TOKEN and GH_TOKEN are not passed on to Copilot..
+        /// </summary>
+        public static string AiAdvisor_CopilotLoginHint {
+            get {
+                return ResourceManager.GetString("AiAdvisor_CopilotLoginHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No AI endpoint configured. Please open Settings and enter your API endpoint and key, or choose the GitHub Copilot CLI as provider..
         /// </summary>
         public static string AiAdvisor_NoEndpoint {
             get {

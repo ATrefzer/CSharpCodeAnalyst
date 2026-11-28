@@ -34,6 +34,22 @@ public class UserPreferences
     public string AiModel { get; set; } = DefaultAiModel;
 
     /// <summary>
+    ///     How the AI advisor reaches a model. Null means the user never chose - see
+    ///     <see cref="ResolveAiProvider" />.
+    /// </summary>
+    public AiProvider? AiProvider { get; set; }
+
+    /// <summary>
+    ///     Model for the GitHub Copilot CLI. Empty lets the CLI use its default model.
+    /// </summary>
+    public string CopilotModel { get; set; } = string.Empty;
+
+    /// <summary>
+    ///     Path to the GitHub Copilot CLI. Empty looks up "copilot" on the PATH.
+    /// </summary>
+    public string CopilotExecutablePath { get; set; } = string.Empty;
+
+    /// <summary>
     ///     Editor to use for "jump to code". Null means auto-detect (the pre-existing behavior):
     ///     the first installed editor from <see cref="SourceLocationNavigator" />'s built-in
     ///     preference order.
@@ -76,6 +92,16 @@ public class UserPreferences
         return new UserPreferences(settingsPath);
     }
 
+    /// <summary>
+    ///     The provider to use. When none was chosen, the Copilot CLI is the default - unless an API key
+    ///     is stored: that user configured an endpoint before the Copilot option existed, and it must
+    ///     keep working after the update.
+    /// </summary>
+    public AiProvider ResolveAiProvider(bool hasStoredApiKey)
+    {
+        return AiProvider ?? (hasStoredApiKey ? Configuration.AiProvider.HttpEndpoint : Configuration.AiProvider.CopilotCli);
+    }
+
     public void Save()
     {
         var options = new JsonSerializerOptions { WriteIndented = true };
@@ -108,6 +134,9 @@ public class UserPreferences
             RecentFiles = new List<string>(this.RecentFiles),
             AiEndpoint = this.AiEndpoint,
             AiModel = this.AiModel,
+            AiProvider = this.AiProvider,
+            CopilotModel = this.CopilotModel,
+            CopilotExecutablePath = this.CopilotExecutablePath,
             PreferredEditor = this.PreferredEditor,
             _settingsPath = this._settingsPath
         };

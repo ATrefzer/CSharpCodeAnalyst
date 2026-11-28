@@ -115,28 +115,65 @@
                         <GroupBox Header="{x:Static resources:Strings.Settings_AiAdvisor}" Margin="5,5,0,0">
                             <StackPanel Margin="10">
                                 <Label Margin="0 0 0 3"
-                                       Content="{x:Static resources:Strings.Settings_AiEndpoint}"
-                                       ToolTip="{x:Static resources:Strings.Settings_AiEndpoint_Tooltip}" />
-                                <TextBox x:Name="AiEndpointTextBox"
-                                         HorizontalAlignment="Stretch"
-                                         Margin="0,0,0,8"
-                                         ToolTip="{x:Static resources:Strings.Settings_AiEndpoint_Tooltip}" />
+                                       Content="{x:Static resources:Strings.Settings_AiProvider}"
+                                       ToolTip="{x:Static resources:Strings.Settings_AiProvider_Tooltip}" />
+                                <ComboBox x:Name="AiProviderComboBox"
+                                          HorizontalAlignment="Stretch"
+                                          Margin="0,0,0,8"
+                                          SelectionChanged="AiProviderComboBox_SelectionChanged"
+                                          ToolTip="{x:Static resources:Strings.Settings_AiProvider_Tooltip}">
+                                    <ComboBoxItem Tag="CopilotCli" Content="{x:Static resources:Strings.Settings_AiProvider_CopilotCli}" />
+                                    <ComboBoxItem Tag="HttpEndpoint" Content="{x:Static resources:Strings.Settings_AiProvider_HttpEndpoint}" />
+                                </ComboBox>
 
-                                <Label Margin="0 0 0 3"
-                                       Content="{x:Static resources:Strings.Settings_AiModel}"
-                                       ToolTip="{x:Static resources:Strings.Settings_AiModel_Tooltip}" />
-                                <TextBox x:Name="AiModelTextBox"
-                                         HorizontalAlignment="Stretch"
-                                         Margin="0,0,0,8"
-                                         ToolTip="{x:Static resources:Strings.Settings_AiModel_Tooltip}" />
+                                <!-- GitHub Copilot CLI: no endpoint, no key - the CLI's own login is used. -->
+                                <StackPanel x:Name="CopilotSettingsPanel">
+                                    <TextBlock Margin="5,0,5,8" Foreground="Gray" TextWrapping="Wrap" MaxWidth="400"
+                                               HorizontalAlignment="Left"
+                                               Text="{x:Static resources:Strings.Settings_Copilot_Hint}" />
 
-                                <Label Margin="0 0 0 3"
-                                       Content="{x:Static resources:Strings.Settings_AiApiKey}"
-                                       ToolTip="{x:Static resources:Strings.Settings_AiApiKey_Tooltip}" />
-                                <PasswordBox x:Name="AiApiKeyBox"
+                                    <Label Margin="0 0 0 3"
+                                           Content="{x:Static resources:Strings.Settings_CopilotModel}"
+                                           ToolTip="{x:Static resources:Strings.Settings_CopilotModel_Tooltip}" />
+                                    <TextBox x:Name="CopilotModelTextBox"
                                              HorizontalAlignment="Stretch"
                                              Margin="0,0,0,8"
-                                             ToolTip="{x:Static resources:Strings.Settings_AiApiKey_Tooltip}" />
+                                             ToolTip="{x:Static resources:Strings.Settings_CopilotModel_Tooltip}" />
+
+                                    <Label Margin="0 0 0 3"
+                                           Content="{x:Static resources:Strings.Settings_CopilotPath}"
+                                           ToolTip="{x:Static resources:Strings.Settings_CopilotPath_Tooltip}" />
+                                    <TextBox x:Name="CopilotPathTextBox"
+                                             HorizontalAlignment="Stretch"
+                                             Margin="0,0,0,8"
+                                             ToolTip="{x:Static resources:Strings.Settings_CopilotPath_Tooltip}" />
+                                </StackPanel>
+
+                                <StackPanel x:Name="HttpSettingsPanel">
+                                    <Label Margin="0 0 0 3"
+                                           Content="{x:Static resources:Strings.Settings_AiEndpoint}"
+                                           ToolTip="{x:Static resources:Strings.Settings_AiEndpoint_Tooltip}" />
+                                    <TextBox x:Name="AiEndpointTextBox"
+                                             HorizontalAlignment="Stretch"
+                                             Margin="0,0,0,8"
+                                             ToolTip="{x:Static resources:Strings.Settings_AiEndpoint_Tooltip}" />
+
+                                    <Label Margin="0 0 0 3"
+                                           Content="{x:Static resources:Strings.Settings_AiModel}"
+                                           ToolTip="{x:Static resources:Strings.Settings_AiModel_Tooltip}" />
+                                    <TextBox x:Name="AiModelTextBox"
+                                             HorizontalAlignment="Stretch"
+                                             Margin="0,0,0,8"
+                                             ToolTip="{x:Static resources:Strings.Settings_AiModel_Tooltip}" />
+
+                                    <Label Margin="0 0 0 3"
+                                           Content="{x:Static resources:Strings.Settings_AiApiKey}"
+                                           ToolTip="{x:Static resources:Strings.Settings_AiApiKey_Tooltip}" />
+                                    <PasswordBox x:Name="AiApiKeyBox"
+                                                 HorizontalAlignment="Stretch"
+                                                 Margin="0,0,0,8"
+                                                 ToolTip="{x:Static resources:Strings.Settings_AiApiKey_Tooltip}" />
+                                </StackPanel>
                             </StackPanel>
                         </GroupBox>
 
