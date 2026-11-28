@@ -33,15 +33,19 @@ public sealed class JdepsImporter : IImporter
         return true;
     }
 
-    public Task<ParseResult?> ImportAsync(IImportContext context)
+    public async Task<ParseResult?> ImportAsync(IImportContext context)
     {
         var path = context.UserNotification.ShowOpenFileDialog(Strings.ImportJdeps_FileFilter, Strings.ImportJdeps_DialogTitle);
         if (string.IsNullOrEmpty(path))
         {
-            return Task.FromResult<ParseResult?>(null);
+            return null;
         }
 
-        var graph = new JdepsReader().ImportFromFile(path);
-        return Task.FromResult<ParseResult?>(new ParseResult(graph, new MetricStore()));
+        // On a worker: ImportAsync is called on the UI thread (see IImporter.ImportAsync).
+        return await Task.Run(() =>
+        {
+            var graph = new JdepsReader().ImportFromFile(path);
+            return (ParseResult?)new ParseResult(graph, new MetricStore());
+        }, context.CancellationToken);
     }
 }

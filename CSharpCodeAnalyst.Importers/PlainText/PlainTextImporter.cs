@@ -34,15 +34,21 @@ public sealed class PlainTextImporter : IImporter
         return true;
     }
 
-    public Task<ParseResult?> ImportAsync(IImportContext context)
+    public async Task<ParseResult?> ImportAsync(IImportContext context)
     {
         var path = context.UserNotification.ShowOpenFileDialog(Strings.ImportPlainText_FileFilter, Strings.ImportPlainText_DialogTitle);
         if (string.IsNullOrEmpty(path))
         {
-            return Task.FromResult<ParseResult?>(null);
+            return null;
         }
 
-        var graph = CodeGraphSerializer.DeserializeFromFile(path);
-        return Task.FromResult<ParseResult?>(new ParseResult(graph, new MetricStore()));
+        // On a worker: ImportAsync is called on the UI thread, and a graph written by
+        // CSharpCodeAnalyst.Linux for a large C++ code base easily reaches a few hundred MB
+        // (seconds of parsing). Run inline, the window froze and the busy indicator never moved.
+        return await Task.Run(() =>
+        {
+            var graph = CodeGraphSerializer.DeserializeFromFile(path);
+            return (ParseResult?)new ParseResult(graph, new MetricStore());
+        }, context.CancellationToken);
     }
 }
