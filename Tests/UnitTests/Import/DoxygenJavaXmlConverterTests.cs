@@ -212,6 +212,9 @@ public class DoxygenJavaXmlConverterTests
             // "implements" and "extends" are the same XML element; the target decides the type.
             ("DemoJava.com.example.core.Circle", RelationshipType.Implements, "DemoJava.com.example.core.Shape"),
 
+            // The method that implements the interface method ("reimplements" in the XML).
+            ("DemoJava.com.example.core.Circle.area", RelationshipType.Implements, "DemoJava.com.example.core.Shape.area"),
+
             // Field of an enum type.
             ("DemoJava.com.example.core.Circle.kind", RelationshipType.Uses, "DemoJava.com.example.core.Kind"),
 

@@ -10,6 +10,8 @@ Use the "Import C++/Python/Java project (doxygen)" menu.
 
 The wizard asks you for the root directory of your source code, the language, the hierarchy (see below), and a project name. The project name results in a single root node containing all code elements.
 
+How the import works inside — the passes of the converter and why each one is needed — is explained in [doxygen-import-tutorial.md](Doxygen/doxygen-import-tutorial.md) (German).
+
 **Code on a Linux machine?** The same import is available as a small command line tool, `CSharpCodeAnalyst.Linux`, that needs nothing but doxygen on the target. It writes the graph to a file that you open on Windows with **Import > Plain text**. See [Doxygen import on Linux](command-line-arguments.md#doxygen-import-on-linux).
 
 ![](Images/import-wizard.png)
@@ -51,6 +53,36 @@ Doxygen reports a constructor as an ordinary function — its XML has no flag fo
 This matters for the metrics rather than for the graph you see. The **type cohesion** analysis leaves constructors out before it looks for groups — a constructor usually touches most fields of its class and would merge every group into one — and the **dead code** analysis does not report a destructor, since nothing calls it from code. Both used to work only for C#; a method that is genuinely a free function named like a nearby class is unaffected, because only the class a member actually belongs to is compared.
 
 The one inaccuracy: a Python method deliberately named like its own class is read as a constructor.
+
+#### Virtual functions
+
+A method that overrides a virtual method of a base class gets an **Overrides** relationship to it — or **Implements** when the base method is pure virtual (`= 0`) or belongs to a Java interface, since C++ has no interfaces and a class of pure virtual methods is how it writes one. doxygen reports this itself (`reimplements` in its XML), including across several levels of inheritance.
+
+This matters most for following calls. A caller only ever sees the base method: a dispatcher that calls `store->OnDispatch()` refers to `Store_I::OnDispatch`, not to the dozens of implementations. The incoming-call search uses the Overrides/Implements relationships to get from an implementation to the callers of its base method; without them, every call chain through a virtual call ends at the base. Overrides of methods in external base classes (`QObject::event`, the standard library) are not in the graph, because those classes are not.
+
+#### Qt signals and slots
+
+A Qt signal/slot connection is the C++ counterpart of a C# event, and it is modelled the same way, so tracing calls across a connection, the graph and the cycle search treat it like an event:
+
+| Qt code | In the graph | C# equivalent |
+| --- | --- | --- |
+| a member under `signals:` / `Q_SIGNALS:` | an **Event** element | `event` |
+| a member under `slots:` / `Q_SLOTS:` | an ordinary **Method** | handler method |
+| `emit sig(…)`, `Q_EMIT sig(…)`, or a plain `sig(…)` | the emitting method **Invokes** the signal | raising the event |
+| `connect(a, &A::sig, b, &B::slot)` | the slot **Handles** the signal; the connecting method **Uses** the signal (EventRegistration) and the slot | `a.Sig += b.Slot` |
+| `connect(a, SIGNAL(sig()), b, SLOT(slot()))` | the same | |
+| `connect(a, &A::sig, b, &B::otherSignal)` | the second signal **Handles** the first (forwarding) | |
+| `connect(a, &A::sig, this, [this]{ … })` | the connecting method **Uses** the signal (EventRegistration); the calls in the lambda belong to that method | lambda as handler |
+| `disconnect(…)` | the connecting method **Uses** the signal (EventUnregistration), no Handles | `-=` |
+
+doxygen identifies the signals and slots itself (the members get kind `signal` and `slot`), and it resolves every name a function body mentions — including the names inside `SIGNAL()` / `SLOT()`. What it does not record is *how* a name is used: an `emit` and a `connect` look the same, and nothing pairs a signal with its slot. For every function body that mentions a signal, the importer therefore reads that body from the source file (the location doxygen reports) and looks for `emit` and `connect`. Only names that doxygen already resolved for that same body are accepted, so an ambiguous case — an overloaded signal named in the old string syntax, a signal of a Qt class that is not part of the graph — produces no connection rather than a guess. Comments and string literals are ignored. Without the source files (the XML imported elsewhere), signals and slots are still imported, but every reference to a signal is a plain **Uses**.
+
+Two differences to C# events are deliberate:
+
+- **No EventRegistration on the Handles edge.** In C# a `+=` without `-=` is a typical leak, and the **Event Registration** analyzer reports it. In Qt, a missing `disconnect` is the normal case: a connection ends when its sender or receiver is destroyed. Qt connections are therefore not reported by that analyzer.
+- **A connected slot is not called.** `&Display::showValue` inside `connect` hands the slot over — the connecting method gets a **Uses**, not a **Calls**, like a C# method group.
+
+Not visible to the importer: automatic connections by name (`on_<object>_<signal>`, `QMetaObject::connectSlotsByName`), connections made in QML (`Connections { }`), and connections set up from values only known at run time.
 
 ### Dart and Flutter
 

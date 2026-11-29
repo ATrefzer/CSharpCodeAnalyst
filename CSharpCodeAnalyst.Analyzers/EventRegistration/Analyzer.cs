@@ -63,7 +63,11 @@ public class Analyzer : IAnalyzer
     {
         var relationships = originalGraph.GetAllRelationships().Where(r => r.Type == RelationshipType.Handles).ToHashSet();
 
-        var mismatches = relationships.Where(IsIncomplete);
+        // Only handlers whose registration was tracked at all. The C# parser marks every Handles edge
+        // with EventRegistration and/or EventUnregistration; a Handles edge without either comes from a
+        // source where a missing unregistration is no leak - a Qt connection ends with its sender or
+        // receiver (see DoxygenXmlConverter.AddSignalSlotRelationships).
+        var mismatches = relationships.Where(IsTracked).Where(IsIncomplete);
         var imbalances = new List<Result>();
 
         foreach (var mismatch in mismatches)
@@ -76,6 +80,11 @@ public class Analyzer : IAnalyzer
         }
 
         return imbalances;
+
+        bool IsTracked(Relationship r)
+        {
+            return r.HasAttribute(RelationshipAttribute.EventRegistration) || r.HasAttribute(RelationshipAttribute.EventUnregistration);
+        }
 
         bool IsIncomplete(Relationship r)
         {
