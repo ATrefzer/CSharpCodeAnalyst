@@ -29,6 +29,8 @@ git log --topo-order -m -M --name-status -z --format=<header>
 | `--topo-order` | No commit is printed before all of its children. The tracker relies on it. |
 | `-z` | Fields are NUL terminated and paths printed verbatim. Without it git quotes and escapes unusual paths. |
 
+`--topo-order` also prints parallel branches block by block instead of interleaving them. So "newest first" means *children before parents*, not *sorted by date*: a commit can come before a newer one from another branch (in nunit: a commit and its rebased copy, the older one first). `ChangeSetHistory.GetArtifactSummary` therefore takes the newest date, not the first one it sees. `--date-order` would sort by date but interleave the branches, and the single table of names (section 2) is worse at that: a delete on one branch clears a name before the other branch is done with it. Measured on nunit, 232 change sets got lost, `FrameworkController.cs` alone lost 22 of 166 commits.
+
 Everything that shapes the output is passed explicitly (`-c log.diffMerges=separate`, `-c log.showRoot=true`, `--no-color`, `--no-show-signature`, `--encoding=UTF-8`, `-c diff.renameLimit=…`). Otherwise the result would depend on the git configuration of the user — with `diff.renames=false` there would silently be no rename tracking at all. `GitProviderTests.ResultDoesNotDependOnTheGitConfiguration` pins this.
 
 `git log --follow <file>` is not an alternative: it handles a single file per call and is unreliable across merges. One call per file is what made the very first version of this provider unusably slow.

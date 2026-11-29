@@ -20,6 +20,9 @@
         /// </summary>
         public bool IsDeleted { get; set; }
 
+        /// <summary>
+        ///     Committer date of the newest commit that changed the file.
+        /// </summary>
         public DateTime Date { get; set; }
 
         public required string LocalPath { get; init; }

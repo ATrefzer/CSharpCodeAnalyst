@@ -67,10 +67,12 @@ public sealed class ChangeSetHistory
 
                     artifacts[id] = CreateArtifact(changeset, item);
                 }
-                else
+                else if (changeset.Date > artifacts[id].Date)
                 {
-                    // Changesets seen first are expected so have newer dates.
-                    Debug.Assert(artifacts[id].Date >= changeset.Date);
+                    // Newest first means children before parents, not sorted by date. Parallel branches
+                    // come block by block (git log --topo-order), so an older commit can be seen first.
+                    // Example: a commit and its rebased copy on two branches, different committer dates.
+                    artifacts[id].Date = changeset.Date;
                 }
 
                 var artifact = artifacts[id];
