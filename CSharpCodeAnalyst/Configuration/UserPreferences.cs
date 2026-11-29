@@ -25,7 +25,7 @@ public class UserPreferences
     }
 
     public const string DefaultAiEndpoint = "https://api.anthropic.com/v1/messages";
-    public const string DefaultAiModel = "claude-opus-4-6";
+    public const string DefaultAiModel = "claude-opus-5-5";
 
     public List<string> RecentFiles { get; set; } = [];
 

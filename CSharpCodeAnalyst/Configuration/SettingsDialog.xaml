@@ -7,6 +7,13 @@
         MinWidth="400"
         MinHeight="430"
         WindowStartupLocation="CenterOwner">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Styles/TextStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
     <Grid Margin="5">
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -15,10 +22,10 @@
 
         <TabControl>
 
-            <!-- ═══════════════════════════════════════════════════════
+            <!--
                  Tab 1: Application Settings  (appsettings.json)
                  Shared across all users of this installation.
-            ════════════════════════════════════════════════════════ -->
+            -->
             <TabItem Header="{x:Static resources:Strings.Settings_Tab_Application}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="5,5,5,0">
@@ -55,25 +62,23 @@
 
                         <GroupBox Header="{x:Static resources:Strings.Settings_Performance}" Margin="5,5,0,0">
                             <StackPanel Margin="10">
-                                <Label Margin="0 0 0 3"
-                                       Content="{x:Static resources:Strings.Settings_CodeElementWarningLimit}" />
+                                <TextBlock Margin="0 0 0 3"
+                                       Text="{x:Static resources:Strings.Settings_CodeElementWarningLimit}" />
                                 <TextBox x:Name="WarningLimitTextBox"
-                                         Width="100"
-                                         HorizontalAlignment="Left"
-                                         Margin="0,0,0,10"
+                                         Style="{StaticResource LargeTextBoxStyle}"
                                          ToolTip="{x:Static resources:Strings.Settings_CodeElementWarningLimit_Tooltip}" />
                             </StackPanel>
                         </GroupBox>
 
                         <GroupBox Header="{x:Static resources:Strings.Settings_ProjectFilters}" Margin="5,5,0,0">
                             <StackPanel Margin="10">
-                                <Label Margin="0 0 0 3" Content="{x:Static resources:Strings.Settings_ProjectFilters_Text}" />
+                                <TextBlock Margin="0 0 0 3"
+                                           Text="{x:Static resources:Strings.Settings_ProjectFilters_Text}" />
                                 <TextBox x:Name="ProjectExcludeFilterTextBox"
                                          Height="80"
                                          AcceptsReturn="True"
                                          TextWrapping="Wrap"
                                          VerticalScrollBarVisibility="Auto"
-                                         HorizontalAlignment="Stretch"
                                          Margin="0,0,0,10"
                                          ToolTip="{x:Static resources:Strings.Settings_ProjectFilters_Tooltip}" />
                             </StackPanel>
@@ -83,10 +88,10 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ═══════════════════════════════════════════════════════
+            <!--
                  Tab 2: User Preferences  (%LocalAppData%)
                  Stored per user, not shared across the installation.
-            ════════════════════════════════════════════════════════ -->
+            -->
             <TabItem Header="{x:Static resources:Strings.Settings_Tab_User}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="5,5,5,0">
@@ -96,34 +101,41 @@
 
                         <GroupBox Header="{x:Static resources:Strings.Settings_Editor}" Margin="5,0,0,0">
                             <StackPanel Margin="10">
-                                <Label Margin="0 0 0 3"
-                                       Content="{x:Static resources:Strings.Settings_PreferredEditor}"
+                                <TextBlock Margin="0 0 0 3"
+                                       Text="{x:Static resources:Strings.Settings_PreferredEditor}"
                                        ToolTip="{x:Static resources:Strings.Settings_PreferredEditor_Tooltip}" />
                                 <ComboBox x:Name="PreferredEditorComboBox"
                                           HorizontalAlignment="Stretch"
                                           Margin="0,0,0,8"
                                           ToolTip="{x:Static resources:Strings.Settings_PreferredEditor_Tooltip}">
-                                    <ComboBoxItem Tag="Auto" Content="{x:Static resources:Strings.Settings_Editor_Auto}" />
-                                    <ComboBoxItem Tag="VisualStudio" Content="{x:Static resources:Strings.Settings_Editor_VisualStudio}" />
-                                    <ComboBoxItem Tag="VsCode" Content="{x:Static resources:Strings.Settings_Editor_VsCode}" />
-                                    <ComboBoxItem Tag="NotepadPlusPlus" Content="{x:Static resources:Strings.Settings_Editor_NotepadPlusPlus}" />
-                                    <ComboBoxItem Tag="Notepad" Content="{x:Static resources:Strings.Settings_Editor_Notepad}" />
+                                    <ComboBoxItem Tag="Auto"
+                                                  Content="{x:Static resources:Strings.Settings_Editor_Auto}" />
+                                    <ComboBoxItem Tag="VisualStudio"
+                                                  Content="{x:Static resources:Strings.Settings_Editor_VisualStudio}" />
+                                    <ComboBoxItem Tag="VsCode"
+                                                  Content="{x:Static resources:Strings.Settings_Editor_VsCode}" />
+                                    <ComboBoxItem Tag="NotepadPlusPlus"
+                                                  Content="{x:Static resources:Strings.Settings_Editor_NotepadPlusPlus}" />
+                                    <ComboBoxItem Tag="Notepad"
+                                                  Content="{x:Static resources:Strings.Settings_Editor_Notepad}" />
                                 </ComboBox>
                             </StackPanel>
                         </GroupBox>
 
                         <GroupBox Header="{x:Static resources:Strings.Settings_AiAdvisor}" Margin="5,5,0,0">
                             <StackPanel Margin="10">
-                                <Label Margin="0 0 0 3"
-                                       Content="{x:Static resources:Strings.Settings_AiProvider}"
-                                       ToolTip="{x:Static resources:Strings.Settings_AiProvider_Tooltip}" />
+                                <TextBlock Margin="0 0 0 3"
+                                           Text="{x:Static resources:Strings.Settings_AiProvider}"
+                                           ToolTip="{x:Static resources:Strings.Settings_AiProvider_Tooltip}" />
                                 <ComboBox x:Name="AiProviderComboBox"
                                           HorizontalAlignment="Stretch"
                                           Margin="0,0,0,8"
                                           SelectionChanged="AiProviderComboBox_SelectionChanged"
                                           ToolTip="{x:Static resources:Strings.Settings_AiProvider_Tooltip}">
-                                    <ComboBoxItem Tag="CopilotCli" Content="{x:Static resources:Strings.Settings_AiProvider_CopilotCli}" />
-                                    <ComboBoxItem Tag="HttpEndpoint" Content="{x:Static resources:Strings.Settings_AiProvider_HttpEndpoint}" />
+                                    <ComboBoxItem Tag="CopilotCli"
+                                                  Content="{x:Static resources:Strings.Settings_AiProvider_CopilotCli}" />
+                                    <ComboBoxItem Tag="HttpEndpoint"
+                                                  Content="{x:Static resources:Strings.Settings_AiProvider_HttpEndpoint}" />
                                 </ComboBox>
 
                                 <!-- GitHub Copilot CLI: no endpoint, no key - the CLI's own login is used. -->
@@ -132,44 +144,42 @@
                                                HorizontalAlignment="Left"
                                                Text="{x:Static resources:Strings.Settings_Copilot_Hint}" />
 
-                                    <Label Margin="0 0 0 3"
-                                           Content="{x:Static resources:Strings.Settings_CopilotModel}"
-                                           ToolTip="{x:Static resources:Strings.Settings_CopilotModel_Tooltip}" />
+                                    <TextBlock Margin="0 0 0 3"
+                                               Text="{x:Static resources:Strings.Settings_CopilotModel}"
+                                               ToolTip="{x:Static resources:Strings.Settings_CopilotModel_Tooltip}" />
                                     <TextBox x:Name="CopilotModelTextBox"
-                                             HorizontalAlignment="Stretch"
-                                             Margin="0,0,0,8"
+                                             Style="{StaticResource LargeTextBoxStyle}"
                                              ToolTip="{x:Static resources:Strings.Settings_CopilotModel_Tooltip}" />
 
-                                    <Label Margin="0 0 0 3"
-                                           Content="{x:Static resources:Strings.Settings_CopilotPath}"
-                                           ToolTip="{x:Static resources:Strings.Settings_CopilotPath_Tooltip}" />
+                                    <TextBlock Margin="0 0 0 3"
+                                               Text="{x:Static resources:Strings.Settings_CopilotPath}"
+                                               ToolTip="{x:Static resources:Strings.Settings_CopilotPath_Tooltip}" />
                                     <TextBox x:Name="CopilotPathTextBox"
-                                             HorizontalAlignment="Stretch"
-                                             Margin="0,0,0,8"
+                                             Style="{StaticResource LargeTextBoxStyle}"
                                              ToolTip="{x:Static resources:Strings.Settings_CopilotPath_Tooltip}" />
                                 </StackPanel>
 
                                 <StackPanel x:Name="HttpSettingsPanel">
-                                    <Label Margin="0 0 0 3"
-                                           Content="{x:Static resources:Strings.Settings_AiEndpoint}"
-                                           ToolTip="{x:Static resources:Strings.Settings_AiEndpoint_Tooltip}" />
+                                    <TextBlock Margin="0 0 0 3"
+                                               Text="{x:Static resources:Strings.Settings_AiEndpoint}"
+                                               ToolTip="{x:Static resources:Strings.Settings_AiEndpoint_Tooltip}" />
                                     <TextBox x:Name="AiEndpointTextBox"
-                                             HorizontalAlignment="Stretch"
-                                             Margin="0,0,0,8"
+                                             Style="{StaticResource LargeTextBoxStyle}"
                                              ToolTip="{x:Static resources:Strings.Settings_AiEndpoint_Tooltip}" />
 
-                                    <Label Margin="0 0 0 3"
-                                           Content="{x:Static resources:Strings.Settings_AiModel}"
-                                           ToolTip="{x:Static resources:Strings.Settings_AiModel_Tooltip}" />
+                                    <TextBlock Margin="0 0 0 3"
+                                               Text="{x:Static resources:Strings.Settings_AiModel}"
+                                               ToolTip="{x:Static resources:Strings.Settings_AiModel_Tooltip}" />
                                     <TextBox x:Name="AiModelTextBox"
-                                             HorizontalAlignment="Stretch"
-                                             Margin="0,0,0,8"
+                                             Style="{StaticResource LargeTextBoxStyle}"
                                              ToolTip="{x:Static resources:Strings.Settings_AiModel_Tooltip}" />
 
-                                    <Label Margin="0 0 0 3"
-                                           Content="{x:Static resources:Strings.Settings_AiApiKey}"
-                                           ToolTip="{x:Static resources:Strings.Settings_AiApiKey_Tooltip}" />
+                                    <TextBlock Margin="0 0 0 3"
+                                               Text="{x:Static resources:Strings.Settings_AiApiKey}"
+                                               ToolTip="{x:Static resources:Strings.Settings_AiApiKey_Tooltip}" />
                                     <PasswordBox x:Name="AiApiKeyBox"
+                                                 Height="22"
+                                                 VerticalContentAlignment="Center"
                                                  HorizontalAlignment="Stretch"
                                                  Margin="0,0,0,8"
                                                  ToolTip="{x:Static resources:Strings.Settings_AiApiKey_Tooltip}" />

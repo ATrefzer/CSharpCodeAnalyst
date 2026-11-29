@@ -1098,7 +1098,7 @@ Use "Copy setup command" to get the line that registers it with Claude Code. Sto
     <value>Model</value>
   </data>
   <data name="Settings_AiModel_Tooltip" xml:space="preserve">
-    <value>Model identifier, e.g. claude-opus-4-6</value>
+    <value>Model identifier, e.g. claude-opus-5-5</value>
   </data>
   <data name="Settings_AiApiKey" xml:space="preserve">
     <value>API Key (stored encrypted)</value>
@@ -1119,13 +1119,13 @@ Use "Copy setup command" to get the line that registers it with Claude Code. Sto
     <value>API endpoint (Anthropic or OpenAI-compatible)</value>
   </data>
   <data name="Settings_Copilot_Hint" xml:space="preserve">
-    <value>Runs the GitHub Copilot CLI installed on this machine with the account logged in to it. Run 'copilot login' once in a terminal. Every request consumes Copilot premium requests.</value>
+    <value>Runs the GitHub Copilot CLI installed on this machine with the account logged in to it. Run 'copilot login' once in a terminal.</value>
   </data>
   <data name="Settings_CopilotModel" xml:space="preserve">
     <value>Model (optional)</value>
   </data>
   <data name="Settings_CopilotModel_Tooltip" xml:space="preserve">
-    <value>Model the Copilot CLI should use, e.g. claude-sonnet-5.5. Leave empty to use the default model of the CLI. Which models are available depends on your Copilot plan and policies.</value>
+    <value>Model the Copilot CLI should use, e.g. claude-sonnet-5-5. Leave empty to use the default model of the CLI. Which models are available depends on your Copilot plan and policies.</value>
   </data>
   <data name="Settings_CopilotPath" xml:space="preserve">
     <value>Copilot CLI executable (optional)</value>
@@ -1134,7 +1134,7 @@ Use "Copy setup command" to get the line that registers it with Claude Code. Sto
     <value>Full path to the copilot executable. Leave empty to look up 'copilot' on the PATH.</value>
   </data>
   <data name="AiAdvisor_CopilotNotFound" xml:space="preserve">
-    <value>GitHub Copilot CLI not found ({0}). Install it (e.g. 'winget install GitHub.Copilot' or 'npm install -g @github/copilot') and run 'copilot login' once, or set the path to the executable in Settings.</value>
+    <value>GitHub Copilot CLI not found ({0}). Install it (e.g. 'winget install GitHub.Copilot') and run 'copilot login' once, or set the path to the executable in Settings.</value>
   </data>
   <data name="AiAdvisor_CopilotInvalidModel" xml:space="preserve">
     <value>Invalid Copilot model name '{0}'. Use only letters, digits and the characters . - _ :</value>
