@@ -13,8 +13,7 @@ Validation of a C# solution against a rule file can be done via command line.
 | -sarif:<file>       | no       | Validation result is *additionally* written to the given file as SARIF 2.1.0. See below.               |
 | -source-root:<dir>  | no       | The directory the code was checked out into. Only affects `-sarif`. Defaults to the solution directory. |
 
-`-out`, `-sarif` and `-log-file` create the directory of the given path if it does not exist, so a
-CI script can point them straight into a fresh artifacts folder without a preceding `mkdir`.
+`-out`, `-sarif` and `-log-file` create the directory of the given path if it does not exist, so a CI script can point them straight into a fresh artifacts folder without a preceding `mkdir`.
 
 ## Example
 
@@ -24,8 +23,7 @@ CSharpCodeAnalyst -validate -sln:d:\Repositories\CSharpCodeAnalyst\CSharpCodeAna
 
 ## Generating the command line
 
-The Architectural Rules dialog has a **Command line** button (clipboard icon) that copies a
-validation command line to the clipboard.
+The Architectural Rules dialog has a **Command line** button (clipboard icon) that copies a validation command line to the clipboard.
 
 ## Result Code
 
@@ -37,11 +35,8 @@ validation command line to the clipboard.
 
 ## Running from CI / PowerShell scripts
 
-`CSharpCodeAnalyst.exe` is a WinExe (GUI subsystem), not a console app. When there is no
-console attached to the calling process — the normal situation on a CI runner — invoking it
-with the plain `&` call operator does not reliably wait for it to finish, and `$LASTEXITCODE`
-can come back empty instead of the real result code. This can make a CI step look green even
-when validation actually failed or crashed.
+`CSharpCodeAnalyst.exe` is a WinExe (GUI subsystem), not a console app. When there is no console attached to the calling process — the normal situation on a CI runner — invoking it with the plain `&` call operator does not reliably wait for it to finish, and `$LASTEXITCODE`
+can come back empty instead of the real result code. This can make a CI step look green even when validation actually failed or crashed.
 
 Use `Start-Process -Wait -PassThru` instead, and read the exit code from the returned process
 object rather than `$LASTEXITCODE`:
@@ -62,13 +57,9 @@ $code = $proc.ExitCode
 if ($code -ne 0) { exit $code }         # propagate 1 (violations) / 2 (load error) to the CI step
 ```
 
-`-Wait` blocks the script until the process actually exits, instead of returning as soon as it
-is launched. `-PassThru` returns the `System.Diagnostics.Process` object so `.ExitCode` can be
-read afterwards — without it `Start-Process` returns nothing.
+`-Wait` blocks the script until the process actually exits, instead of returning as soon as it is launched. `-PassThru` returns the `System.Diagnostics.Process` object so `.ExitCode` can be read afterwards — without it `Start-Process` returns nothing.
 
-`appsettings.json` (if present) is resolved next to `CSharpCodeAnalyst.exe`, not relative to the
-process's current working directory, so this works regardless of which directory the CI step
-happens to run from. The file is optional for headless validation; if it is missing, built-in
+`appsettings.json` (if present) is resolved next to `CSharpCodeAnalyst.exe`, not relative to the process's current working directory, so this works regardless of which directory the CI step happens to run from. The file is optional for headless validation; if it is missing, built-in
 defaults are used.
 
 ## SARIF output
@@ -80,21 +71,11 @@ the CI log.
 
 What ends up in the file:
 
-- **One result per offending place.** A dependency rule produces one result per violating
-  relationship, a `MAXLINES` rule one per element above the threshold. A `NOCYCLES` violation stays
-  one result — a cycle is a property of the whole group — with its participants as locations.
-- **`ruleId` is the rule keyword** (`DENY`, `RESTRICT`, `ISOLATE`, `NOCYCLES`, `MAXCYCLICITY`,
-  `MAXLINES`), not the individual rule line. The concrete line is in the message and in
-  `properties.ruleText`, and every result points back at it through `relatedLocations`. Editing a
-  pattern therefore does not orphan the alerts of that rule.
-- **Paths are relative to the source root**, with `originalUriBaseIds.SRCROOT` naming the root.
-  See [What to pass as `-source-root`](#what-to-pass-as--source-root) below.
-- **`partialFingerprints`** identify a finding by what it says about the architecture — the two
-  elements and the relationship type — never by file or line. Moving code does not turn an
-  acknowledged alert into a new one.
-- **Rules that match nothing, and parser failures, are `toolConfigurationNotifications`**, not
-  results. They are problems with the run, not findings about the code, which keeps "no results"
-  equivalent to exit code 0.
+- **One result per offending place.** A dependency rule produces one result per violating relationship, a `MAXLINES` rule one per element above the threshold. A `NOCYCLES` violation stays one result — a cycle is a property of the whole group — with its participants as locations.
+- **`ruleId` is the rule keyword** (`DENY`, `RESTRICT`, `ISOLATE`, `NOCYCLES`, `MAXCYCLICITY`, `MAXLINES`), not the individual rule line. The concrete line is in the message and in `properties.ruleText`, and every result points back at it through `relatedLocations`. Editing a pattern therefore does not orphan the alerts of that rule.
+- **Paths are relative to the source root**, with `originalUriBaseIds.SRCROOT` naming the root. See [What to pass as `-source-root`](#what-to-pass-as--source-root) below.
+- **`partialFingerprints`** identify a finding by what it says about the architecture — the two elements and the relationship type — never by file or line. Moving code does not turn an acknowledged alert into a new one.
+- **Rules that match nothing, and parser failures, are `toolConfigurationNotifications`**, not results. They are problems with the run, not findings about the code, which keeps "no results" equivalent to exit code 0.
 
 ### What to pass as -source-root
 
@@ -113,14 +94,9 @@ It is not related to `-sarif`. `-sarif` is only the destination the report file 
 | Locally                     | the directory you cloned into |
 
 
-The default is the directory of the `.sln`, which is right only when the solution sits at the root
-of the checkout. With `src\MyApp.sln`, `<root>\src\App\Foo.cs` would be written as `App/Foo.cs`,
-the consumer would look for `App/Foo.cs` at the root, find nothing, and drop the finding without
-saying so.
+The default is the directory of the `.sln`, which is right only when the solution sits at the root of the checkout. With `src\MyApp.sln`, `<root>\src\App\Foo.cs` would be written as `App/Foo.cs`, the consumer would look for `App/Foo.cs` at the root, find nothing, and drop the finding without saying so.
 
-**How to tell you got it right:** open the generated file and look at any `artifactLocation.uri`.
-It has to read like a path you would see when browsing the repository (`src/App/Foo.cs`) and carry
-`"uriBaseId": "SRCROOT"`. A `uri` starting with `file:///` means that file lies outside the root you
+**How to tell you got it right:** open the generated file and look at any `artifactLocation.uri`. It has to read like a path you would see when browsing the repository (`src/App/Foo.cs`) and carry `"uriBaseId": "SRCROOT"`. A `uri` starting with `file:///` means that file lies outside the root you
 passed, and no consumer will match it.
 
 ### GitHub Actions
@@ -154,44 +130,28 @@ passed, and no consumer will match it.
   run: exit 1
 ```
 
-`continue-on-error` on the validation step is what lets the upload run even when violations were
-found — the findings are the point of the upload. The last step still fails the job.
+`continue-on-error` on the validation step is what lets the upload run even when violations were found — the findings are the point of the upload. The last step still fails the job.
 
-The report is deliberately written outside the checkout here: `-sarif` and `-source-root` have
-nothing to do with each other. `-sarif` is only the destination of the file and is never read back;
-`-source-root` is applied to the source file paths *inside* the report. Writing the report into
+The report is deliberately written outside the checkout here: `-sarif` and `-source-root` have nothing to do with each other. `-sarif` is only the destination of the file and is never read back; `-source-root` is applied to the source file paths *inside* the report. Writing the report into
 `artifacts\` or a temp directory must not change how the findings point at the code.
 
 ## Doxygen import on Linux
 
-`CSharpCodeAnalyst.exe` is a WPF application and runs on Windows only. For a C++, Python or Java
-code base that lives on a Linux machine there is a second, much smaller tool,
-**`CSharpCodeAnalyst.Linux`**. It runs doxygen over the source directory, converts the result into
-a code graph exactly like the doxygen import in the application, and writes it to a file in the
-[plain text graph format](plain-text-graph-format.md). You then copy that file to Windows and
-open it with **Import > Plain text** — and analyze it there as usual.
+`CSharpCodeAnalyst.exe` is a WPF application and runs on Windows only. For a C++, Python or Java code base that lives on a Linux machine there is a second, much smaller tool, **`CSharpCodeAnalyst.Linux`**. It runs doxygen over the source directory, converts the result into a code graph exactly like the doxygen import in the application, and writes it to a file in the [plain text graph format](plain-text-graph-format.md). You then copy that file to Windows and open it with **Import > Plain text** — and analyze it there as usual.
 
-The plain text format loses nothing here: it carries elements, relationships, attributes and
-source locations, and doxygen reports no metrics anyway.
+The plain text format loses nothing here: it carries elements, relationships, attributes and source locations, and doxygen reports no metrics anyway.
 
 ### Building it
 
-The release build attaches it as `CSharpCodeAnalyst.Linux-x64.zip` next to the application.
-The tool is published as **one self-contained file** — no .NET installation needed on the target,
-only doxygen. It can be built on Windows for Linux:
+The release build attaches it as `CSharpCodeAnalyst.Linux-x64.zip` next to the application. The tool is published as **one self-contained file** — no .NET installation needed on the target, only doxygen. It can be built on Windows for Linux:
 
 ```powershell
 dotnet publish .\CSharpCodeAnalyst.Linux\CSharpCodeAnalyst.Linux.csproj -c Release -r linux-x64 -o publish-linux
 ```
 
-Any other runtime identifier works as well (`linux-arm64`, `osx-arm64`, `win-x64`). The project
-switches on self-contained, single file and trimming as soon as a runtime identifier is given;
-the result is a single file of roughly 18 MB.
+Any other runtime identifier works as well (`linux-arm64`, `osx-arm64`, `win-x64`). The project switches on self-contained, single file and trimming as soon as a runtime identifier is given; the result is a single file of roughly 18 MB.
 
-> Unlike the C# import, this tool contains neither Roslyn nor MSBuild. That is what makes the
-> single file possible: Roslyn's `MSBuildWorkspace` and `Microsoft.Build.Locator` look for files
-> next to their DLLs, which do not exist inside a single-file bundle. The C# solution import is
-> therefore not available in this tool.
+> Unlike the C# import, this tool contains neither Roslyn nor MSBuild. That is what makes the single file possible: Roslyn's `MSBuildWorkspace` and `Microsoft.Build.Locator` look for files next to their DLLs, which do not exist inside a single-file bundle. The C# solution import is therefore not available in this tool.
 
 ### Running it
 
@@ -212,10 +172,7 @@ chmod +x CSharpCodeAnalyst.Linux          # a file copied from Windows has no ex
 | -work-dir:<dir>      | no       | Keep the generated Doxyfile and doxygen's XML in this directory. Default: a temporary directory that is deleted afterwards. |
 | -help                | no       | Show the usage.                                                                                     |
 
-The options and their defaults are the same as in the import dialog of the application, so the
-graph is the same one an interactive import of the same directory would produce. Unknown
-arguments are rejected rather than ignored, so a typo fails the run instead of silently falling
-back to a default.
+The options and their defaults are the same as in the import dialog of the application, so the graph is the same one an interactive import of the same directory would produce. Unknown arguments are rejected rather than ignored, so a typo fails the run instead of silently falling back to a default.
 
 | Exit code | Description                                   |
 | --------- | --------------------------------------------- |
@@ -224,9 +181,7 @@ back to a default.
 
 Ctrl+C stops doxygen and removes the temporary directory.
 
-**Source locations** in the graph are the paths on the machine that ran doxygen
-(`/home/me/myproject/...`). They are kept as they are, so jumping to the source from the
-application on Windows does not find the files unless the same paths exist there.
+**Source locations** in the graph are the paths on the machine that ran doxygen (`/home/me/myproject/...`). They are kept as they are, so jumping to the source from the application on Windows does not find the files unless the same paths exist there.
 
 ## Rules file syntax
 

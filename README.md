@@ -99,8 +99,8 @@ Once you have loaded a cycle group into the Code Explorer, the **AI Advisor** bu
 
 Open **Settings** (tab *User Preferences*, group *AI Advisor*) and choose a provider:
 
-- **GitHub Copilot CLI** (the default if nothing is configured) runs the [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli) installed on your machine, with the account logged in to it. No API endpoint and no API key are needed — useful where your company has Copilot licenses but no API access. Install the CLI (e.g. `winget install GitHub.Copilot` or `npm install -g @github/copilot`) and run `copilot login` once in a terminal. Optionally choose a model (empty = the CLI's default) and the path to the executable (empty = `copilot` on the PATH). The prompt is passed through stdin, all Copilot tools are disabled, and the CLI runs in an empty temporary directory. `GITHUB_TOKEN` and `GH_TOKEN` are not passed on to Copilot; set `COPILOT_GITHUB_TOKEN` if you want to authenticate with a token. Every request consumes Copilot premium requests.
-- **API endpoint** sends the prompt to an HTTP endpoint with your API key. The tool supports any OpenAI-compatible endpoint, including local models (e.g., Ollama) and Anthropic's API. If you configured an API key before the Copilot option existed, this stays your provider.
+- **GitHub Copilot CLI** (the default if nothing is configured) runs the [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli) installed on your machine, with the account logged in to it. No API endpoint and no API key are needed. Install the CLI (e.g. `winget install GitHub.Copilot`) and run `copilot login` once in a terminal. 
+- **API endpoint** sends the prompt to an HTTP endpoint with your API key. The tool supports any OpenAI-compatible endpoint, including local models (e.g., Ollama) and Anthropic's API.
 
 > Take the advice with a grain of salt. The LLM has no idea about your actual business domain, team conventions, or broader system constraints. It might suggest things that are technically incorrect or completely impractical for your specific architecture.
 
@@ -231,11 +231,8 @@ To learn how to read the matrix and spot architectural patterns, you can refer t
 ![](Documentation/Images/dsm-suite.png)
 
 - **Ctrl + mouse wheel** zooms the whole matrix (0.04 – 4.0). Plain wheel scrolls.
-- **Plain wheel** scrolls up and down, **shift + wheel** sideways — from anywhere in the matrix, the headers
-  included. Worth knowing because the scroll bars sit *inside* the scaled grid, so zooming out shrinks them
-  along with everything else until they are too thin to grab.
-- **Click the arrow** in a row header to expand or collapse; hold **shift** and it
-  works recursively.
+- **Plain wheel** scrolls up and down, **shift + wheel** sideways — from anywhere in the matrix, the headers included. Worth knowing because the scroll bars sit *inside* the scaled grid, so zooming out shrinks them along with everything else until they are too thin to grab.
+- **Click the arrow** in a row header to expand or collapse; hold **shift** and it works recursively.
 
 ---
 

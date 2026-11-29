@@ -86,26 +86,16 @@ Not visible to the importer: automatic connections by name (`on_<object>_<signal
 
 ### Dart and Flutter
 
-Dart projects are not imported via doxygen — doxygen does not support the language at all. Instead
-they are analyzed with Dart's own tooling (the `analyzer` package), which gives fully resolved
-types, calls and constructor invocations, including into the Flutter SDK.
+Dart projects are not imported via doxygen — doxygen does not support the language at all. Instead they are analyzed with Dart's own tooling (the `analyzer` package), which gives fully resolved types, calls and constructor invocations, including into the Flutter SDK.
 
-You need a **Dart or Flutter SDK** in your search path, and the project must already be resolved
-with `flutter pub get` (or `dart pub get`) — otherwise `package:` imports do not resolve and the
-graph stays almost empty. The import dialog tells you when that is the case.
+You need a **Dart or Flutter SDK** in your search path, and the project must already be resolved with `flutter pub get` (or `dart pub get`) — otherwise `package:` imports do not resolve and the graph stays almost empty. The import dialog tells you when that is the case.
 
-Use the "Import Dart/Flutter project" menu and select the directory containing `pubspec.yaml`.
-There is nothing else to configure: assembly names come from the package names, and the hierarchy
-below them follows the directory layout inside the package, with the library file as the last
-level. So `package:app/features/auth/login_page.dart` becomes `app` → `features` → `auth` →
-`login_page`.
+Use the "Import Dart/Flutter project" menu and select the directory containing `pubspec.yaml`. There is nothing else to configure: assembly names come from the package names, and the hierarchy below them follows the directory layout inside the package, with the library file as the last
+level. So `package:app/features/auth/login_page.dart` becomes `app` → `features` → `auth` → login_page`.
 
-The Dart/Flutter SDK and pub packages appear as separate assemblies marked as external, so you can
-see that a widget derives from `StatelessWidget` without pulling all of Flutter into your view.
+The Dart/Flutter SDK and pub packages appear as separate assemblies marked as external, so you can see that a widget derives from `StatelessWidget` without pulling all of Flutter into your view.
 
-> The first import prepares the bundled extractor tool (a one-time `dart pub get`), which needs an
-> internet connection and takes a few seconds. Note that calls inside closures are recorded as
-> `Uses` rather than `Calls` — a builder callback is not executed where it is written. This matches
+> The first import prepares the bundled extractor tool (a one-time `dart pub get`), which needs an internet connection and takes a few seconds. Note that calls inside closures are recorded as `Uses` rather than `Calls` — a builder callback is not executed where it is written. This matches
 > how the C# parser treats lambda bodies.
 
 ### Java: source (doxygen) or bytecode (jdeps)
