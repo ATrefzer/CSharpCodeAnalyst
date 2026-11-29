@@ -120,8 +120,136 @@ It was replaced because the simple version is faster, smaller and — measured o
 
 For about 96–97 % of the files both versions find exactly the same commits. The differences come from the rename heuristics (libgit2 and git do not agree on borderline cases) and from the cases where the old version silently dropped one branch: the same path added on two branches kept the id of the first parent only, and an ambiguous merge reset the id and with it the whole history of the file before the merge.
 
-## 6. Tests
+## 6. Walkthrough: the FileIdentityTracker in the code
+
+Sections 2 and 3 describe the rules. This section follows them through `FileIdentityTracker.cs`, using a small repository built for this purpose. The output below is real: the git command of section 1, with short hashes and the control characters made visible (`␀` = NUL, `⟨ | ⟩` = `\x01 \x02 \x03`).
+
+```
+*   M        merge feature into main
+|\
+| * B2       edit Other.cs
+| * B        rename Report.cs -> ReportWriter.cs
+* | C        edit Report.cs and Other.cs
+|/
+* A          add Report.cs and Other.cs
+```
+
+```
+⟨6e71b81|d39e779 aee1985|…|M⟩␀
+M␀Other.cs␀R100␀Report.cs␀ReportWriter.cs␀       M against C (first parent)
+⟨6e71b81|d39e779 aee1985|…|M⟩␀
+M␀Other.cs␀M␀ReportWriter.cs␀                    M against B2 (second parent)
+⟨aee1985|1152693|…|B2⟩␀  M␀Other.cs␀
+⟨1152693|a325488|…|B⟩␀   R100␀Report.cs␀ReportWriter.cs␀
+⟨d39e779|a325488|…|C⟩␀   M␀Other.cs␀M␀Report.cs␀
+⟨a325488||…|A⟩␀          A␀Other.cs␀A␀Report.cs␀
+```
+
+Git prints the feature branch (`B2`, `B`) before `C` here. That is `--topo-order` keeping one branch together; it could just as well be the other way round.
+
+### 6.1 From text to `LogCommit`
+
+`GitLogReader.Read` turns this into one `LogCommit` per commit. `LogCommit` and `LogChange` are our own types, nothing from git:
+
+* A header token (starts with `\x01`) starts a new commit. If it carries the **same hash** as the current one, it is the merge again, compared to its next parent: the reader stays on that commit and only starts a new diff.
+* Every entry after a header goes into the current diff, `Diffs[^1]`. A rename or copy reads one token more, the old path, which becomes `FromPath`.
+
+So `M` becomes one `LogCommit` with `Parents = [C, B2]` and two diffs, in parent order:
+
+| `Diffs[0]` (against `C`) | `Diffs[1]` (against `B2`) |
+|---|---|
+| `Edit Other.cs` | `Edit Other.cs` |
+| `Rename Report.cs → ReportWriter.cs` | `Edit ReportWriter.cs` |
+
+Every other commit has exactly one diff. A merge that is identical to one of its parents has fewer diffs than parents, because git prints no header for an empty diff.
+
+### 6.2 The state
+
+| Field | Content |
+|---|---|
+| `_nameToId` | The table of section 2: name → id, valid for the commits **not seen yet**. |
+| `_idToHeadPath` | id → path at `HEAD`. Only for warnings and `GetFilesWithoutHistory`. |
+| `_idsWithHistory` | ids that got at least one item. |
+| `_idsSeenAdded` | ids an add was seen for. Only used by `WarnIfAmbiguous`. |
+
+The constructor gives every file at `HEAD` a new id and puts it into both tables. In the example: `Other.cs → id-1`, `ReportWriter.cs → id-2`.
+
+### 6.3 `Apply`: one commit, two steps
+
+```csharp
+var items = CreateItems(commit);   // 1. Which of today's files did this commit change?
+RewindNames(commit);               // 2. What do the names mean before this commit?
+```
+
+The order matters. A commit describes its changes with the names valid **after** it, and that is the state of the table when the commit arrives. Only afterwards is the table moved one step into the past.
+
+If there are no items, `Apply` returns `null` and the commit is not part of the result.
+
+### 6.4 `CreateItems`: look up each change
+
+For each change from `GetOwnChanges` (6.5):
+
+1. **Delete or unknown status** → skip. A deleted file is not one of today's files.
+2. **Path not in `_nameToId`** → skip. The change belongs to a file that is gone today.
+3. **Add or copy** → remember the id in `_idsSeenAdded`.
+4. **Id already in this commit** → skip. Two names of the same file in one commit count once.
+5. Otherwise create a `ChangeItem` with the id. `ServerPath` is the path **at that commit**, so it can differ from the path at `HEAD`. The id is what connects the items of one file.
+
+### 6.5 `GetOwnChanges`: what the commit itself changed
+
+| Commit | Result |
+|---|---|
+| Not a merge | Its one diff. |
+| Merge with `Diffs.Count < Parents.Count` | Nothing. The merge is identical to at least one parent, so no file differs from all of them. |
+| Any other merge | The entries of `Diffs[0]` whose path appears in **every** other diff too. |
+
+The third case reads: *keep every candidate from `Diffs[0]` that each of the other diffs contains as well.* `Diffs[0]` is only the list of candidates. Any diff would do, because a path has to be in all of them anyway.
+
+The `Count` check is needed for correctness, not only as a shortcut. With a diff missing, `Skip(1)` could be empty, `All` on an empty list is `true`, and every change of the other branch would be counted for the merge.
+
+For `M`: the paths in `Diffs[1]` are `{Other.cs, ReportWriter.cs}`. Both candidates of `Diffs[0]` are in it, so `M` gets two items. `Other.cs` was changed on both branches and merged by git. `ReportWriter.cs` exists in `C` only under its old name, and in `B2` it lacks the edit of `C`. Both differ from both parents. That is the rule of section 3, including its limitation: an automatic merge counts as a change.
+
+### 6.6 `RewindNames`: move the table one commit into the past
+
+It reads **all** diffs, not only the own changes. The diffs of a merge say which names are not in use after the merge, and that is what the table needs for the commits of the other branch.
+
+| Change | Entry in `before` |
+|---|---|
+| `Delete p` | `p → null` (gone). With `TryAdd`: an entry already there wins. |
+| `Rename old → new`, `new` in the table | `old → id of new`. Overwrites a delete from another diff. |
+| `Rename old → new`, `new` unknown | `old → null`: a file that does not exist today. |
+| Add, edit | nothing |
+
+A rename wins over a delete because it says more: which file the name belonged to, not only that the name is free.
+
+Only then is `before` applied: `null` removes the name, an id sets it. Collecting first means all renames of a commit happen at once. A commit that swaps two names (`a → b`, `b → a`) would otherwise read a value it had just overwritten.
+
+The new name stays in the table. After a rename both names point to the same id, which is why one table is enough for two branches that call the file differently (section 3).
+
+### 6.7 The example, commit by commit
+
+| Commit | Items | Table afterwards |
+|---|---|---|
+| start | | `Other.cs → id-1`, `ReportWriter.cs → id-2` |
+| `M` | `id-1` (Other.cs), `id-2` (ReportWriter.cs) | + `Report.cs → id-2`, learned from `Diffs[0]` |
+| `B2` | `id-1` | unchanged |
+| `B` | `id-2` (rename) | unchanged: `Report.cs → id-2` is already there |
+| `C` | `id-1`, `id-2` (as `Report.cs`) | unchanged |
+| `A` | `id-1`, `id-2` (as `Report.cs`) | unchanged: an add rewinds nothing |
+
+`C` is the interesting row. On `main` the file was still called `Report.cs`, and the only rename commit, `B`, is on the other branch. Had git printed `C` before `B`, the name would still be known, because `M` already taught it. Without the merge diffs, `C` would be lost.
+
+### 6.8 Warnings and the end of the walk
+
+* `WarnIfAmbiguous`: `RewindNames` is about to point a name at a different id than the one it has. If an add was seen for the current id, the name was simply reused and there is no warning. Otherwise two of today's files go back to the same origin (section 4); the later one wins and the warning names both.
+* `GetFilesWithoutHistory`: files at `HEAD` that never got an item. `GitProvider.ExtractChangeSets` turns each one into a warning.
+
+### 6.9 Where the result goes
+
+`GitProvider.ExtractChangeSets` collects the change sets in the order git delivers them. `ChangeSetHistory.GetArtifactSummary` groups the items by id. Because the order is *children before parents* and not *by date*, it takes the newest date over all commits of a file, not the date of the first one it sees (section 1).
+
+## 7. Tests
 
 * `GitLogReaderTests` — the format, including unusual paths and truncated output.
-* `FileIdentityTrackerTests` — the rules of section 2 and 3 on hand-built commits.
+* `FileIdentityTrackerTests` — the rules of sections 2, 3 and 6 on hand-built commits.
 * `GitProviderTests` — the whole provider against small repositories created with the git command line at test time (`TestGitRepository`). They need `git` on the path and are skipped without it.
