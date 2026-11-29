@@ -101,6 +101,18 @@ Nobody has told the table yet that `Report.cs` exists. `C` looks up `Report.cs`,
 
 So the result would depend on a coin toss of git. That is not acceptable.
 
+### One table, but many names per file
+
+"One table" does **not** mean "one name per file". The table is a map `name → id`, and several names can point to the same id. A rename never removes the new name. It only adds the old one:
+
+```
+Start:               ReportWriter.cs → id-2
+after learning:      ReportWriter.cs → id-2
+                     Report.cs       → id-2
+```
+
+Now both branches find their changes. An edit of `Report.cs` on `main` and an edit of `ReportWriter.cs` on `feature` both end up at `id-2`. Nothing is lost, as long as a name means the **same file on every branch**. When that is not true, we lose commits. These are the cases below.
+
 ### How merges fix this
 
 The merge commit `M` knows both branches. Git shows its diff against each parent. Compared to `C` (the `main` side), the file looks renamed:
