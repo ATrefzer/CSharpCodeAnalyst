@@ -1,23 +1,12 @@
-# GitProvider — the history of a file across renames
+# GitProvider — the history of a file
 
-`CSharpCodeAnalyst.History/Git/GitProvider.cs` answers one question. All history analyses (hotspots, change coupling, knowledge) are built on it:
+`CSharpCodeAnalyst.History/Git/GitProvider.cs` answers one question: how often did a file change, and together with which other files? Hotspots, change coupling and knowledge analysis all start from this.
 
-> How often did **this file** change, and together with which other files?
+Git cannot tell us directly. A commit only records which files exist and what is in them. It does not record that a file in this commit is the same one as in the previous commit. A rename is not stored either. Git guesses it afterwards, by comparing the content of a vanished file with a new one.
 
-## The problem
+So the history of one file is spread over several names. Say `Helper.cs` was edited twice, then renamed to `TextHelper.cs`, then edited again. Searching for `TextHelper.cs` finds only the rename and the last edit, not the first two.
 
-Git stores snapshots. A "file" is only a path. If a file is renamed, its history breaks in two:
-
-```
-A  add     Utils/Helper.cs
-B  edit    Utils/Helper.cs
-C  rename  Utils/Helper.cs -> Core/TextHelper.cs
-D  edit    Core/TextHelper.cs        <- HEAD
-```
-
-Counting per path gives `TextHelper.cs` two changes (`C`, `D`). The truth is four. Old files are the ones that were moved most often, so we would miss exactly the interesting ones.
-
-The solution: every file that exists at `HEAD` gets an **id**. Every change in the history is assigned to the id of the file it belongs to, whatever the file was called back then.
+**The idea:** every file that exists today gets an id. We walk through the history backwards and use each rename to find out which of today's files an older name belonged to. Every change is then assigned to that id, and the analyses count per id.
 
 ## Three parts
 
