@@ -1,12 +1,18 @@
 # GitProvider — the history of a file
 
-`CSharpCodeAnalyst.History/Git/GitProvider.cs` answers one question: how often did a file change, and together with which other files? Hotspots, change coupling and knowledge analysis all start from this.
+`GitProvider` answers two important questions:
 
-Git cannot tell us directly. A commit only records which files exist and what is in them. It does not record that a file in this commit is the same one as in the previous commit. A rename is not stored either. Git guesses it afterwards, by comparing the content of a vanished file with a new one.
+- How often has a file changed?
+- Which other files changed in the same commits?
 
-So the history of one file is spread over several names. Say `Helper.cs` was edited twice, then renamed to `TextHelper.cs`, then edited again. Searching for `TextHelper.cs` finds only the rename and the last edit, not the first two.
+This information is used for hotspot analysis, change coupling and knowledge analysis.
 
-**The idea:** every file that exists today gets an id. We walk through the history backwards and use each rename to find out which of today's files an older name belonged to. Every change is then assigned to that id, and the analyses count per id.
+But there is a problem: Git does not store file identities.
+Git stores commits (snapshots) and the files they contain. It does not store that a file in one commit is the same file as in an earlier commit. Git also does not store that a file was renamed. Git detects this later when you compare two commits and the file contents are very similar. This becomes a problem when we want to answer our questions.
+
+**The solution:** Every file that exists at the current commit (HEAD) gets a unique ID. The ID stays the same, even if the file is renamed. We walk through history backward and track when a file is renamed. This way we can assign an artificial file identity to each change.
+
+> Why not just use git log --follow? --follow only works for one file at a time. Running thousands of separate Git processes on large repositories is far too slow.
 
 ## Three parts
 
@@ -31,8 +37,6 @@ git log --topo-order -m -M --name-status -z --format=<header>
 
 All other settings that influence the output are passed explicitly, so the result does not depend on the user's git configuration (`GitProviderTests.ResultDoesNotDependOnTheGitConfiguration`).
 
-`git log --follow` is no alternative. It works for one file per call, and that is far too slow.
-
 For a merge, git prints the header once per parent. `GitLogReader` folds these into one `LogCommit` with one diff per parent.
 
 ## 2. The idea: walk backwards with one table
@@ -52,7 +56,7 @@ At the start the table holds the files at `HEAD`. Then, for each commit:
 | Delete `p` | Before this commit `p` was a different file, one that is gone today. Remove `p`. |
 | Add, edit | Nothing. |
 
-The example from above:
+Example:
 
 | Commit | Assign | Table afterwards |
 |---|---|---|
