@@ -1098,13 +1098,64 @@ Use "Copy setup command" to get the line that registers it with Claude Code. Sto
     <value>Model</value>
   </data>
   <data name="Settings_AiModel_Tooltip" xml:space="preserve">
-    <value>Model identifier, e.g. claude-opus-4-6</value>
+    <value>Model identifier, e.g. claude-opus-5-5</value>
   </data>
   <data name="Settings_AiApiKey" xml:space="preserve">
     <value>API Key (stored encrypted)</value>
   </data>
   <data name="Settings_AiApiKey_Tooltip" xml:space="preserve">
     <value>Your API key. It is encrypted with Windows DPAPI and stored locally — only the current Windows user can read it.</value>
+  </data>
+  <data name="Settings_AiProvider" xml:space="preserve">
+    <value>Provider</value>
+  </data>
+  <data name="Settings_AiProvider_Tooltip" xml:space="preserve">
+    <value>How the AI advisor reaches a model: the GitHub Copilot CLI installed on this machine, or an HTTP endpoint with an API key.</value>
+  </data>
+  <data name="Settings_AiProvider_CopilotCli" xml:space="preserve">
+    <value>GitHub Copilot CLI (no API key needed)</value>
+  </data>
+  <data name="Settings_AiProvider_HttpEndpoint" xml:space="preserve">
+    <value>API endpoint (Anthropic or OpenAI-compatible)</value>
+  </data>
+  <data name="Settings_Copilot_Hint" xml:space="preserve">
+    <value>Runs the GitHub Copilot CLI installed on this machine with the account logged in to it. Run 'copilot login' once in a terminal.</value>
+  </data>
+  <data name="Settings_CopilotModel" xml:space="preserve">
+    <value>Model (optional)</value>
+  </data>
+  <data name="Settings_CopilotModel_Tooltip" xml:space="preserve">
+    <value>Model the Copilot CLI should use, e.g. claude-sonnet-5-5. Leave empty to use the default model of the CLI. Which models are available depends on your Copilot plan and policies.</value>
+  </data>
+  <data name="Settings_CopilotPath" xml:space="preserve">
+    <value>Copilot CLI executable (optional)</value>
+  </data>
+  <data name="Settings_CopilotPath_Tooltip" xml:space="preserve">
+    <value>Full path to the copilot executable. Leave empty to look up 'copilot' on the PATH.</value>
+  </data>
+  <data name="AiAdvisor_CopilotNotFound" xml:space="preserve">
+    <value>GitHub Copilot CLI not found ({0}). Install it (e.g. 'winget install GitHub.Copilot') and run 'copilot login' once, or set the path to the executable in Settings.</value>
+  </data>
+  <data name="AiAdvisor_CopilotInvalidModel" xml:space="preserve">
+    <value>Invalid Copilot model name '{0}'. Use only letters, digits and the characters . - _ :</value>
+  </data>
+  <data name="AiAdvisor_CopilotTimeout" xml:space="preserve">
+    <value>GitHub Copilot CLI did not answer within {0} minutes.</value>
+  </data>
+  <data name="AiAdvisor_CopilotStartFailed" xml:space="preserve">
+    <value>GitHub Copilot CLI could not be started ({0}): {1}</value>
+  </data>
+  <data name="AiAdvisor_CopilotFailed" xml:space="preserve">
+    <value>GitHub Copilot CLI failed (exit code {0}): {1}</value>
+  </data>
+  <data name="AiAdvisor_CopilotNoAnswer" xml:space="preserve">
+    <value>no answer received</value>
+  </data>
+  <data name="AiAdvisor_CopilotUnknownError" xml:space="preserve">
+    <value>Unknown error</value>
+  </data>
+  <data name="AiAdvisor_CopilotLoginHint" xml:space="preserve">
+    <value>Run 'copilot login' in a terminal or set COPILOT_GITHUB_TOKEN. GITHUB_TOKEN and GH_TOKEN are not passed on to Copilot.</value>
   </data>
   <data name="AiAdvise_Label" xml:space="preserve">
     <value>AI Advisor</value>
@@ -1116,7 +1167,7 @@ Use "Copy setup command" to get the line that registers it with Claude Code. Sto
     <value>No cycles found in the current graph.</value>
   </data>
   <data name="AiAdvisor_NoEndpoint" xml:space="preserve">
-    <value>No AI endpoint configured. Please open Settings and enter your API endpoint and key.</value>
+    <value>No AI endpoint configured. Please open Settings and enter your API endpoint and key, or choose the GitHub Copilot CLI as provider.</value>
   </data>
   <data name="AiAdvisor_Analyzing" xml:space="preserve">
     <value>Searching for cycles...</value>
