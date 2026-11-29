@@ -913,10 +913,9 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        var endpoint = _userSettings.AiEndpoint;
-        if (string.IsNullOrWhiteSpace(endpoint) || !AiCredentialStorage.HasApiKey())
+        if (!AiClientFactory.TryCreate(_userSettings, out var aiClient, out var configurationProblem))
         {
-            ToastManager.ShowWarning(Strings.AiAdvisor_NoEndpoint);
+            ToastManager.ShowWarning(configurationProblem, 8000);
             return;
         }
 
@@ -955,9 +954,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         {
             IsLoading = true;
             LoadMessage = Strings.AiAdvisor_Querying;
-            var apiKey = AiCredentialStorage.LoadApiKey();
-            response = await _aiAdvisorService.GetCycleAdviceAsync(
-                cycleGroups[0], endpoint, apiKey, _userSettings.AiModel);
+            response = await _aiAdvisorService.GetCycleAdviceAsync(cycleGroups[0], aiClient);
         }
         catch (AiClientException ex)
         {

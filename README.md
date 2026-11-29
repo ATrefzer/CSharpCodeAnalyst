@@ -97,7 +97,10 @@ The Code Explorer now offers a wide range of tools to analyze the cycle. A good 
 
 Once you have loaded a cycle group into the Code Explorer, the **AI Advisor** button in the toolbar sends the cycle to a configured LLM and asks it for ideas on how to resolve or break down the dependency cycle.
 
-To use this feature, open **Settings** and enter your API endpoint and key. The tool supports any OpenAI-compatible endpoint, including local models (e.g., Ollama) and Anthropic's API.
+Open **Settings** (tab *User Preferences*, group *AI Advisor*) and choose a provider:
+
+- **GitHub Copilot CLI** (the default if nothing is configured) runs the [GitHub Copilot CLI](https://docs.github.com/copilot/how-tos/copilot-cli) installed on your machine, with the account logged in to it. No API endpoint and no API key are needed — useful where your company has Copilot licenses but no API access. Install the CLI (e.g. `winget install GitHub.Copilot` or `npm install -g @github/copilot`) and run `copilot login` once in a terminal. Optionally choose a model (empty = the CLI's default) and the path to the executable (empty = `copilot` on the PATH). The prompt is passed through stdin, all Copilot tools are disabled, and the CLI runs in an empty temporary directory. `GITHUB_TOKEN` and `GH_TOKEN` are not passed on to Copilot; set `COPILOT_GITHUB_TOKEN` if you want to authenticate with a token. Every request consumes Copilot premium requests.
+- **API endpoint** sends the prompt to an HTTP endpoint with your API key. The tool supports any OpenAI-compatible endpoint, including local models (e.g., Ollama) and Anthropic's API. If you configured an API key before the Copilot option existed, this stays your provider.
 
 > Take the advice with a grain of salt. The LLM has no idea about your actual business domain, team conventions, or broader system constraints. It might suggest things that are technically incorrect or completely impractical for your specific architecture.
 
@@ -210,6 +213,8 @@ The result of the analysis is shown in the table output for analyzers.
 To integrate the tool into a build pipeline, you can call it without a user interface. You can find the syntax of the command-line here:
 
 [Command-line arguments](Documentation/command-line-arguments.md)
+
+C++, Python or Java code on a Linux machine can be imported there with `CSharpCodeAnalyst.Linux` (doxygen only, a single self-contained file) and then analyzed on Windows — see [Doxygen import on Linux](Documentation/command-line-arguments.md#doxygen-import-on-linux).
 
 For an example how to use the architectural rules in a GitHub pipeline see:  [`samples/ci-pipeline/`](samples/ci-pipeline/README.md)
 

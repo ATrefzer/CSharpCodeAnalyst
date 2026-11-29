@@ -11,16 +11,11 @@ namespace CSharpCodeAnalyst.Features.Ai;
 ///     Supports Anthropic Messages API and OpenAI-compatible chat completions API.
 ///     The format is auto-detected based on the endpoint URL.
 /// </summary>
-public class AiClient
+public class HttpAiClient(string endpoint, string apiKey, string model) : IAiClient
 {
     private static readonly HttpClient HttpClient = new();
 
-    public async Task<string> SendAsync(
-        string endpoint,
-        string apiKey,
-        string model,
-        string prompt,
-        CancellationToken cancellationToken = default)
+    public async Task<string> SendAsync(string prompt, CancellationToken cancellationToken = default)
     {
         if (endpoint.Contains("anthropic.com", StringComparison.OrdinalIgnoreCase))
         {

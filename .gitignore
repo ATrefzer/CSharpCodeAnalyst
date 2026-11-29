@@ -181,6 +181,8 @@ DocProject/Help/html
 
 # Click-Once directory
 publish/
+# Output of "dotnet publish ... -r linux-x64 -o publish-linux" (CSharpCodeAnalyst.Linux)
+publish-linux/
 
 # Publish Web Output
 *.[Pp]ublish.xml
@@ -379,3 +381,4 @@ FodyWeavers.xsd
 /test.dgml
 /2026-04-19-205304-command-messageinsightscommand-message.txt
 /publish-linux/CSharpCodeAnalyst.Linux
+/graph.txt

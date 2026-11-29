@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Globalization;
+using System.Text;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 
 namespace CSharpCodeAnalyst.CodeGraph.Export;
@@ -155,7 +156,7 @@ public static class CodeGraphSerializer
             var line = lines[currentLine].Trim();
 
             // Skip empty lines or comments
-            if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#"))
+            if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#", StringComparison.Ordinal))
             {
                 currentLine++;
                 continue;
@@ -275,15 +276,15 @@ public static class CodeGraphSerializer
         {
             var part = parts[i];
 
-            if (part.StartsWith("name="))
+            if (part.StartsWith("name=", StringComparison.Ordinal))
             {
                 name = part.Substring("name=".Length);
             }
-            else if (part.StartsWith("full="))
+            else if (part.StartsWith("full=", StringComparison.Ordinal))
             {
                 fullName = part.Substring("full=".Length);
             }
-            else if (part.StartsWith("parent="))
+            else if (part.StartsWith("parent=", StringComparison.Ordinal))
             {
                 parentId = part.Substring("parent=".Length);
             }
@@ -291,17 +292,17 @@ public static class CodeGraphSerializer
             {
                 isExternal = true;
             }
-            else if (part.StartsWith("access="))
+            else if (part.StartsWith("access=", StringComparison.Ordinal))
             {
                 // An unreadable value stays Unknown - never guess a visibility.
                 Enum.TryParse(part.Substring("access=".Length), out accessLevel);
             }
-            else if (part.StartsWith("role="))
+            else if (part.StartsWith("role=", StringComparison.Ordinal))
             {
                 // An unreadable value stays Unknown - never guess a role.
                 Enum.TryParse(part.Substring("role=".Length), out memberRole);
             }
-            else if (part.StartsWith("attr="))
+            else if (part.StartsWith("attr=", StringComparison.Ordinal))
             {
                 var attrList = part.Substring("attr=".Length).Split(',');
                 foreach (var attr in attrList)
@@ -401,8 +402,8 @@ public static class CodeGraphSerializer
             throw new InvalidOperationException($"Invalid source location format: {locString}");
         }
 
-        var line = int.Parse(lineColPart.Substring(0, commaIndex));
-        var column = int.Parse(lineColPart.Substring(commaIndex + 1));
+        var line = int.Parse(lineColPart.Substring(0, commaIndex), CultureInfo.InvariantCulture);
+        var column = int.Parse(lineColPart.Substring(commaIndex + 1), CultureInfo.InvariantCulture);
 
         return new SourceLocation(file, line, column);
     }
@@ -417,7 +418,7 @@ public static class CodeGraphSerializer
         {
             var line = lines[currentLine].Trim();
 
-            if (line.StartsWith("loc="))
+            if (line.StartsWith("loc=", StringComparison.Ordinal))
             {
                 var location = ParseSourceLocation(line.Substring("loc=".Length));
                 locations.Add(location);
