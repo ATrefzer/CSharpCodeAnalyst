@@ -137,13 +137,16 @@ The report is deliberately written outside the checkout here: `-sarif` and `-sou
 
 ## Doxygen import on Linux
 
-`CSharpCodeAnalyst.exe` is a WPF application and runs on Windows only. For a C++, Python or Java code base that lives on a Linux machine there is a second, much smaller tool, **`CSharpCodeAnalyst.Linux`**. It runs doxygen over the source directory, converts the result into a code graph exactly like the doxygen import in the application, and writes it to a file in the [plain text graph format](plain-text-graph-format.md). You then copy that file to Windows and open it with **Import > Plain text** — and analyze it there as usual.
+`CSharpCodeAnalyst.exe` is a WPF application and runs on Windows only. For codebases that live on a Linux machine there is a second, much smaller tool, **`CSharpCodeAnalyst.Linux`**. It supports two commands and writes the resulting code graph in the [plain text graph format](plain-text-graph-format.md). You then copy that file to Windows and open it with **Import > Plain text** — and analyze it there as usual:
 
-The plain text format loses nothing here: it carries elements, relationships, attributes and source locations, and doxygen reports no metrics anyway.
+- **`-doxygen`** — runs doxygen over a C++, Python or Java source directory and converts its XML output.
+- **`-clangd`** — converts one or more YAML index files produced by `clangd-indexer --format=yaml` (filtering out system and third-party headers right on Linux, shrinking multi-hundred-MB YAML files to a few megabytes before copying to Windows).
+
+The plain text format loses nothing here: it carries elements, roles, relationships, attributes and source locations, and neither doxygen nor clangd reports source metrics.
 
 ### Building it
 
-The release build attaches it as `CSharpCodeAnalyst.Linux-x64.zip` next to the application. The tool is published as **one self-contained file** — no .NET installation needed on the target, only doxygen. It can be built on Windows for Linux:
+The release build attaches it as `CSharpCodeAnalyst.Linux-x64.zip` next to the application. The tool is published as **one self-contained file** — no .NET installation needed on the target. It can be built on Windows for Linux:
 
 ```powershell
 dotnet publish .\CSharpCodeAnalyst.Linux\CSharpCodeAnalyst.Linux.csproj -c Release -r linux-x64 -o publish-linux
@@ -153,7 +156,7 @@ Any other runtime identifier works as well (`linux-arm64`, `osx-arm64`, `win-x64
 
 > Unlike the C# import, this tool contains neither Roslyn nor MSBuild. That is what makes the single file possible: Roslyn's `MSBuildWorkspace` and `Microsoft.Build.Locator` look for files next to their DLLs, which do not exist inside a single-file bundle. The C# solution import is therefore not available in this tool.
 
-### Running it
+### Running `-doxygen`
 
 ```bash
 sudo apt install doxygen                # once
@@ -172,16 +175,41 @@ chmod +x CSharpCodeAnalyst.Linux          # a file copied from Windows has no ex
 | -work-dir:<dir>      | no       | Keep the generated Doxyfile and doxygen's XML in this directory. Default: a temporary directory that is deleted afterwards. |
 | -help                | no       | Show the usage.                                                                                     |
 
-The options and their defaults are the same as in the import dialog of the application, so the graph is the same one an interactive import of the same directory would produce. Unknown arguments are rejected rather than ignored, so a typo fails the run instead of silently falling back to a default.
+### Running `-clangd`
+
+First generate a YAML index with `clangd-indexer` (see [C++ via clangd YAML](other-languages.md#c-via-clangd-yaml)), then convert it into a compact plain text graph file:
+
+```bash
+clangd-indexer --executor=all-TUs --format=yaml /home/me/myproject/build/compile_commands.json > index.yaml
+./CSharpCodeAnalyst.Linux -clangd -yaml:index.yaml -source:/home/me/myproject/src -out:myproject.graph.txt
+```
+
+To merge several subprojects into one graph, pass `-yaml:` multiple times:
+
+```bash
+./CSharpCodeAnalyst.Linux -clangd -yaml:projA.yaml -yaml:projB.yaml -source:/home/me/repo/src -out:repo.graph.txt
+```
+
+| Argument          | Required | Description                                                                                         |
+| ----------------- | :------- | --------------------------------------------------------------------------------------------------- |
+| -clangd           | yes      | The command: convert clangd-indexer YAML output.                                                    |
+| -yaml:<file>      | yes      | YAML index file produced by `clangd-indexer --format=yaml`. May be passed multiple times.           |
+| -out:<file>       | yes      | Graph file to write. The directory is created if it does not exist.                                 |
+| -source:<prefix>  | no*      | Source root prefix used to filter out system and third-party headers. Optional for `declared`, required for `directories`. |
+| -hierarchy:<mode> | no       | `declared` (default): C++ namespaces from the code. `directories`: namespaces from the folders below `-source`. |
+| -name:<name>      | no       | Project name, the root element of the graph. Default: last segment of `-source`, or the first YAML file name. Whitespace is removed. |
+| -help             | no       | Show the usage.                                                                                     |
+
+The options and their defaults match the corresponding import dialogs in the Windows application. Unknown arguments are rejected rather than ignored, so a typo fails the run instead of silently falling back to a default.
 
 | Exit code | Description                                   |
 | --------- | --------------------------------------------- |
 | 0         | Graph written                                 |
 | 2         | Wrong arguments or the import failed, see the error output |
 
-Ctrl+C stops doxygen and removes the temporary directory.
+Ctrl+C stops doxygen (or cancels conversion) and removes any temporary working directory.
 
-**Source locations** in the graph are the paths on the machine that ran doxygen (`/home/me/myproject/...`). They are kept as they are, so jumping to the source from the application on Windows does not find the files unless the same paths exist there.
+**Source locations** in the graph are the paths from the Linux machine (`/home/me/myproject/...`). They are kept as they are, so jumping to the source from the application on Windows does not find the files unless the same paths exist there.
 
 ## Rules file syntax
 

@@ -1,118 +1,94 @@
-# Der doxygen-Import für C++ – ein Rundgang durch den Code
+# How the Doxygen Importer Works
 
-Dieses Dokument erklärt, wie aus einem C++-Verzeichnis ein Code-Graph wird: welche Klasse was tut,
-in welcher Reihenfolge, und vor allem *warum* der Code so aussieht, wie er aussieht. Fast jede
-Stelle, die auf den ersten Blick umständlich wirkt, existiert wegen eines konkreten Falls – die
-Beispiele zeigen jeweils, was ohne sie schiefginge.
+This guide explains how C# Code Analyst turns a C++ source folder into a `CodeGraph` using Doxygen. It walks through each step in order and explains the tricky edge cases along the way.
 
-Für Python und Java läuft derselbe Code; die Unterschiede sind am Ende kurz zusammengefasst. Was der
-Import für *Anwender* bedeutet, steht in [other-languages.md](../other-languages.md).
+Python and Java use the exact same converter, with a few small differences noted at the end. For user-facing documentation, see [other-languages.md](../other-languages.md). For deeper C++ analysis using Clang instead of Doxygen, see the **clangd YAML importer** section in [other-languages.md](../other-languages.md).
 
-## Inhalt
+## Contents
 
-1. [Das große Bild](#1-das-große-bild)
-2. [Schritt 1: doxygen starten](#2-schritt-1-doxygen-starten)
-3. [Was doxygen liefert](#3-was-doxygen-liefert)
-4. [Schritt 2: die Konvertierung, Durchgang für Durchgang](#4-schritt-2-die-konvertierung-durchgang-für-durchgang)
-5. [Die zwei Hierarchie-Modi](#5-die-zwei-hierarchie-modi)
-6. [Wo wir Quelltext nachlesen: Qt Signals und Slots](#6-wo-wir-quelltext-nachlesen-qt-signals-und-slots)
-7. [Was doxygen grundsätzlich nicht liefert](#7-was-doxygen-grundsätzlich-nicht-liefert)
-8. [Der Weg über Linux](#8-der-weg-über-linux)
-9. [Tests](#9-tests)
-10. [Wo ändere ich was?](#10-wo-ändere-ich-was)
+1. [Overview](#1-overview)
+2. [Step 1: Running Doxygen](#2-step-1-running-doxygen)
+3. [What Doxygen outputs](#3-what-doxygen-outputs)
+4. [Step 2: Converting XML to a CodeGraph](#4-step-2-converting-xml-to-a-codegraph)
+5. [Hierarchy modes: Namespaces vs. Directories](#5-hierarchy-modes-namespaces-vs-directories)
+6. [What Doxygen cannot tell us](#6-what-doxygen-cannot-tell-us)
+7. [Running on Linux](#7-running-on-linux)
+8. [Tests](#8-tests)
+9. [Where to make changes](#9-where-to-make-changes)
 
 ---
 
-## 1. Das große Bild
+## 1. Overview
 
 ```
- C++-Quellen
-     │
-     ▼
- DoxygenRunner ── schreibt Doxyfile, startet doxygen (über ProcessRunner)
-     │
-     ▼
- xml/index.xml + eine XML-Datei pro Klasse/Namespace/Datei
-     │
-     ▼
- DoxygenXmlConverter ── baut daraus CodeElements und Relationships
-     │                  (liest für Qt-Bodies zusätzlich den Quelltext)
-     ▼
- CodeGraph
-     ├── in der Anwendung: ParseResult → wird angezeigt
-     └── unter Linux:      Plain-Text-Datei → später unter Windows "Import > Plain text"
+C++ source files
+    │
+    ▼
+DoxygenRunner        writes a temporary Doxyfile and runs doxygen via ProcessRunner
+    │
+    ▼
+xml/index.xml + one XML file per class, namespace, and source file
+    │
+    ▼
+DoxygenXmlConverter  builds CodeElements and Relationships
+    │
+    ▼
+CodeGraph
+    ├── Windows app: returned as ParseResult and opened directly
+    └── Linux CLI:   written as plain text, then opened on Windows via Import > Plain text
 ```
 
-Die Arbeit ist auf vier Projekte verteilt. Die Aufteilung ist nicht zufällig – sie hängt daran, was
-unter Linux laufen muss:
+The code is split across four projects so the Linux CLI stays free of WPF and Roslyn:
 
-| Projekt | Inhalt | Warum dort |
+| Project | Contents | Why it lives there |
 | --- | --- | --- |
-| `CSharpCodeAnalyst.Importers.Doxygen` | `DoxygenRunner`, `DoxygenXmlConverter`, `QtSignalSlotScanner`, die zwei Enums | Reines `net10.0`, kein WPF – damit es das Linux-Tool benutzen kann |
-| `CSharpCodeAnalyst.Importers/Doxygen` | `DoxygenImporter` (das `IImporter`), Dialog und dessen ViewModel | Braucht WPF für den Dialog |
-| `CSharpCodeAnalyst.Linux` | `DoxygenExportCommand` | Konsolenprogramm ohne WPF und ohne Roslyn, deshalb als eine Datei auslieferbar |
-| `CSharpCodeAnalyst.Common` | `ProcessRunner` | Prozessstart, den auch der Dart-Import und der KI-Berater nutzen |
+| `CSharpCodeAnalyst.Importers.Doxygen` | `DoxygenRunner`, `DoxygenXmlConverter`, `DoxygenHierarchyMode`, `DoxygenLanguage` | Plain `net10.0` (no WPF), shared with `CSharpCodeAnalyst.Linux` |
+| `CSharpCodeAnalyst.Importers/Doxygen` | `DoxygenImporter` (`IImporter`), WPF dialog, and view model | Needs WPF for the import dialog |
+| `CSharpCodeAnalyst.Linux` | `DoxygenExportCommand` | Console tool without WPF or Roslyn, publishable as a single file |
+| `CSharpCodeAnalyst.Common` | `ProcessRunner` | Shared helper for running external tools |
 
-`DoxygenImporter.ImportAsync` ist der Einstieg in der Anwendung. Er zeigt den Dialog, und dann läuft
-alles Weitere in `Task.Run`:
+In the Windows app, `DoxygenImporter.ImportAsync` shows the dialog on the UI thread, then runs `DoxygenRunner` and `DoxygenXmlConverter` inside `Task.Run` so the UI stays responsive.
 
-```csharp
-var xmlDirectory = await DoxygenRunner.RunAsync(sourceDirectory, context.WorkingDirectory, projectName, language, ...);
-var graph = new DoxygenXmlConverter(hierarchyMode, sourceDirectory).Convert(xmlDirectory, projectName);
-```
-
-`Task.Run` ist nötig, weil `ImportAsync` auf dem UI-Thread aufgerufen wird. Die Konvertierung eines
-großen Projekts dauert Sekunden bis Minuten – ohne den Worker-Thread friert das Fenster ein, und auch
-die Fortschrittsanzeige bewegt sich nicht mehr.
-
-Doxygen liefert keine Metriken (Zeilen, Komplexität), deshalb ist der `MetricStore` leer.
+Doxygen does not report code metrics (lines of code, cyclomatic complexity), so the returned `MetricStore` is empty.
 
 ---
 
-## 2. Schritt 1: doxygen starten
+## 2. Step 1: Running Doxygen
 
-`DoxygenRunner.CreateDoxyfile` schreibt eine Konfiguration in das Arbeitsverzeichnis. Jede Zeile
-dort hat einen Grund:
+`DoxygenRunner.CreateDoxyfile` writes a Doxyfile into a temporary working directory. Each setting has a specific purpose:
 
-| Option | Warum |
+| Option | Purpose |
 | --- | --- |
-| `EXTRACT_ALL = YES` | Ohne sie nimmt doxygen nur *dokumentierten* Code auf. Ein typisches Projekt mit wenigen Doku-Kommentaren ergäbe einen fast leeren Graphen. |
-| `EXTRACT_PRIVATE = YES` | Private Methoden sind für Abhängigkeiten genauso wichtig wie öffentliche. |
-| `EXTRACT_STATIC = YES` | `static`-Funktionen in `.cpp`-Dateien (dateilokale Helfer) fehlen sonst. |
-| `EXTRACT_ANON_NSPACES = YES` | Dasselbe für `namespace { ... }`. |
-| `REFERENCES_RELATION = YES` | **Die wichtigste Zeile.** Erst damit schreibt doxygen pro Funktion die Liste der Dinge, auf die ihr Rumpf verweist – daraus werden alle `Calls`- und `Uses`-Kanten. |
-| `REFERENCED_BY_RELATION = YES` | Die Gegenrichtung (`<referencedby>`). Der Converter liest sie nicht – jede Kante ergibt sich schon aus `<references>` der Quelle. |
-| `XML_PROGRAMLISTING = NO` | Sonst bettet doxygen den kompletten Quelltext in jede Datei-XML ein. Bei großen Projekten sind das Gigabytes, die wir nicht lesen. |
-| `GENERATE_HTML/LATEX = NO` | Wir wollen nur XML. |
-| `FILE_PATTERNS` | Für C++: `*.h *.hh *.hpp *.hxx *.c *.cc *.cpp *.cxx`. |
+| `EXTRACT_ALL = YES` | Include undocumented code. Without this, most codebases produce an almost empty graph. |
+| `EXTRACT_PRIVATE = YES` | Include private members, which are essential for dependency analysis. |
+| `EXTRACT_STATIC = YES` | Include file-local `static` functions in `.cpp` files. |
+| `EXTRACT_ANON_NSPACES = YES` | Include members inside anonymous `namespace { ... }` blocks. |
+| `REFERENCES_RELATION = YES` | **Most important setting.** Makes Doxygen emit `<references>` for each function body. All `Calls` and `Uses` edges come from this. |
+| `REFERENCED_BY_RELATION = YES` | Emits the reverse `<referencedby>` entries (not read by the converter, since `<references>` already covers every edge). |
+| `XML_PROGRAMLISTING = NO` | Prevents Doxygen from embedding full source listings into XML, which would waste gigabytes on large repos. |
+| `GENERATE_HTML/LATEX = NO` | Only XML output is needed. |
+| `FILE_PATTERNS` | For C++: `*.h *.hh *.hpp *.hxx *.c *.cc *.cpp *.cxx`. |
 
-Für Python und Java kommen `EXCLUDE_PATTERNS` dazu (virtuelle Umgebungen bzw. Build-Ausgaben). Für
-C++ gibt es bisher keine – ein `3rd_party`- oder Build-Cache-Verzeichnis im Quellbaum landet daher im
-Graphen.
+Python and Java also add `EXCLUDE_PATTERNS` (virtual environments and build folders). C++ has no default exclusions, so any third-party or build folder inside the selected directory is scanned too.
 
-Gestartet wird doxygen über `ProcessRunner.RunAsync`. Der liest stdout und stderr *gleichzeitig*.
-Würde man erst stdout bis zum Ende lesen, könnte doxygen hängen, sobald der stderr-Puffer voll ist
-(viele Warnungen bei großen Projekten) – beide Seiten würden aufeinander warten. Ein Abbruch durch
-den Benutzer beendet den doxygen-Prozess wirklich, statt ihn im Hintergrund weiterlaufen zu lassen.
+`ProcessRunner.RunAsync` drains stdout and stderr at the same time to prevent deadlocks when Doxygen prints many warnings, and kills the child process if the user cancels.
 
 ---
 
-## 3. Was doxygen liefert
+## 3. What Doxygen outputs
 
-Im Verzeichnis `xml/` liegen:
+Doxygen writes two kinds of files into `xml/`:
 
-- **`index.xml`** – das Inhaltsverzeichnis: ein `<compound>` pro Klasse, Struct, Namespace, Datei,
-  Verzeichnis …, jeweils mit `refid` und `kind`.
-- **Eine Datei pro Compound** – `classSensor.xml`, `namespaceutil.xml`, `sensor_8cpp.xml`. Darin
-  ein `<compounddef>` mit allen Membern.
+- **`index.xml`** — a table of contents listing every `<compound>` (class, struct, namespace, file, etc.) with its `refid` and `kind`.
+- **One XML file per compound** (for example `class_sensor.xml`, `namespaceutil.xml`, `sensor_8cpp.xml`) containing a `<compounddef>` and its members.
 
-Ein gekürztes Beispiel für eine Klasse:
+Simplified example of a class XML file:
 
 ```xml
 <compounddef id="class_sensor" kind="class">
   <compoundname>app::Sensor</compoundname>
   <basecompoundref refid="class_device" prot="public">Device</basecompoundref>
-  <basecompoundref prot="public">QObject</basecompoundref>          <!-- extern: keine refid -->
+  <basecompoundref prot="public">QObject</basecompoundref> <!-- external: no refid -->
 
   <sectiondef kind="public-func">
     <memberdef kind="function" id="class_sensor_1a01" virt="virtual">
@@ -120,510 +96,152 @@ Ein gekürztes Beispiel für eine Klasse:
       <name>read</name>
       <param><type>const <ref refid="class_config">Config</ref> &amp;</type></param>
       <reimplements refid="class_device_1a07">read</reimplements>
-      <location file="/src/app/sensor.h" line="12" column="12"
-                bodyfile="/src/app/sensor.cpp" bodystart="20" bodyend="31"/>
+      <location file="/src/app/sensor.h" line="12" column="12"/>
       <references refid="class_sensor_1a02">calibrate</references>
       <references refid="class_sensor_1a05">m_offset</references>
     </memberdef>
-  </sectiondef>
-
-  <sectiondef kind="signal">
-    <memberdef kind="signal" id="class_sensor_1a03"> <name>valueChanged</name> ... </memberdef>
   </sectiondef>
   <location file="/src/app/sensor.h" line="8" column="1"/>
 </compounddef>
 ```
 
-Die Bausteine, auf die der Converter achtet:
+How XML elements map into the graph:
 
-| XML | Bedeutung | Wird zu |
+| XML | Meaning | Graph element / edge |
 | --- | --- | --- |
-| `id` / `refid` | doxygens eindeutige Kennung | **direkt die Id des CodeElements** |
-| `compoundname` | voll qualifizierter Name, `::`-getrennt | Hierarchie (Namespace → Klasse → innere Klasse) |
-| `memberdef kind=…` | Funktion, Variable, Enum, Signal, Slot … | Method, Field, Enum, Event … |
-| `basecompoundref refid` | Basisklasse | `Inherits` / `Implements` |
-| `references refid` | Rumpf verweist auf Member | `Calls` / `Uses` |
-| `reimplements refid` | überschreibt virtuelle Methode | `Overrides` / `Implements` |
-| `type` / `param/type` mit `ref` | Typ in der Signatur | `Uses` |
-| `location` | Deklaration; `bodyfile/bodystart/bodyend` = Rumpf | SourceLocation; Qt-Scan |
+| `id` / `refid` | Doxygen's unique identifier | Used directly as `CodeElement.Id` |
+| `compoundname` | Qualified `::`-separated name | Hierarchy (namespace → class → nested class) |
+| `memberdef kind=…` | Function, variable, enum, signal, slot, etc. | `Method`, `Field`, `Enum`, `Event`, … |
+| `basecompoundref refid` | Base class | `Inherits` (or `Implements` for interfaces) |
+| `references refid` | Member referenced in body | `Calls` (for methods) or `Uses` (everything else) |
+| `reimplements refid` | Overrides a virtual base method | `Overrides` (or `Implements` if base is pure virtual) |
+| `type` / `param/type` with `ref` | Type in a signature | `Uses` |
+| `location` | Declaration file, line, column | `SourceLocation` |
 
-Zwei Eigenschaften dieser Daten prägen den ganzen Converter:
-
-**Die `refid` als Element-Id.** Weil wir doxygens Kennung unverändert übernehmen, ist das Auflösen
-einer Referenz ein einziger Dictionary-Zugriff: `_elementsById.TryGetValue(refId, ...)`. Findet sich
-die Id nicht, zeigt die Referenz auf etwas außerhalb unseres Codes (`std::vector`, `QObject`) – sie
-wird übersprungen und in `SkippedUnresolvedReferences` gezählt. So bleibt der Graph in sich
-geschlossen.
-
-**`references` sagt nur *dass*, nicht *wie*.** Ein `<references>` heißt „der Rumpf erwähnt dieses
-Member“. Ob es aufgerufen, gelesen, als Funktionszeiger übergeben oder in einem `connect` genannt
-wird, steht nicht da. Die Positionsangaben, die doxygen an `<references>` hängen kann, beschreiben
-das *Ziel*, nicht die Stelle im Rumpf. Das ist der Grund für Abschnitt 6.
+Because Doxygen's `refid` is reused directly as `CodeElement.Id`, resolving any reference is a single dictionary lookup (`_elementsById.TryGetValue`). Any `refid` that is not in the dictionary points to external code (such as `std::vector` or `QObject`) and is skipped.
 
 ---
 
-## 4. Schritt 2: die Konvertierung, Durchgang für Durchgang
+## 4. Step 2: Converting XML to a CodeGraph
 
-`DoxygenXmlConverter.Convert` läuft in festen Durchgängen. **Die Reihenfolge ist tragend** – jeder
-Durchgang braucht, was der vorige angelegt hat.
+`DoxygenXmlConverter.Convert` runs in fixed passes. Each pass depends on what the previous passes created:
 
-```
-LoadCompounds            index.xml + Compound-Dateien lesen
-Assembly anlegen         eine künstliche Wurzel für alles
-Namespaces               (nur Declared-Modus) flach nach Tiefe sortiert
-Typen                    Klassen, Structs, Unions, Interfaces, (Java-)Enums
-Member von Typen         Methoden, Felder, Signale ...
-Member von Namespaces    freie Funktionen und Variablen
-Member von Dateien       was jetzt noch übrig ist = globaler Scope
-Vererbung                basecompoundref
-Member-Beziehungen       references, reimplements, Signatur-Typen, Qt
-Leere Namespaces löschen
-```
+1. **Load compounds** — read `index.xml` and the XML files for types, namespaces, and files.
+2. **Create assembly** — add one synthetic root `Assembly` element for the project.
+3. **Create namespaces** *(Declared mode only)* — sorted by nesting depth so parents exist before children.
+4. **Create types** — classes, structs, unions, interfaces, and Java enums, sorted by depth.
+5. **Create type members** — methods, fields, enums, signals, slots, etc.
+6. **Create namespace members** — free functions and variables inside namespaces.
+7. **Create file members** — anything left over belongs to the global scope.
+8. **Add inheritance** — process `<basecompoundref>`.
+9. **Add member relationships** — process `<references>`, `<reimplements>`, and signature types.
+10. **Remove empty namespaces** — clean up unused namespace nodes, deepest first.
 
-### 4.1 Lesen und Namen säubern
+### Important details
 
-`LoadCompounds` liest nur die Compound-Arten, die wir brauchen (Typen, `namespace`, `file`), und
-entfernt vor dem Parsen eine eventuelle BOM am Dateianfang, die sonst als ungültiges Zeichen
-gemeldet wird.
+- **Whitespace removal (`Sanitize`):** All whitespace is stripped from names (`"operator =="` → `"operator=="`, `"Box< int >"` → `"Box<int>"`). The plain text graph format separates fields by whitespace, so spaces inside names would corrupt the file on Linux round-trips.
+- **Namespace collisions (`_namespacesByCompoundId`):** Sometimes Doxygen emits two compounds that sanitize to the same namespace name (for example `"Foo"` and `"Foo "` when a macro follows the name). Both map to the same namespace element, and `_namespacesByCompoundId` remembers which element each compound ID points to.
+- **Template-aware splitting (`SplitQualifiedName`):** Qualified names like `app::Box<std::string>::Iterator` are split on `::` only outside `< ... >`, so template arguments are never torn apart.
+- **Member mapping:**
 
-Jeder Name geht durch `Sanitize`, das **alle Leerzeichen entfernt**:
-
-```
-"operator =="   → "operator=="
-"Box< int >"    → "Box<int>"
-```
-
-Warum? Das Plain-Text-Format, mit dem das Linux-Tool den Graphen transportiert, trennt seine Zeilen
-an Leerzeichen. `name=Box< int >` käme als `name=Box<` zurück, und jeder volle Name darunter wäre
-abgeschnitten.
-
-### 4.2 Namespaces – und warum ein zweites Dictionary nötig ist
-
-Im Declared-Modus wird für jeden Namespace-Compound die Kette angelegt (`EnsureNamespaceChain`):
-`a::b::c` ergibt `a` → `b` → `c`, bereits vorhandene Glieder werden wiederverwendet. Sortiert wird
-nach Tiefe, damit `a` existiert, bevor `a::b` darunter gehängt wird.
-
-Das letzte Glied bekommt die `refid` des Compounds als Id, die Zwischenglieder eine künstliche
-(`ns_1`, `ns_2`, …) – sie haben in doxygen keinen eigenen Compound, wenn sie nur als Präfix
-vorkommen.
-
-**Beispiel, warum `_namespacesByCompoundId` existiert.** In echtem Code meldet doxygen gelegentlich
-zwei Compounds für denselben Namespace, etwa wenn hinter dem Namen ein Makro steht:
-
-```
-refid="namespace_foo"     name="Foo"
-refid="namespace_foo_01"  name="Foo "      ← _01 kodiert das Leerzeichen
-```
-
-Nach `Sanitize` heißen beide `Foo` und landen auf demselben Pfad. Der zweite Aufruf von
-`EnsureNamespaceChain` findet das bestehende Element und legt *keines* mit der Id `namespace_foo_01`
-an. Später wollte der Durchgang „Member von Namespaces“ aber genau über diese Id das Element
-nachschlagen – und stürzte mit `KeyNotFoundException` ab. Deshalb merkt sich der Converter pro
-Compound-Id, auf welches Element sie *tatsächlich* abgebildet wurde, und schlägt dort nach.
-(Test: `DoxygenNamespaceCollisionTests`.)
-
-### 4.3 Typen
-
-`CreateType` zerlegt den qualifizierten Namen mit `SplitQualifiedName` und sucht den Parent. Die
-Zerlegung muss Template-Argumente respektieren:
-
-```
-"app::Box<std::string>::Iterator"
-  naiv an "::" getrennt:   app | Box<std | string> | Iterator     ✗
-  SplitQualifiedName:      app | Box<std::string> | Iterator      ✓
-```
-
-Deshalb zählt die Funktion die Tiefe der spitzen Klammern mit und trennt nur auf Tiefe 0.
-
-Der Parent wird in dieser Reihenfolge bestimmt:
-
-1. **Äußerer Typ**, wenn der Präfix ein bekannter Typ ist – `Outer::Inner` hängt unter `Outer`, in
-   beiden Hierarchie-Modi. Eine innere Klasse ist Teil ihrer äußeren, nicht eines Ordners. Weil die
-   Typen nach Tiefe sortiert sind, existiert der äußere Typ schon.
-2. **Verzeichnis-Namespace** im Directories-Modus (Abschnitt 5).
-3. **Globaler Namespace**, wenn kein Präfix da ist.
-4. **Namespace** aus dem Präfix.
-
-`interface` wird zu Interface, `struct` und `union` zu Struct, alles andere zu Class. (Ein
-`enum`-Compound gibt es nur in Java; ein C++-Enum ist ein Member seines Scopes.)
-
-### 4.4 Member – und warum Dateien zuletzt kommen
-
-`CreateMembers` legt für jedes `memberdef` ein Element an, sofern seine Art in `MemberKindMap`
-steht:
-
-| doxygen `kind` | Element | Bemerkung |
+| Doxygen `kind` | `CodeElementType` | Notes |
 | --- | --- | --- |
-| `function` | Method | |
-| `variable` | Field | |
-| `enum` | Enum | |
-| `property` | Property | |
-| `event` | Event | |
-| `signal` | Event | Qt `signals:` – siehe Abschnitt 6 |
-| `slot` | Method | Qt `slots:` – eine normale Methode, die zusätzlich verbunden werden kann |
-| `typedef`, `define`, `friend` … | – | übersprungen |
+| `function` | `Method` | |
+| `variable` | `Field` | |
+| `enum` | `Enum` | |
+| `property` | `Property` | |
+| `event` | `Event` | |
+| `signal` | `Event` | Qt `signals:` — reported natively by Doxygen; references become `Uses` |
+| `slot` | `Method` | Qt `slots:` — reported natively by Doxygen; references become `Calls` |
+| `typedef`, `define`, `friend`, … | *(skipped)* | |
 
-**Beispiel, warum Dateien zuletzt kommen.** doxygen wiederholt Member in mehreren Compounds unter
-*derselben* Id:
-
-```cpp
-// util.h
-namespace util {
-    int clamp(int v);     // steht in namespaceutil.xml UND in util_8h.xml
-}
-int globalHelper();       // steht nur in util_8h.xml
-```
-
-`CreateMembers` überspringt jede Id, die schon existiert. Kommen die Namespaces zuerst, landet
-`clamp` korrekt unter `util`; beim Durchgang über die Datei ist es schon vergeben. Übrig bleibt
-genau `globalHelper` – und das ist tatsächlich der globale Scope. Andersherum würde `clamp` im
-künstlichen `global`-Namespace landen. (Test: `DeduplicatesMembersRepeatedInFileCompounds`.)
-
-Zwei Dinge merkt sich `CreateMembers` nebenbei:
-
-- **`MemberRole`** (Konstruktor/Destruktor). doxygen hat dafür kein Flag, also gilt die
-  Namensregel: Ein Member, das heißt wie sein Typ, ist ein Konstruktor, `~Typ` ein Destruktor. Bei
-  einem Klassen-Template heißt der Compound `Box<T>`, der Konstruktor aber nur `Box` – daher
-  `StripTemplateArguments`. Die Rolle wird bewusst gegen den *besitzenden Compound* geprüft, nicht
-  gegen den Parent im Graphen: Im Directories-Modus wäre der Parent einer freien Funktion ein
-  Ordner-Namespace, und eine freie Funktion namens `Box` neben einer Klasse `Box` ist kein
-  Konstruktor. Gebraucht wird die Rolle von der Kohäsions- und der Dead-Code-Analyse.
-- **Rein virtuelle Member** (`virt="pure-virtual"`) – für 4.6.
-
-### 4.5 Vererbung
-
-`<basecompoundref refid=…>` wird zu `Inherits`, bei einem Interface als Basis zu `Implements`. Eine
-Basis ohne `refid` oder mit unbekannter `refid` (`QObject`, `std::exception`) wird übersprungen.
-
-### 4.6 Member-Beziehungen
-
-`AddMemberRelationships` geht ein zweites Mal über alle Member, jetzt wo jedes Element existiert. Pro
-Member entstehen drei Arten von Kanten.
-
-**a) Aus `<references>`.** Grundregel (`ClassifyReference`): Zeigt die Referenz auf eine Methode,
-wird sie zu `Calls`, sonst zu `Uses`. Bei Qt wird sie verfeinert (Abschnitt 6).
-
-**b) Aus `<reimplements>`.** Ein Member überschreibt eine virtuelle Methode einer Basisklasse. Ist die
-Basis-Methode rein virtuell (oder gehört sie zu einem Java-Interface), wird daraus `Implements`, sonst
-`Overrides`. C++ kennt keine Interfaces, eine Klasse aus `= 0`-Methoden *ist* eines – so nennt es auch
-der C#-Parser.
-
-*Warum das wichtig ist:*
-
-```cpp
-struct Handler_I { virtual void Handle(const Msg&) = 0; };
-struct ConfigHandler : Handler_I { void Handle(const Msg&) override { Reload(); } };
-
-void Bus::Send(const Msg& m) { for (auto* h : m_handlers) h->Handle(m); }
-```
-
-doxygen sieht in `Send` nur `Handler_I::Handle` – den statischen Typ. Fragt man „wer ruft `Reload`
-auf?“, endet die Suche ohne die neue Kante bei `ConfigHandler::Handle`, das scheinbar niemand
-aufruft. Mit `ConfigHandler::Handle Implements Handler_I::Handle` folgt die heuristische Aufrufsuche
-(`CodeGraphExplorer.FollowIncomingCallsHeuristically`) der Kante zur Basis-Methode und findet dort
-`Bus::Send`. (Test: `IncomingCallTracing_CrossesTheVirtualCalls`.)
-
-**c) Aus der Signatur.** Jeder `<ref>` in `<type>` (Rückgabe- oder Feldtyp) und in `<param><type>`
-wird zu `Uses`, sofern das Ziel ein Typ ist. Eine Methode `void Load(const Config&)` benutzt also
-`Config`, auch wenn der Rumpf `Config` nie erwähnt.
-
-`AddRelationship` verhindert doppelte Kanten über ein Set aus `(Quelle, Ziel, Typ)`. Kommt dieselbe
-Kante ein zweites Mal mit einem anderen Attribut, werden die Attribute vereinigt (wichtig für Qt,
-siehe 6.4). Selbstkanten (rekursive Aufrufe) werden verworfen.
-
-### 4.7 Leere Namespaces löschen
-
-Am Ende fliegen Namespaces ohne Kinder und ohne Kanten raus, die tiefsten zuerst – so verschwindet
-ein Eltern-Namespace im selben Durchgang, wenn er nur leere Kinder hatte. Woher sie kommen:
-
-- doxygen legt Namespace-Compounds für Scopes an, die es nur in einer Referenz gesehen hat. Java-Code,
-  der `java.util.List` benutzt, ergibt einen leeren `java::util`.
-- Der künstliche `global`-Namespace wird im Declared-Modus für den Durchgang über die
-  Datei-Compounds immer angelegt – auch wenn keine Datei ein globales Member hat.
+- **Why file compounds are processed last:** Doxygen repeats namespace-scoped functions inside both the namespace XML and the file XML under the same `id`. Because `CreateMembers` skips IDs that already exist, processing namespaces before files ensures only true global-scope members land in the `global` namespace.
+- **Constructors and destructors (`MemberRole`):** Doxygen marks constructors and destructors as plain functions. The converter recognizes them by naming convention (`Type::Type`, `~Type`, plus Python's `__init__` / `__del__`), stripping template arguments from class templates first (`Box<T>` → `Box`). Cohesion and dead-code analyses rely on this role.
+- **Pure virtual methods (`Implements` vs. `Overrides`):** C++ has no `interface` keyword, so a pure virtual method (`= 0`) acts like an interface contract. Overriding a pure virtual method emits `Implements`; overriding a regular virtual method emits `Overrides`. This lets incoming-call tracing follow calls through base pointers down to concrete implementations.
+- **Deduplication and self-edges:** Each `(SourceId, TargetId, RelationshipType)` triple is added only once, and self-edges (recursive calls) are ignored.
 
 ---
 
-## 5. Die zwei Hierarchie-Modi
+## 5. Hierarchy modes: Namespaces vs. Directories
 
-Viele C++-Projekte haben keine oder nur eine einzige Namespace-Ebene und drücken ihre Struktur über
-Verzeichnisse aus. Im Declared-Modus läge dann alles in einem einzigen Knoten. Deshalb gibt es
-`DoxygenHierarchyMode`:
+Many C++ projects put all code into one flat namespace (or none at all) and organize the codebase using folders. `DoxygenHierarchyMode` handles both styles:
 
-| Modus | Namespaces kommen aus | Beispiel `src/core/widgets/widget.h` mit `namespace ui` |
+| Mode | Where namespaces come from | Example: `src/core/widgets/widget.h` in `namespace ui` |
 | --- | --- | --- |
-| `Declared` | dem qualifizierten Namen | `ui` → `Widget` |
-| `Directories` | dem Verzeichnis der Datei, relativ zum importierten Ordner | `src` → `core` → `widgets` → `Widget` |
+| `Declared` | Qualified names in the code | `ui` → `Widget` |
+| `Directories` | Folders relative to the imported source directory | `src` → `core` → `widgets` → `Widget` |
 
-Im Directories-Modus wird für Namespace-Compounds **kein** Element angelegt (deshalb wird im Code
-`null` als Parent übergeben); jedes Element bestimmt seinen Namespace über
-`ResolveDirectoryNamespace` aus seiner eigenen `location`. Regeln:
+In `Directories` mode:
 
-- Der **Dateiname** ist keine Ebene – Header und Implementierung landen im selben Namespace.
-- Innere Typen bleiben unter ihrem äußeren Typ, Member unter ihrem Typ (4.3).
-- Eine Datei direkt im importierten Ordner oder außerhalb davon (`..` im relativen Pfad, anderes
-  Laufwerk) geht nach `global`.
-- `SourceLocations` bleiben absolut, damit „Im Editor öffnen“ funktioniert.
-
-Die Kanten sind in beiden Modi identisch (Test: `CreatesTheSameRelationshipsAsInNamespaceMode`); nur
-die Baumstruktur unterscheidet sich.
+- File names are not part of the hierarchy, so headers and `.cpp` files in the same folder share a namespace.
+- Nested types stay under their outer type, and members stay under their type.
+- Files directly inside the root folder (or outside it) go into the `global` namespace.
+- `SourceLocations` stay absolute so "Open in editor" keeps working.
+- Relationships are identical in both modes; only the parent tree changes.
 
 ---
 
-## 6. Wo wir Quelltext nachlesen: Qt Signals und Slots
+## 6. What Doxygen cannot tell us
 
-Das ist die einzige Stelle, an der der Converter mehr tut als XML zu übersetzen.
+Doxygen is a documentation generator, not a compiler. It scans source files without include paths, preprocessor defines, or full type checking. As a result, it has known limits:
 
-### 6.1 Das Problem
-
-```cpp
-// sensor.cpp
-void Sensor::poll()
-{
-    emit valueChanged(read());
-}
-
-// controller.cpp
-void Controller::wire()
-{
-    connect(m_sensor, &Sensor::valueChanged, m_display, &Display::showValue);
-}
-```
-
-Was doxygen liefert (es erkennt `signals:`/`slots:` und vergibt `kind="signal"`/`"slot"`):
-
-```
-poll    references  valueChanged, read
-wire    references  valueChanged, showValue
-```
-
-Mit der Grundregel aus 4.6 käme heraus:
-
-| Kante | richtig? |
+| C++ construct | What is missing or inaccurate |
 | --- | --- |
-| `poll Uses valueChanged` | ✗ – `poll` *löst* das Signal aus |
-| `wire Uses valueChanged` | halb – es fehlt, dass hier etwas *verbunden* wird |
-| `wire Calls showValue` | ✗ – `wire` ruft `showValue` nie auf |
-| `showValue` ← ? | ✗ – niemand scheint den Slot aufzurufen |
+| Types used inside function bodies (`std::make_unique<Widget>()`, `static_cast<Widget*>(x)`, local variables) | Missing — Doxygen only reports member references, not type references inside bodies. |
+| Overloaded functions (`Handle(int)` vs. `Handle(Msg)`) | Matched by name rather than argument types, so the wrong overload may be linked. |
+| Common function names (`init`, `reset`, `update`) | Unrelated calls may be assigned to the wrong function, creating false "hub" nodes and fake cycles. |
+| Templates (`template<class T> void Notify(T* t) { t->Handle(); }`) | Calls on template parameters are not resolved. |
+| Code-generating macros | Macro expansions are not evaluated. |
+| Function pointers, `std::function`, Qt `connect()` wiring | Doxygen only records that a name was mentioned, not whether it was called, connected, or passed as a callback. |
 
-Und genau die Frage, die man bei Qt stellt – „wer löst aus, dass `showValue` läuft?“ – bleibt
-unbeantwortet. In C# hätte der Parser das als Event modelliert:
-
-| C# | Qt | Kante |
-| --- | --- | --- |
-| `Changed?.Invoke()` | `emit valueChanged()` | Auslöser `Invokes` Event |
-| `x.Changed += OnChanged` | `connect(x, &X::valueChanged, y, &Y::onChanged)` | registrierende Funktion `Uses` Event *[EventRegistration]*; Handler `Handles` Event |
-| `x.Changed -= OnChanged` | `disconnect(...)` | `Uses` *[EventUnregistration]* |
-
-Die Information, *wie* ein Name benutzt wird, steht nur im Quelltext. Also lesen wir ihn.
-
-### 6.2 Wann überhaupt gelesen wird
-
-```csharp
-var bodyFacts = targets.Any(t => t.ElementType == CodeElementType.Event) ? ScanBody(memberDef) : null;
-```
-
-Nur ein Rumpf, der auf ein Signal verweist, wird gelesen. Bei einem Projekt ohne Qt kostet das keine
-einzige zusätzliche Datei-Operation; bei einem Qt-Projekt nur die Funktionen, die mit Signalen zu tun
-haben.
-
-`ScanBody` holt `bodyfile`, `bodystart` und `bodyend` aus der `location`, liest die Datei (jede Datei
-nur einmal, `_sourceLinesByFile` ist der Cache) und übergibt die Zeilen des Rumpfs an
-`QtSignalSlotScanner.Scan`. Ist die Datei nicht lesbar, kommt `null` zurück, und es gilt die
-Grundregel – der Import bricht nicht ab, er wird nur ungenauer.
-
-> **Wichtig:** Die Pfade in `bodyfile` sind die absoluten Pfade des Rechners, auf dem doxygen lief.
-> Konvertiert man XML von einem anderen Rechner, findet `ScanBody` nichts. Das Linux-Tool hat das
-> Problem nicht, weil doxygen und Converter dort auf demselben Rechner laufen.
-
-### 6.3 Der Scanner
-
-`QtSignalSlotScanner` ist absichtlich klein und rein textuell. Er **benennt** nur, er **löst nie
-auf**. Die Schritte in `Scan`:
-
-**1. Kommentare und String-Literale ausblenden** (`BlankCommentsAndLiterals`). Sie werden durch
-Leerzeichen ersetzt, Zeilenumbrüche und Positionen bleiben erhalten.
-
-```cpp
-// connect(a, &A::sig, b, &B::slot);          ← auskommentiert, darf nicht zählen
-qDebug() << "connect(failed)";                ← String, darf nicht zählen
-```
-
-**2. Aufgerufene Namen sammeln.** Jedes `name(` ist ein Aufruf – damit auch `emit valueChanged(...)`
-(`emit` ist in Qt ein leeres Makro) und `Q_EMIT valueChanged(...)`. Ausgenommen ist das Innere von
-`SIGNAL(...)`/`SLOT(...)`:
-
-```cpp
-connect(timer, SIGNAL(timeout()), this, SLOT(onTimeout()));
-//                    ^^^^^^^^^ das ist eine Signatur, kein Aufruf
-```
-
-**3. `connect`/`disconnect` finden.** Für jedes `connect(` sucht `FindClosingParenthesis` die
-passende schließende Klammer – ein connect darf über mehrere Zeilen gehen und `qOverload<int>(...)`
-enthalten. Dann:
-
-- `BlankBraceContents` blendet alles in `{ }` aus. Ein Lambda als Slot ist kein Name, und was im
-  Lambda steht, gehört zum Lambda – ein `connect` *im* Lambda wird als eigener Aufruf gefunden.
-- `ReadTokens` sammelt in Quelltext-Reihenfolge die Member-Zeiger (`&Sensor::valueChanged`, mit
-  Qualifier `Sensor`) und die `SIGNAL(x)`/`SLOT(y)`-Makros.
-
-Das Ergebnis, `BodyFacts`, enthält die aufgerufenen Namen und pro Verbindung die Liste der Tokens.
-
-### 6.4 Was der Converter daraus macht
-
-**Referenzen neu einordnen** (`ClassifyReference`):
-
-| Ziel | Im Rumpf aufgerufen? | Ergebnis |
-| --- | --- | --- |
-| Signal | ja (`emit sig()`) | `Invokes` |
-| Signal | nein (nur im `connect`) | `Uses` – die Registrierung kommt gleich |
-| Methode | nein, aber in einem `connect` genannt | `Uses` – wie eine C#-Method-Group (`+= OnChanged`) |
-| Methode | ja | `Calls` (bleibt, auch wenn sie zusätzlich verbunden wird) |
-
-**Verbindungen** (`AddSignalSlotRelationships`): Pro `connect` ist der erste Token, der sich zu einem
-Signal auflösen lässt, das Signal. Der nächste Token, der sich zu einer Methode auflösen lässt, ist
-der Slot (oder ein Signal – das ist Signal-Weiterleitung).
-
-```
-wire  Uses     valueChanged   [EventRegistration]
-showValue  Handles  valueChanged
-```
-
-Bei `disconnect` entsteht nur das `Uses` mit `EventUnregistration`. Ruft dieselbe Funktion `connect`
-*und* `disconnect` auf dasselbe Signal, ist das dieselbe Kante – `AddRelationship` vereinigt dann die
-Attribute zu `EventRegistration, EventUnregistration`, genau wie der C#-Parser.
-
-**Auflösen nur gegen das, was doxygen schon aufgelöst hat** (`ResolveToken`). Das ist die zentrale
-Sicherheitsregel. Ein Token-Name wird **nur unter den Referenz-Zielen genau dieses Rumpfs** gesucht,
-nie im ganzen Graphen:
-
-```cpp
-connect(m_reply, SIGNAL(finished()), this, SLOT(onFinished()));
-```
-
-`SIGNAL(finished())` nennt keine Klasse. Im ganzen Graphen gäbe es vielleicht zwanzig `finished`.
-doxygen hat für *diesen* Rumpf aber schon aufgelöst, welches gemeint ist – also ist die Antwort
-eindeutig. Gibt es auch unter den Zielen des Rumpfs mehrere Kandidaten, entscheidet der Qualifier
-des Member-Zeigers (`&Sensor::…`). Bleibt es mehrdeutig, entsteht **keine** Kante.
-
-Dadurch gilt: Ein Fehler des Scanners kann eine Kante *verlieren*, aber nie eine zu einem
-unbeteiligten Element *erfinden*.
-
-**Warum `Handles` ohne Attribut.** Der C#-Parser markiert `Handles` mit Registrierung/Abmeldung, und
-die Event-Registration-Analyse meldet Handler, bei denen ein `-=` fehlt – in C# ein Speicherleck. In
-Qt ist ein fehlendes `disconnect` der Normalfall, weil eine Verbindung mit Sender oder Empfänger
-endet. Deshalb tragen Qt-`Handles` kein Attribut, und die Analyse betrachtet nur Kanten, die eins
-tragen. Sonst wäre jede Qt-Verbindung ein Fehlalarm.
-
-### 6.5 Grenzen
-
-- Raw-String-Literale (`R"(...)"`) werden nicht erkannt; enthält eines ein `"`, ist der Rest dieses
-  Rumpfs verschoben.
-- Überladene Signale in der alten `SIGNAL()`-Syntax lassen sich nicht eindeutig auflösen → keine
-  `Handles`-Kante.
-- Ein `connect` hinter einer eigenen Hilfsfunktion oder einem Makro (`MY_CONNECT(a, b)`) wird nicht
-  als `connect` erkannt.
-- Signale externer Klassen (`QTimer::timeout`) sind keine Elemente im Graphen und können darum nicht
-  Ziel einer Kante sein.
+If you need accurate C++ semantics inside method bodies and have a `compile_commands.json`, use the **clangd YAML importer** (`CSharpCodeAnalyst.Importers.Clangd`) instead. Doxygen remains the best choice when you want a quick overview of a C++ folder without setting up a build.
 
 ---
 
-## 7. Was doxygen grundsätzlich nicht liefert
+## 7. Running on Linux
 
-doxygen ist ein Dokumentations-Werkzeug, kein Compiler. Es liest den Code ohne Include-Pfade und ohne
-Präprozessor-Kontext und löst Namen so gut auf, wie es ohne Typprüfung geht. Daraus folgen Lücken,
-die wir bewusst **nicht** nachbauen – jede einzelne würde ein Stück C++-Compiler erfordern:
+`CSharpCodeAnalyst.Linux` (`DoxygenExportCommand`) uses the exact same `DoxygenRunner` and `DoxygenXmlConverter` classes as the Windows app and writes the graph using `CodeGraphSerializer` (plain text format). Spaces are stripped from the project name (`ToPlainTextName`) for the same reason names are sanitized everywhere else.
 
-| Konstrukt | Was fehlt |
+Because `CSharpCodeAnalyst.Linux` references neither WPF nor Roslyn, it can be published as a single self-contained, trimmed Linux binary.
+
+---
+
+## 8. Tests
+
+Almost all tests run without Doxygen installed: they write small, realistic XML snippets into a temp folder and pass them to `DoxygenXmlConverter`.
+
+| Test fixture (`Tests/UnitTests/`) | Coverage |
 | --- | --- |
-| `template<class T> void Notify(T* t) { t->Handle(); }` | Der Aufruf `Handle` – der Typ von `t` ist ein Template-Parameter. |
-| `auto p = std::make_unique<Widget>();` | Die Abhängigkeit auf `Widget` – Typen im Rumpf meldet doxygen nicht, nur Member. |
-| `static_cast<Widget*>(x)`, `Foo<Bar>` im Rumpf | dito |
-| Überladungen `Handle(int)` / `Handle(Msg)` | doxygen wählt nach Name, nicht nach Argumenttyp; manchmal die falsche Überladung. |
-| Funktionszeiger, `std::function`, Registrierung über Lambdas | Wer am Ende aufgerufen wird. |
-| Makros, die Code erzeugen | Was das Makro erzeugt. |
-| Gleichnamige Funktionen | doxygen ordnet einen Aufruf manchmal einer völlig fremden Funktion gleichen Namens zu. Eine solche Funktion sammelt dann zehntausende eingehende `Calls` – ein „Hub“, den man beim Erkunden ausblendet. |
-
-Wer das exakt braucht, braucht ein echtes Compiler-Frontend (Clang mit `compile_commands.json`). Das
-wäre ein eigener Importer, analog zum Dart-Import – kein Ausbau dieses Codes.
-
----
-
-## 8. Der Weg über Linux
-
-`CSharpCodeAnalyst.Linux` (`DoxygenExportCommand`) ruft **dieselben** zwei Klassen auf wie die
-Anwendung – `DoxygenRunner` und `DoxygenXmlConverter` – und schreibt den Graphen mit
-`CodeGraphSerializer` im Plain-Text-Format. Es gibt also keinen zweiten Converter, der auseinanderlaufen
-könnte.
-
-Die einzige Besonderheit: Der Projektname wird unverändert übernommen, ist aber der Name der Wurzel.
-Ein Verzeichnis „My Project“ käme über das Plain-Text-Format als „My“ zurück. Deshalb entfernt
-`ToPlainTextName` die Leerzeichen – mit derselben Regel wie `Sanitize`.
-
-Das Tool referenziert weder Roslyn noch WPF. Das ist die Voraussetzung dafür, dass es als eine
-einzige, selbstenthaltene Datei ausgeliefert werden kann (Roslyns `MSBuildWorkspace` sucht Dateien
-neben seinen DLLs und funktioniert in einem Single-File-Bundle nicht).
+| `Import/DoxygenXmlConverterTests` | Hierarchy, `global` namespace, sanitization, deduplication across file compounds, basic edges, unresolved reference count |
+| `Import/DoxygenDirectoryHierarchyTests` | `Directories` mode: folder namespaces, nested types, `global`, absolute source paths, identical edges |
+| `Import/DoxygenNamespaceCollisionTests` | Multiple namespace compounds collapsing to the same path |
+| `Import/DoxygenMemberRoleTests` | Constructor/destructor detection, class templates, free functions |
+| `Import/DoxygenOverrideTests` | `Overrides` vs. `Implements`, external bases, incoming call tracing across virtual calls |
+| `Import/DoxygenQtSignalSlotTests` | Native Doxygen `signal` (`Event` / `Uses`) and `slot` (`Method` / `Calls`) mapping without source files |
+| `Import/DoxygenJavaXmlConverterTests` | Java packages, Java enums, empty packages |
+| `Import/DoxygenRunnerTests` | `[Explicit]` end-to-end test using a real `doxygen` binary |
+| `Linux/LinuxDoxygenCommandTests` | Linux CLI command with prepared XML |
 
 ---
 
-## 9. Tests
+## 9. Where to make changes
 
-Fast alle Tests brauchen **kein doxygen**: Sie schreiben handgekürzte XML-Dateien – Kopien dessen,
-was doxygen wirklich ausgibt – in ein temporäres Verzeichnis und konvertieren sie. So laufen sie auf
-dem Build-Server, und man sieht im Test genau, welches XML zu welcher Kante führt.
-
-| Test (in `Tests/UnitTests/`) | Was er festhält |
+| Task | File |
 | --- | --- |
-| `Import/DoxygenXmlConverterTests` | Hierarchie, `global`-Namespace, `Sanitize`, Deduplizierung über Datei-Compounds, Grundregel der Kanten, Zählung externer Referenzen |
-| `Import/DoxygenDirectoryHierarchyTests` | Directories-Modus: Ordner als Namespaces, innere Typen, `global`, absolute Pfade, gleiche Kanten wie im Declared-Modus |
-| `Import/DoxygenNamespaceCollisionTests` | Zwei Compounds auf demselben Pfad (4.2) |
-| `Import/DoxygenMemberRoleTests` | Konstruktor/Destruktor-Erkennung, Templates, freie Funktion gleichen Namens |
-| `Import/DoxygenOverrideTests` | `Overrides` vs. `Implements`, externe Basis, Aufrufsuche über virtuelle Aufrufe |
-| `Import/DoxygenQtSignalSlotTests` | `emit`, `connect`, `disconnect`, Slot ohne `Calls`, Fallback ohne Quelltext; dazu Scanner-Tests (Kommentare, Makros, mehrzeiliges `connect`, Lambdas) |
-| `Import/DoxygenJavaXmlConverterTests` | Java-Pakete, Java-Enums, leere Pakete |
-| `Import/DoxygenRunnerTests` | `[Explicit]` – der einzige Test mit echtem doxygen (Doxyfile, Prozessstart, Exit-Code) |
-| `Linux/LinuxDoxygenCommandTests` | Das Linux-Tool mit vorbereitetem XML statt doxygen |
-
-Die Qt-Tests schreiben zusätzlich eine `.cpp`-Datei und zeigen mit `bodyfile`/`bodystart`/`bodyend`
-darauf – so wird auch das Nachlesen des Quelltexts getestet.
-
-**Neues Verhalten testen:** doxygen einmal von Hand über ein winziges Beispiel laufen lassen
-(`-work-dir:` beim Linux-Tool behält die XML), die relevanten Ausschnitte in einen Test kopieren,
-kürzen, Erwartung als Kanten-Set formulieren.
+| Change Doxygen options or exclude patterns | `DoxygenRunner.CreateDoxyfile` |
+| Map another `memberdef` kind | `DoxygenXmlConverter.MemberKindMap` |
+| Change how edges are created from XML | `DoxygenXmlConverter.AddMemberRelationships` |
+| Change namespace or directory hierarchy | `DoxygenXmlConverter.CreateType`, `ResolveDirectoryNamespace`, `EnsureNamespaceChain` |
+| Change constructor/destructor detection | `DoxygenXmlConverter.DetermineMemberRole` |
+| Change the Windows import dialog or progress reporting | `CSharpCodeAnalyst.Importers/Doxygen/DoxygenImporter.cs` |
+| Change the Linux CLI command | `CSharpCodeAnalyst.Linux/DoxygenExportCommand.cs` |
 
 ---
 
-## 10. Wo ändere ich was?
+## Appendix: Python and Java
 
-| Ich will … | Stelle |
-| --- | --- |
-| eine doxygen-Option ändern, Dateien ausschließen | `DoxygenRunner.CreateDoxyfile` |
-| eine weitere `memberdef`-Art abbilden | `MemberKindMap` |
-| eine neue Kantenart aus dem XML ableiten | `AddMemberRelationships` |
-| die Grundregel Calls/Uses ändern | `ClassifyReference` |
-| die Hierarchie anders bilden | `CreateType`, `ResolveDirectoryNamespace`, `EnsureNamespaceChain` |
-| Konstruktoren anders erkennen | `DetermineMemberRole` |
-| weitere Qt-Konstrukte im Text erkennen | `QtSignalSlotScanner` (nur *benennen*) + `AddSignalSlotRelationships` (*auflösen*) |
-| den Ablauf in der Anwendung ändern (Dialog, Fortschritt) | `CSharpCodeAnalyst.Importers/Doxygen/DoxygenImporter` |
-| das Linux-Tool ändern | `CSharpCodeAnalyst.Linux/DoxygenExportCommand` |
+Python and Java run through the exact same converter, with three differences:
 
-Bei jeder Änderung der Abbildung: Abschnitt in [other-languages.md](../other-languages.md)
-aktualisieren und dieses Dokument nachziehen. Und eine Regel, die sich bewährt hat: **Quelltext darf
-nur benennen, auflösen tut doxygen.** Solange jeder aus dem Text gelesene Name gegen die Referenzen
-desselben Rumpfs aufgelöst wird, kann eine Erweiterung den Graphen nur unvollständiger, nie falsch
-machen.
-
----
-
-## Anhang: Python und Java
-
-Derselbe Converter, mit drei Unterschieden:
-
-- `DoxygenRunner` setzt andere `FILE_PATTERNS` und `EXCLUDE_PATTERNS` (virtuelle Umgebungen bzw.
-  Build-Verzeichnisse).
-- Java-Pakete und Python-Module kommen als `::`-getrennte Namespace-Compounds – dieselbe Logik wie
-  C++-Namespaces.
-- Ein Java-`enum` ist ein eigener Compound (`kind="enum"`) mit Membern, deshalb steht `enum` in
-  `TypeKinds`. In C++ ist ein Enum ein Member seines Scopes.
-
-Die Konstruktor-Regel kennt zusätzlich Pythons `__init__`/`__del__`. Die Qt-Logik greift nur, wenn
-ein Signal im Spiel ist, also in Python und Java nie.
+- `DoxygenRunner` sets language-specific `FILE_PATTERNS` and `EXCLUDE_PATTERNS` (virtual environments for Python, build outputs for Java).
+- Java packages and Python modules are emitted by Doxygen as `::`-separated namespace compounds and use the same namespace logic as C++.
+- A Java `enum` is a compound of its own (`kind="enum"`), so `enum` is in `TypeKinds`. In C++, an enum is a member inside its enclosing scope.

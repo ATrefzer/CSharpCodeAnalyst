@@ -10,7 +10,7 @@
   />
 </p>
 
-You can import C++, Python and Java via doxygen, Java also via jdeps, and Dart/Flutter via the Dart analyzer.
+You can also import C++ via clangd (`clangd-indexer` YAML) or doxygen, Python and Java via doxygen, Java via jdeps, and Dart/Flutter via the Dart analyzer.
 
 [![GitHub stars](https://img.shields.io/github/stars/ATrefzer/CSharpCodeAnalyst.svg)](https://github.com/ATrefzer/CSharpCodeAnalyst/stargazers)
 [![License](https://img.shields.io/github/license/ATrefzer/CSharpCodeAnalyst)](LICENSE)
@@ -214,7 +214,7 @@ To integrate the tool into a build pipeline, you can call it without a user inte
 
 [Command-line arguments](Documentation/command-line-arguments.md)
 
-C++, Python or Java code on a Linux machine can be imported there with `CSharpCodeAnalyst.Linux` (doxygen only, a single self-contained file) and then analyzed on Windows — see [Doxygen import on Linux](Documentation/command-line-arguments.md#doxygen-import-on-linux).
+C++, Python or Java code on a Linux machine can be imported there with `CSharpCodeAnalyst.Linux` (`-doxygen` or `-clangd`, a single self-contained file) and then analyzed on Windows — see [Linux CLI](Documentation/command-line-arguments.md#doxygen-import-on-linux).
 
 For an example how to use the architectural rules in a GitHub pipeline see:  [`samples/ci-pipeline/`](samples/ci-pipeline/README.md)
 
@@ -303,7 +303,7 @@ The developer who contributed most to a file (based on a simple Git blame) is ma
 Please keep these points in mind:
 
 - The Roslyn-based parser covers the vast majority of the latest C# syntax. However, since C# syntax evolves rapidly with new versions, some cutting-edge features or edge cases might not yet map perfectly to the graph.
-- The directory structure of the source code is completely ignored, so keep this in mind when searching for cycles. The one exception is the doxygen based C++/Python/Java import, where you can choose to derive the hierarchy from the directories instead of the namespaces (see [Other languages](Documentation/other-languages.md)).
+- The directory structure of the source code is completely ignored, so keep this in mind when searching for cycles. Exceptions are the clangd and doxygen imports, where you can choose to derive the hierarchy from the directories instead of the namespaces (see [Other languages](Documentation/other-languages.md)).
 - Source locations are not extracted for all dependencies; only those that are easily extractable are included.
 - You can include external code by setting the "Include External Code" option. Only type dependencies are collected.
 - A method defining a  lambda expression only has "uses" relationships to types and methods inside the lambda.  This is because I cannot track where the lambda is actually called. I think that is a good compromise.
