@@ -15,6 +15,8 @@
         <ProjectReference Include="..\CSharpCodeAnalyst.Common\CSharpCodeAnalyst.Common.csproj" />
         <!-- The doxygen runner and converter, without the dialog - shared with CSharpCodeAnalyst.Linux. -->
         <ProjectReference Include="..\CSharpCodeAnalyst.Importers.Doxygen\CSharpCodeAnalyst.Importers.Doxygen.csproj" />
+        <!-- The clangd YAML converter, without the dialog - shared with CSharpCodeAnalyst.Linux. -->
+        <ProjectReference Include="..\CSharpCodeAnalyst.Importers.Clangd\CSharpCodeAnalyst.Importers.Clangd.csproj" />
     </ItemGroup>
 
     <ItemGroup>
@@ -33,6 +35,11 @@
     </ItemGroup>
 
     <ItemGroup>
+        <Page Update="Clangd\ClangdImportDialog.xaml">
+            <Generator>MSBuild:Compile</Generator>
+            <XamlRuntime>Wpf</XamlRuntime>
+            <SubType>Designer</SubType>
+        </Page>
         <Page Update="Dart\DartImportDialog.xaml">
             <Generator>MSBuild:Compile</Generator>
             <XamlRuntime>Wpf</XamlRuntime>

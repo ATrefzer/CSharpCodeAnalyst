@@ -71,6 +71,159 @@ namespace CSharpCodeAnalyst.Importers.Resources {
         }
 
         /// <summary>
+        ///   Looks up a localized string similar to Converting clangd YAML index ....
+        /// </summary>
+        public static string ImportClangd_Converting {
+            get {
+                return ResourceManager.GetString("ImportClangd_Converting", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Imports one or more YAML index files produced by clangd-indexer ....
+        /// </summary>
+        public static string ImportClangd_Description {
+            get {
+                return ResourceManager.GetString("ImportClangd_Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Import C++ project from clangd YAML.
+        /// </summary>
+        public static string ImportClangd_DialogTitle {
+            get {
+                return ResourceManager.GetString("ImportClangd_DialogTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to File does not exist: {0}.
+        /// </summary>
+        public static string ImportClangd_FileDoesNotExist {
+            get {
+                return ResourceManager.GetString("ImportClangd_FileDoesNotExist", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to YAML files (*.yaml;*.yml)|*.yaml;*.yml|All files (*.*)|*.*.
+        /// </summary>
+        public static string ImportClangd_FileFilter {
+            get {
+                return ResourceManager.GetString("ImportClangd_FileFilter", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Namespaces.
+        /// </summary>
+        public static string ImportClangd_Hierarchy_Declared {
+            get {
+                return ResourceManager.GetString("ImportClangd_Hierarchy_Declared", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Directories.
+        /// </summary>
+        public static string ImportClangd_Hierarchy_Directories {
+            get {
+                return ResourceManager.GetString("ImportClangd_Hierarchy_Directories", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Choose &quot;Directories&quot; if the code is organized by folders rather than by namespaces..
+        /// </summary>
+        public static string ImportClangd_Hierarchy_Hint {
+            get {
+                return ResourceManager.GetString("ImportClangd_Hierarchy_Hint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Hierarchy.
+        /// </summary>
+        public static string ImportClangd_Hierarchy_Label {
+            get {
+                return ResourceManager.GetString("ImportClangd_Hierarchy_Label", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Import C++ from c_langd YAML ....
+        /// </summary>
+        public static string ImportClangd_Label {
+            get {
+                return ResourceManager.GetString("ImportClangd_Label", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Project name.
+        /// </summary>
+        public static string ImportClangd_ProjectName_Label {
+            get {
+                return ResourceManager.GetString("ImportClangd_ProjectName_Label", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Select source root directory.
+        /// </summary>
+        public static string ImportClangd_SelectSourceRootTitle {
+            get {
+                return ResourceManager.GetString("ImportClangd_SelectSourceRootTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Select clangd YAML index file(s).
+        /// </summary>
+        public static string ImportClangd_SelectYamlFileTitle {
+            get {
+                return ResourceManager.GetString("ImportClangd_SelectYamlFileTitle", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Only symbols whose file path starts with this prefix are imported....
+        /// </summary>
+        public static string ImportClangd_SourceRoot_Hint {
+            get {
+                return ResourceManager.GetString("ImportClangd_SourceRoot_Hint", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Source root prefix (optional for Namespaces, required for Directories).
+        /// </summary>
+        public static string ImportClangd_SourceRoot_Label {
+            get {
+                return ResourceManager.GetString("ImportClangd_SourceRoot_Label", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to A source root prefix is required when deriving namespaces from directories..
+        /// </summary>
+        public static string ImportClangd_SourceRootRequiredForDirectories {
+            get {
+                return ResourceManager.GetString("ImportClangd_SourceRootRequiredForDirectories", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to clangd YAML file(s) (separate multiple files with ';').
+        /// </summary>
+        public static string ImportClangd_YamlFile_Label {
+            get {
+                return ResourceManager.GetString("ImportClangd_YamlFile_Label", resourceCulture);
+            }
+        }
+
+        /// <summary>
         ///   Looks up a localized string similar to Converting Dart analyzer output ....
         /// </summary>
         public static string ImportDart_Converting {

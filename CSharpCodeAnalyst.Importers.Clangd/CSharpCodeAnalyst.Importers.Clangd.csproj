@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+      The clangd-indexer YAML import without its dialog: a streaming two-pass converter from
+      clangd-indexer's YAML output to a CodeGraph. Plain net10.0 - no WPF, no AnalyzerSdk, no
+      third-party packages - so that CSharpCodeAnalyst.Linux can run the same conversion on Linux
+      (shrinking multi-hundred-MB YAML files to a compact plain text graph before moving them to
+      Windows). The dialog and the IImporter wrapper stay in CSharpCodeAnalyst.Importers/Clangd
+      (same namespace).
+    -->
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>CSharpCodeAnalyst.Importers.Clangd</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\CSharpCodeAnalyst.CodeGraph\CSharpCodeAnalyst.CodeGraph.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Tests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <PackageReference Update="Microsoft.Build.Framework" Version="18.12.2">
+          <PrivateAssets>all</PrivateAssets>
+          <IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+    </ItemGroup>
+
+</Project>
