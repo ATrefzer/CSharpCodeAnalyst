@@ -12,14 +12,24 @@ namespace CSharpCodeAnalyst.Importers.Clangd;
 ///     <list type="number">
 ///         <item>
 ///             Pass 1 reads <c>!Symbol</c> and <c>!Relations</c> blocks, keeps only symbols inside
-///             the configured source root prefix, builds the element hierarchy, and wires inheritance
-///             (<c>BaseOf</c>) and virtual overrides (<c>OverriddenBy</c>).
+///             the configured source root prefix, builds the element hierarchy, detects Qt signal
+///             declarations from readable headers, and wires inheritance (<c>BaseOf</c>) and virtual
+///             overrides (<c>OverriddenBy</c>).
 ///         </item>
 ///         <item>
 ///             Pass 2 reads <c>!Refs</c> blocks, skips targets that are not part of the graph right
-///             away, and maps reference occurrences (<c>RefKind::Reference</c>, bit 4) to
+///             away (except <c>QObject::connect</c> / <c>QObject::disconnect</c> call sites), and
+///             maps reference occurrences (<c>RefKind::Reference</c>, bit 4) to
 ///             <see cref="RelationshipType.Calls" />, <see cref="RelationshipType.Creates" /> and
 ///             <see cref="RelationshipType.Uses" /> with their call-site locations.
+///         </item>
+///         <item>
+///             Finally, if any Qt signals or <c>QObject::connect</c>/<c>disconnect</c> calls were
+///             found and the referenced source files are readable on disk, Qt signals are modelled
+///             as <see cref="CodeElementType.Event" /> with <see cref="RelationshipType.Invokes" />,
+///             <see cref="RelationshipType.Handles" /> and
+///             <see cref="RelationshipAttribute.EventRegistration" /> /
+///             <see cref="RelationshipAttribute.EventUnregistration" /> edges.
 ///         </item>
 ///     </list>
 /// </summary>
@@ -53,6 +63,13 @@ public sealed class ClangdYamlConverter
     private readonly Dictionary<string, string> _enumConstantToEnumId = new();
     private readonly Dictionary<string, HashSet<string>> _directBaseTypesByDerivedId = new();
     private readonly Dictionary<(string SourceId, string TargetId, RelationshipType Type), Relationship> _relationships = new();
+
+    private readonly HashSet<string> _qtConnectIds = [];
+    private readonly HashSet<string> _qtDisconnectIds = [];
+    private readonly HashSet<string> _qtSignalIds = [];
+    private readonly HashSet<QtConnectCallSite> _qtConnectCalls = [];
+    private readonly Dictionary<string, HashSet<int>?> _signalLinesByFile = new();
+    private readonly Dictionary<string, QtSourceScanner.SourceIndex?> _sourceIndexByFile = new();
 
     private CodeElement _assembly = null!;
     private CodeElement? _globalNamespace;
@@ -116,7 +133,7 @@ public sealed class ClangdYamlConverter
         var enumConstantSymbols = new List<PreparedSymbol>();
         var relations = new List<ClangdRelationRecord>();
 
-        // Pass 1: collect symbols inside the source root and all relations.
+        // Pass 1: collect symbols inside the source root, QObject::connect/disconnect ids, and all relations.
         progress?.Report("Reading symbols and relations ...");
         foreach (var file in yamlFiles)
         {
@@ -128,13 +145,16 @@ public sealed class ClangdYamlConverter
                 cancellationToken);
         }
 
+        // Detect Qt signals declared under "signals:" / "Q_SIGNALS:" in readable headers.
+        DetectHeaderSignals(memberSymbols);
+
         // Build types outer-before-inner so nested types attach to their enclosing type.
         foreach (var typeSymbol in typeSymbols.OrderBy(s => s.ScopeParts.Count))
         {
             CreateType(typeSymbol, namespaceIdsByPath);
         }
 
-        // Build methods, constructors, destructors, fields and free functions/variables.
+        // Build methods, signals, constructors, destructors, fields and free functions/variables.
         foreach (var memberSymbol in memberSymbols)
         {
             CreateMember(memberSymbol, namespaceIdsByPath);
@@ -158,7 +178,7 @@ public sealed class ClangdYamlConverter
             AddRelation(relation);
         }
 
-        // Pass 2: stream !Refs blocks and wire Calls / Creates / Uses edges.
+        // Pass 2: stream !Refs blocks and wire Calls / Creates / Uses edges + collect Qt connect sites.
         progress?.Report("Reading references ...");
         foreach (var file in yamlFiles)
         {
@@ -169,6 +189,11 @@ public sealed class ClangdYamlConverter
                 ProcessReference,
                 () => SkippedUnresolvedReferences++,
                 cancellationToken);
+        }
+
+        if (_qtSignalIds.Count > 0 || _qtConnectCalls.Count > 0)
+        {
+            ApplyQtSignalSlotRelationships();
         }
 
         RemoveEmptyNamespaces();
@@ -184,6 +209,12 @@ public sealed class ClangdYamlConverter
         _enumConstantToEnumId.Clear();
         _directBaseTypesByDerivedId.Clear();
         _relationships.Clear();
+        _qtConnectIds.Clear();
+        _qtDisconnectIds.Clear();
+        _qtSignalIds.Clear();
+        _qtConnectCalls.Clear();
+        _signalLinesByFile.Clear();
+        _sourceIndexByFile.Clear();
         _globalNamespace = null;
         _nextSyntheticId = 1;
         SkippedExternalSymbols = 0;
@@ -210,6 +241,19 @@ public sealed class ClangdYamlConverter
         if (!seenSymbolIds.Add(symbol.Id))
         {
             return;
+        }
+
+        // Track QObject::connect and QObject::disconnect even though Qt headers live outside SourceRoot.
+        if (symbol.Scope == "QObject::")
+        {
+            if (symbol.Name == "connect")
+            {
+                _qtConnectIds.Add(symbol.Id);
+            }
+            else if (symbol.Name == "disconnect")
+            {
+                _qtDisconnectIds.Add(symbol.Id);
+            }
         }
 
         var isType = TypeKinds.Contains(symbol.Kind);
@@ -267,6 +311,27 @@ public sealed class ClangdYamlConverter
         else
         {
             enumConstantSymbols.Add(prepared);
+        }
+    }
+
+    private void DetectHeaderSignals(List<PreparedSymbol> memberSymbols)
+    {
+        foreach (var prepared in memberSymbols)
+        {
+            if (prepared.Symbol.Kind != "InstanceMethod" ||
+                prepared.Symbol.CanonicalDeclaration is null ||
+                string.IsNullOrEmpty(prepared.DeclPath) ||
+                !MatchesSourceRoot(prepared.DeclPath))
+            {
+                continue;
+            }
+
+            var displayPath = ToDisplayPath(prepared.DeclPath);
+            var signalLines = GetSignalLines(displayPath);
+            if (signalLines is not null && signalLines.Contains(prepared.Symbol.CanonicalDeclaration.Line))
+            {
+                _qtSignalIds.Add(prepared.Symbol.Id);
+            }
         }
     }
 
@@ -335,7 +400,10 @@ public sealed class ClangdYamlConverter
             parent = EnsureNamespaceChain(prepared.ScopeParts, namespaceIdsByPath);
         }
 
-        var (elementType, memberRole) = MapMemberKind(symbol.Kind, ownedByType);
+        var (elementType, memberRole) = _qtSignalIds.Contains(symbol.Id)
+            ? (CodeElementType.Event, MemberRole.Unknown)
+            : MapMemberKind(symbol.Kind, ownedByType);
+
         var element = new CodeElement(symbol.Id, elementType, name, parent.FullName + "." + name, parent)
         {
             MemberRole = memberRole
@@ -394,7 +462,10 @@ public sealed class ClangdYamlConverter
 
     private bool IsTargetWanted(string targetId)
     {
-        return _elementsById.ContainsKey(targetId) || _enumConstantToEnumId.ContainsKey(targetId);
+        return _elementsById.ContainsKey(targetId) ||
+               _enumConstantToEnumId.ContainsKey(targetId) ||
+               _qtConnectIds.Contains(targetId) ||
+               _qtDisconnectIds.Contains(targetId);
     }
 
     private void ProcessReference(string rawTargetId, ClangdRefRecord reference)
@@ -402,6 +473,30 @@ public sealed class ClangdYamlConverter
         // Only actual references produce dependency edges; declarations and definitions do not.
         if ((reference.Kind & RefKindReferenceBit) == 0)
         {
+            return;
+        }
+
+        // Record QObject::connect / QObject::disconnect call sites inside our graph for Qt post-processing.
+        var isConnect = _qtConnectIds.Contains(rawTargetId);
+        var isDisconnect = !isConnect && _qtDisconnectIds.Contains(rawTargetId);
+        if (isConnect || isDisconnect)
+        {
+            if (reference.Location is not null &&
+                !string.IsNullOrEmpty(reference.ContainerId) &&
+                _elementsById.ContainsKey(reference.ContainerId))
+            {
+                var normalizedPath = NormalizeFileUri(reference.Location.FileUri);
+                if (!string.IsNullOrEmpty(normalizedPath))
+                {
+                    _qtConnectCalls.Add(new QtConnectCallSite(
+                        reference.ContainerId,
+                        ToDisplayPath(normalizedPath),
+                        reference.Location.Line,
+                        reference.Location.Column,
+                        isDisconnect));
+                }
+            }
+
             return;
         }
 
@@ -444,7 +539,9 @@ public sealed class ClangdYamlConverter
             return;
         }
 
-        if (target.ElementType == CodeElementType.Method)
+        // Qt signals already recognized from headers also start as Calls here and are split into
+        // Invokes vs. Uses [EventRegistration/EventUnregistration] in ApplyQtSignalSlotRelationships.
+        if (target.ElementType is CodeElementType.Method or CodeElementType.Event)
         {
             AddRelationship(source, target, RelationshipType.Calls, location);
             return;
@@ -458,6 +555,323 @@ public sealed class ClangdYamlConverter
         }
 
         AddRelationship(source, target, RelationshipType.Uses, location);
+    }
+
+    /// <summary>
+    ///     Resolves Qt <c>connect(...)</c> / <c>disconnect(...)</c> calls using their exact clangd
+    ///     positions and argument spans from the readable source files, then rewrites signal/slot
+    ///     edges to mirror the C# event model (<see cref="CodeElementType.Event" />,
+    ///     <see cref="RelationshipType.Invokes" />, <see cref="RelationshipType.Handles" />,
+    ///     <see cref="RelationshipAttribute.EventRegistration" /> /
+    ///     <see cref="RelationshipAttribute.EventUnregistration" />).
+    /// </summary>
+    private void ApplyQtSignalSlotRelationships()
+    {
+        var consumedSignalLocations = new HashSet<(string SourceId, string TargetId, SourceLocation Location)>();
+        var consumedSlotLocations = new HashSet<(string SourceId, string TargetId, SourceLocation Location)>();
+        var connections = new List<ResolvedQtConnection>();
+
+        // Step A: pair each QObject::connect/disconnect call site with its clangd-resolved signal and slot.
+        foreach (var callSite in _qtConnectCalls)
+        {
+            var sourceIndex = GetSourceIndex(callSite.DisplayFilePath);
+            if (sourceIndex is null)
+            {
+                continue;
+            }
+
+            var args = QtSourceScanner.ParseConnectArguments(sourceIndex, callSite.ZeroBasedLine, callSite.ZeroBasedColumn);
+            if (args is null || args.Count < 3)
+            {
+                continue;
+            }
+
+            if (!_elementsById.TryGetValue(callSite.ContainerId, out var container))
+            {
+                continue;
+            }
+
+            var callRelationships = container.Relationships
+                .Where(r => r.Type == RelationshipType.Calls)
+                .ToList();
+
+            var signalMatch = FindMemberPointerInArg(callRelationships, callSite.DisplayFilePath, sourceIndex, args[1], excludeLocation: null);
+
+            // Standard 4+ arg form: connect(sender, &S::sig, receiver, &R::slot [, type]) -> slot in arg 3.
+            // 3-arg form or member overload with connection type: connect(sender, &S::sig, &slot [, type]) -> slot in arg 2.
+            RefMatch? slotMatch = null;
+            if (args.Count >= 4)
+            {
+                slotMatch = FindMemberPointerInArg(callRelationships, callSite.DisplayFilePath, sourceIndex, args[3], signalMatch?.Location);
+            }
+
+            slotMatch ??= FindMemberPointerInArg(callRelationships, callSite.DisplayFilePath, sourceIndex, args[2], signalMatch?.Location);
+
+            if (signalMatch is not null)
+            {
+                _qtSignalIds.Add(signalMatch.TargetId);
+                consumedSignalLocations.Add((container.Id, signalMatch.TargetId, signalMatch.Location));
+            }
+
+            if (slotMatch is not null)
+            {
+                consumedSlotLocations.Add((container.Id, slotMatch.TargetId, slotMatch.Location));
+            }
+
+            if (signalMatch is not null || slotMatch is not null)
+            {
+                var callSiteLoc = new SourceLocation(callSite.DisplayFilePath, callSite.ZeroBasedLine + 1, callSite.ZeroBasedColumn + 1);
+                connections.Add(new ResolvedQtConnection(container.Id, signalMatch?.TargetId, slotMatch?.TargetId, callSite.IsDisconnect, callSiteLoc));
+            }
+        }
+
+        // Step B: upgrade any signal discovered solely through connect(...) to CodeElementType.Event.
+        foreach (var signalId in _qtSignalIds)
+        {
+            UpgradeToEventElement(signalId);
+        }
+
+        // Step C: rewrite Calls edges touching signals (-> Invokes / Uses) and connected slots (-> Uses).
+        foreach (var source in _elementsById.Values)
+        {
+            var calls = source.Relationships.Where(r => r.Type == RelationshipType.Calls).ToList();
+            foreach (var rel in calls)
+            {
+                if (!_elementsById.TryGetValue(rel.TargetId, out var target))
+                {
+                    continue;
+                }
+
+                var isSignalTarget = _qtSignalIds.Contains(rel.TargetId);
+                var hasConsumedSlot = rel.SourceLocations.Any(loc => consumedSlotLocations.Contains((source.Id, target.Id, loc)));
+
+                if (!isSignalTarget && !hasConsumedSlot)
+                {
+                    continue;
+                }
+
+                if (isSignalTarget)
+                {
+                    var remainingEmitLocations = new List<SourceLocation>();
+                    var slotForwardLocations = new List<SourceLocation>();
+
+                    foreach (var loc in rel.SourceLocations)
+                    {
+                        var key = (source.Id, target.Id, loc);
+                        if (consumedSignalLocations.Contains(key))
+                        {
+                            // EventRegistration / EventUnregistration is added in Step D.
+                            continue;
+                        }
+
+                        if (consumedSlotLocations.Contains(key))
+                        {
+                            // Signal passed as the slot in signal-to-signal forwarding.
+                            slotForwardLocations.Add(loc);
+                            continue;
+                        }
+
+                        remainingEmitLocations.Add(loc);
+                    }
+
+                    RemoveRelationship(source, rel);
+
+                    foreach (var loc in slotForwardLocations)
+                    {
+                        AddRelationship(source, target, RelationshipType.Uses, loc);
+                    }
+
+                    if (remainingEmitLocations.Count > 0)
+                    {
+                        foreach (var loc in remainingEmitLocations)
+                        {
+                            AddRelationship(source, target, RelationshipType.Invokes, loc);
+                        }
+                    }
+                    else if (rel.SourceLocations.Count == 0)
+                    {
+                        AddRelationship(source, target, RelationshipType.Invokes, null);
+                    }
+                }
+                else
+                {
+                    // Ordinary method connected as a slot: move connect-site refs to Uses, keep any
+                    // genuine direct call sites as Calls.
+                    var remainingCallLocations = new List<SourceLocation>();
+                    foreach (var loc in rel.SourceLocations)
+                    {
+                        if (consumedSlotLocations.Contains((source.Id, target.Id, loc)))
+                        {
+                            AddRelationship(source, target, RelationshipType.Uses, loc);
+                        }
+                        else
+                        {
+                            remainingCallLocations.Add(loc);
+                        }
+                    }
+
+                    if (remainingCallLocations.Count == 0)
+                    {
+                        RemoveRelationship(source, rel);
+                    }
+                    else
+                    {
+                        rel.SourceLocations = remainingCallLocations;
+                    }
+                }
+            }
+        }
+
+        // Step D: emit EventRegistration/EventUnregistration and Handles edges for resolved connections.
+        // Handles intentionally carries no EventRegistration attribute: in Qt a missing disconnect is
+        // normal (connections end when sender or receiver is destroyed), so the Event Registration
+        // analyzer should not flag them as leaks.
+        foreach (var connection in connections)
+        {
+            if (connection.SignalId is null ||
+                !_elementsById.TryGetValue(connection.ContainerId, out var container) ||
+                !_elementsById.TryGetValue(connection.SignalId, out var signal))
+            {
+                continue;
+            }
+
+            var attribute = connection.IsDisconnect
+                ? RelationshipAttribute.EventUnregistration
+                : RelationshipAttribute.EventRegistration;
+            AddRelationship(container, signal, RelationshipType.Uses, connection.CallSiteLocation, attribute);
+
+            if (!connection.IsDisconnect &&
+                connection.SlotId is not null &&
+                _elementsById.TryGetValue(connection.SlotId, out var slot) &&
+                slot.Id != signal.Id)
+            {
+                AddRelationship(slot, signal, RelationshipType.Handles, connection.CallSiteLocation);
+            }
+        }
+    }
+
+    private RefMatch? FindMemberPointerInArg(
+        List<Relationship> callRelationships,
+        string displayFilePath,
+        QtSourceScanner.SourceIndex sourceIndex,
+        QtSourceScanner.ArgumentSpan argSpan,
+        SourceLocation? excludeLocation)
+    {
+        RefMatch? best = null;
+        var bestOffset = int.MaxValue;
+
+        foreach (var rel in callRelationships)
+        {
+            foreach (var loc in rel.SourceLocations)
+            {
+                if (loc.File != displayFilePath || loc.Equals(excludeLocation))
+                {
+                    continue;
+                }
+
+                var zeroLine = loc.Line - 1;
+                var zeroCol = loc.Column - 1;
+                var offset = sourceIndex.GetOffset(zeroLine, zeroCol);
+                if (offset < 0 || offset >= bestOffset || !argSpan.ContainsOffset(offset))
+                {
+                    continue;
+                }
+
+                if (!QtSourceScanner.IsNonCallReferenceAt(sourceIndex, zeroLine, zeroCol))
+                {
+                    continue;
+                }
+
+                bestOffset = offset;
+                best = new RefMatch(rel.TargetId, loc);
+            }
+        }
+
+        return best;
+    }
+
+    private void UpgradeToEventElement(string symbolId)
+    {
+        if (!_elementsById.TryGetValue(symbolId, out var existing) ||
+            existing.ElementType == CodeElementType.Event)
+        {
+            return;
+        }
+
+        var upgraded = new CodeElement(existing.Id, CodeElementType.Event, existing.Name, existing.FullName, existing.Parent)
+        {
+            IsExternal = existing.IsExternal,
+            IsGenerated = existing.IsGenerated,
+            AccessLevel = existing.AccessLevel,
+            MemberRole = MemberRole.Unknown
+        };
+        upgraded.SourceLocations.AddRange(existing.SourceLocations);
+        foreach (var rel in existing.Relationships)
+        {
+            upgraded.Relationships.Add(rel);
+        }
+
+        foreach (var child in existing.Children)
+        {
+            child.Parent = upgraded;
+            upgraded.Children.Add(child);
+        }
+
+        if (existing.Parent is not null)
+        {
+            existing.Parent.Children.Remove(existing);
+            existing.Parent.Children.Add(upgraded);
+        }
+
+        _elementsById[symbolId] = upgraded;
+    }
+
+    private HashSet<int>? GetSignalLines(string displayFilePath)
+    {
+        if (_signalLinesByFile.TryGetValue(displayFilePath, out var cached))
+        {
+            return cached;
+        }
+
+        HashSet<int>? lines = null;
+        try
+        {
+            if (File.Exists(displayFilePath))
+            {
+                lines = QtSourceScanner.FindSignalLines(File.ReadAllText(displayFilePath));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            lines = null;
+        }
+
+        _signalLinesByFile[displayFilePath] = lines;
+        return lines;
+    }
+
+    private QtSourceScanner.SourceIndex? GetSourceIndex(string displayFilePath)
+    {
+        if (_sourceIndexByFile.TryGetValue(displayFilePath, out var cached))
+        {
+            return cached;
+        }
+
+        QtSourceScanner.SourceIndex? index = null;
+        try
+        {
+            if (File.Exists(displayFilePath))
+            {
+                index = new QtSourceScanner.SourceIndex(File.ReadAllText(displayFilePath));
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            index = null;
+        }
+
+        _sourceIndexByFile[displayFilePath] = index;
+        return index;
     }
 
     private bool IsDirectBaseType(string? derivedId, string baseId)
@@ -476,7 +890,8 @@ public sealed class ClangdYamlConverter
             or CodeElementType.Enum;
     }
 
-    private void AddRelationship(CodeElement source, CodeElement target, RelationshipType type, SourceLocation? location)
+    private void AddRelationship(CodeElement source, CodeElement target, RelationshipType type, SourceLocation? location,
+        RelationshipAttribute attributes = RelationshipAttribute.None)
     {
         if (source.Id == target.Id)
         {
@@ -486,6 +901,11 @@ public sealed class ClangdYamlConverter
         var key = (source.Id, target.Id, type);
         if (_relationships.TryGetValue(key, out var existing))
         {
+            if (attributes != RelationshipAttribute.None)
+            {
+                existing.Attributes |= attributes;
+            }
+
             if (location is not null && !existing.SourceLocations.Contains(location))
             {
                 existing.SourceLocations.Add(location);
@@ -494,7 +914,7 @@ public sealed class ClangdYamlConverter
             return;
         }
 
-        var relationship = new Relationship(source.Id, target.Id, type);
+        var relationship = new Relationship(source.Id, target.Id, type, attributes);
         if (location is not null)
         {
             relationship.SourceLocations.Add(location);
@@ -502,6 +922,12 @@ public sealed class ClangdYamlConverter
 
         _relationships[key] = relationship;
         source.Relationships.Add(relationship);
+    }
+
+    private void RemoveRelationship(CodeElement source, Relationship relationship)
+    {
+        source.Relationships.Remove(relationship);
+        _relationships.Remove((relationship.SourceId, relationship.TargetId, relationship.Type));
     }
 
     private void AddSymbolLocations(CodeElement element, PreparedSymbol prepared)
@@ -807,4 +1233,20 @@ public sealed class ClangdYamlConverter
         string? DeclPath,
         string? DefPath,
         string? PrimaryPath);
+
+    private sealed record QtConnectCallSite(
+        string ContainerId,
+        string DisplayFilePath,
+        int ZeroBasedLine,
+        int ZeroBasedColumn,
+        bool IsDisconnect);
+
+    private sealed record RefMatch(string TargetId, SourceLocation Location);
+
+    private sealed record ResolvedQtConnection(
+        string ContainerId,
+        string? SignalId,
+        string? SlotId,
+        bool IsDisconnect,
+        SourceLocation CallSiteLocation);
 }

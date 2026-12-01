@@ -80,7 +80,23 @@ In the Windows application, open **Home > Import > Import C++ from clangd YAML .
 | Reference to a type or field | `Uses` (with reference source location) |
 | `TypeAlias`, `Using`, `NamespaceAlias`, `Concept` | Skipped |
 
-> **Current limitations:** `clangd-indexer` does not compute source metrics (lines of code, cyclomatic complexity), so the metric store stays empty. Qt `signals:` / `slots:` and `connect()` are not given special event modeling yet — Clang sees them after macro expansion as ordinary methods and references.
+#### Qt signals and slots
+
+When the C++ source files are readable on disk at the paths recorded in the YAML (which is always the case when converting with `CSharpCodeAnalyst.Linux -clangd` on the build machine, or on Windows for a local project), the clangd importer also models Qt5/Qt6 signal/slot connections like C# events:
+
+| Qt code | In the graph | C# equivalent |
+| --- | --- | --- |
+| Method under `signals:` / `Q_SIGNALS:` / `Q_SIGNAL` | **Event** element | `event` |
+| `emit sig(...)` or `sig(...)` | Caller **Invokes** signal | raising an event |
+| `connect(a, &A::sig, b, &B::slot)` | Slot **Handles** signal; caller **Uses** signal (`EventRegistration`) and **Uses** slot (not `Calls`) | `a.Sig += b.Slot` |
+| `connect(a, &A::sig, b, &B::otherSig)` | Second signal **Handles** first signal (forwarding) | |
+| `connect(a, &A::sig, this, [this]{ ... })` | Caller **Uses** signal (`EventRegistration`); calls inside the lambda stay normal edges | lambda handler |
+| `connect(a, &QObject::destroyed, b, &B::slot)` | External signal has no `Handles` edge, and `slot` is marked **Uses** (no false `Calls`) | |
+| `disconnect(...)` | Caller **Uses** signal (`EventUnregistration`) and **Uses** slot, no `Handles` | `-=` |
+
+How it works: Clang already resolves `QObject::connect`, `QObject::disconnect`, and every `&Class::member` pointer to exact symbol IDs and `(line, column)` positions in the YAML. The importer reads the source files only to find `signals:` header sections and the argument boundaries of each `connect(...)` / `disconnect(...)` call — no name guessing is needed.
+
+> **Limitations:** Old Qt4 string-based `SIGNAL(...)` / `SLOT(...)` macros expand to string literals during preprocessing and are not visible in `clangd-indexer` output. If the YAML file is converted on a machine where the source files do not exist (for example, copying a Linux YAML to Windows without running `CSharpCodeAnalyst.Linux`), Qt wiring is skipped and the importer falls back to plain clangd edges. `clangd-indexer` also does not report source metrics (lines of code, cyclomatic complexity), so the metric store stays empty.
 
 ---
 
