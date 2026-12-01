@@ -61,9 +61,9 @@ public sealed class ClangdYamlConverter
     ///     Name of the synthetic class created on demand below a namespace to hold C++ free functions
     ///     and global/namespace-scope variables. Putting them inside a type gives them container level
     ///     20 (matching real classes for cycle detection) and makes them visible in <c>TypeGraph</c> /
-    ///     DSM / system metrics.
+    ///     DSM / system metrics. The leading underscore keeps it sorted at the top of the tree view.
     /// </summary>
-    public const string FreeFunctionsClassName = "free";
+    public const string FreeFunctionsClassName = "_free";
 
     private readonly Dictionary<string, CodeElement> _elementsById = new();
     private readonly Dictionary<string, CodeElement> _namespacesByPath = new();

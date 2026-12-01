@@ -569,7 +569,7 @@ public class ClangdYamlConverterTests
         Assert.That(graph.Nodes["OUTER"].FullName, Is.EqualTo("Repo.core.widgets.Outer"));
         Assert.That(graph.Nodes["INNER"].FullName, Is.EqualTo("Repo.core.widgets.Outer.Inner"));
         Assert.That(graph.Nodes["METHOD"].FullName, Is.EqualTo("Repo.core.widgets.Outer.Work"));
-        Assert.That(graph.Nodes["ROOT_FN"].FullName, Is.EqualTo("Repo.global.free.main"));
+        Assert.That(graph.Nodes["ROOT_FN"].FullName, Is.EqualTo("Repo.global._free.main"));
         Assert.That(HasRelationship(graph, "ROOT_FN", "METHOD", RelationshipType.Calls), Is.True);
     }
 
@@ -786,10 +786,10 @@ public class ClangdYamlConverterTests
         Assert.That(freeClass, Is.Not.Null);
         Assert.That(freeClass!.ElementType, Is.EqualTo(CodeElementType.Class));
         Assert.That(freeClass.Name, Is.EqualTo(ClangdYamlConverter.FreeFunctionsClassName));
-        Assert.That(freeClass.FullName, Is.EqualTo("App.flux.free"));
-        Assert.That(dispatch.FullName, Is.EqualTo("App.flux.free.DispatchAction"));
+        Assert.That(freeClass.FullName, Is.EqualTo("App.flux._free"));
+        Assert.That(dispatch.FullName, Is.EqualTo("App.flux._free.DispatchAction"));
 
-        // Namespaces with only real types must not receive an empty "free" class.
+        // Namespaces with only real types must not receive an empty "_free" class.
         Assert.That(graph.Nodes.Values.Count(n => n.Name == ClangdYamlConverter.FreeFunctionsClassName), Is.EqualTo(1));
 
         // Same-namespace cycle between a free function and a class is detected at type level.
@@ -798,7 +798,7 @@ public class ClangdYamlConverterTests
         Assert.That(cycles[0].CodeGraph.Nodes.ContainsKey("C_WORKER"), Is.True);
         Assert.That(cycles[0].CodeGraph.Nodes.ContainsKey(freeClass.Id), Is.True);
 
-        // TypeGraph (DSM / system metrics) includes the synthetic "free" class and both edges.
+        // TypeGraph (DSM / system metrics) includes the synthetic "_free" class and both edges.
         var typeGraph = TypeGraph.Build(graph);
         Assert.That(typeGraph.Vertices, Contains.Item(freeClass.Id));
         Assert.That(typeGraph.Out["C_WORKER"], Contains.Item(freeClass.Id));

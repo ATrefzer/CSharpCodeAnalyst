@@ -177,7 +177,7 @@ chmod +x CSharpCodeAnalyst.Linux          # a file copied from Windows has no ex
 
 ### Running `-clangd`
 
-First generate a YAML index with `clangd-indexer` (see [C++ via clangd YAML](other-languages.md#c-via-clangd-yaml)), then convert it into a compact plain text graph file:
+First generate a YAML index with `clangd-indexer` (see [C++ via clangd YAML](other-languages.md#via-clangd-yaml)), then convert it into a compact plain text graph file:
 
 ```bash
 clangd-indexer --executor=all-TUs --format=yaml /home/me/myproject/build/compile_commands.json > index.yaml
