@@ -38,6 +38,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\CSharpCodeAnalyst.CodeGraph\CSharpCodeAnalyst.CodeGraph.csproj" />
+        <ProjectReference Include="..\CSharpCodeAnalyst.Importers.Clangd\CSharpCodeAnalyst.Importers.Clangd.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.Importers.Doxygen\CSharpCodeAnalyst.Importers.Doxygen.csproj" />
     </ItemGroup>
 

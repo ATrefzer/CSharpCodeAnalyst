@@ -238,4 +238,55 @@
   <data name="ImportPlainText_FileFilter" xml:space="preserve">
     <value>Text files (*.txt)|*.txt|All files (*.*)|*.*</value>
   </data>
+  <data name="ImportClangd_Label" xml:space="preserve">
+    <value>Import C++ from c_langd YAML ...</value>
+  </data>
+  <data name="ImportClangd_DialogTitle" xml:space="preserve">
+    <value>Import C++ project from clangd YAML</value>
+  </data>
+  <data name="ImportClangd_Description" xml:space="preserve">
+    <value>Imports one or more YAML index files produced by clangd-indexer (--format=yaml) from a compile_commands.json. Uses Clang's full semantic analysis for accurate calls, overrides, inheritance and types inside function bodies.</value>
+  </data>
+  <data name="ImportClangd_YamlFile_Label" xml:space="preserve">
+    <value>clangd YAML file(s) (separate multiple files with ';')</value>
+  </data>
+  <data name="ImportClangd_SelectYamlFileTitle" xml:space="preserve">
+    <value>Select clangd YAML index file(s)</value>
+  </data>
+  <data name="ImportClangd_FileFilter" xml:space="preserve">
+    <value>YAML files (*.yaml;*.yml)|*.yaml;*.yml|All files (*.*)|*.*</value>
+  </data>
+  <data name="ImportClangd_FileDoesNotExist" xml:space="preserve">
+    <value>File does not exist: {0}</value>
+  </data>
+  <data name="ImportClangd_SourceRoot_Label" xml:space="preserve">
+    <value>Source root prefix (optional for Namespaces, required for Directories)</value>
+  </data>
+  <data name="ImportClangd_SelectSourceRootTitle" xml:space="preserve">
+    <value>Select source root directory</value>
+  </data>
+  <data name="ImportClangd_SourceRoot_Hint" xml:space="preserve">
+    <value>Only symbols whose file path starts with this prefix are imported, filtering out system and third-party headers. Accepts Windows or Linux paths (e.g. /home/user/repo/src).</value>
+  </data>
+  <data name="ImportClangd_SourceRootRequiredForDirectories" xml:space="preserve">
+    <value>A source root prefix is required when deriving namespaces from directories.</value>
+  </data>
+  <data name="ImportClangd_Hierarchy_Label" xml:space="preserve">
+    <value>Hierarchy</value>
+  </data>
+  <data name="ImportClangd_Hierarchy_Declared" xml:space="preserve">
+    <value>Namespaces</value>
+  </data>
+  <data name="ImportClangd_Hierarchy_Directories" xml:space="preserve">
+    <value>Directories</value>
+  </data>
+  <data name="ImportClangd_Hierarchy_Hint" xml:space="preserve">
+    <value>Choose "Directories" if the code is organized by folders rather than by namespaces. The folders below the source root prefix then become the namespaces; the file name is not part of it.</value>
+  </data>
+  <data name="ImportClangd_ProjectName_Label" xml:space="preserve">
+    <value>Project name</value>
+  </data>
+  <data name="ImportClangd_Converting" xml:space="preserve">
+    <value>Converting clangd YAML index ...</value>
+  </data>
 </root>

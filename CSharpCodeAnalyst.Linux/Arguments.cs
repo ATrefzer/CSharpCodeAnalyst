@@ -8,9 +8,9 @@ namespace CSharpCodeAnalyst.Linux;
 /// </summary>
 internal sealed class Arguments
 {
-    private readonly Dictionary<string, string> _values;
+    private readonly Dictionary<string, List<string>> _values;
 
-    private Arguments(Dictionary<string, string> values)
+    private Arguments(Dictionary<string, List<string>> values)
     {
         _values = values;
     }
@@ -23,7 +23,7 @@ internal sealed class Arguments
     /// <exception cref="ArgumentException">An argument does not start with '-' or has no key.</exception>
     public static Arguments Parse(IEnumerable<string> args)
     {
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var values = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var arg in args)
         {
@@ -40,14 +40,26 @@ internal sealed class Arguments
                 throw new ArgumentException($"Unexpected argument '{arg}'. Arguments have the form -flag or -key:value.");
             }
 
+            string key;
+            string value;
             if (colonIndex < 0)
             {
-                values[arg[1..]] = string.Empty;
+                key = arg[1..];
+                value = string.Empty;
             }
             else
             {
-                values[arg[1..colonIndex]] = arg[(colonIndex + 1)..];
+                key = arg[1..colonIndex];
+                value = arg[(colonIndex + 1)..];
             }
+
+            if (!values.TryGetValue(key, out var list))
+            {
+                list = [];
+                values[key] = list;
+            }
+
+            list.Add(value);
         }
 
         return new Arguments(values);
@@ -60,6 +72,22 @@ internal sealed class Arguments
 
     public string? Get(string key)
     {
-        return _values.TryGetValue(key, out var value) && value.Length > 0 ? value : null;
+        if (!_values.TryGetValue(key, out var list) || list.Count == 0)
+        {
+            return null;
+        }
+
+        var last = list[^1];
+        return last.Length > 0 ? last : null;
+    }
+
+    public IReadOnlyList<string> GetAll(string key)
+    {
+        if (!_values.TryGetValue(key, out var list))
+        {
+            return [];
+        }
+
+        return list.Where(v => v.Length > 0).ToList();
     }
 }

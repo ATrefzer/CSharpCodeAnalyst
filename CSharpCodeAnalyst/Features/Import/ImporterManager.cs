@@ -1,3 +1,4 @@
+using CSharpCodeAnalyst.Importers.Clangd;
 using CSharpCodeAnalyst.Importers.Contracts;
 using CSharpCodeAnalyst.Importers.Dart;
 using CSharpCodeAnalyst.Importers.Doxygen;
@@ -22,6 +23,7 @@ internal sealed class ImporterManager
     {
         // Order defines the order in the menu.
         Add(new DoxygenImporter());
+        Add(new ClangdImporter());
         Add(new DartImporter());
         Add(new JdepsImporter());
         Add(new PlainTextImporter());

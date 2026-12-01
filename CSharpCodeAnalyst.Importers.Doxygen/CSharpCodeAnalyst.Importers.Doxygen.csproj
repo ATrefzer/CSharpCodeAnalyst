@@ -19,11 +19,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <!-- The tests drive QtSignalSlotScanner directly. -->
-        <InternalsVisibleTo Include="Tests" />
-    </ItemGroup>
-
-    <ItemGroup>
         <PackageReference Update="Microsoft.Build.Framework" Version="18.12.2">
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

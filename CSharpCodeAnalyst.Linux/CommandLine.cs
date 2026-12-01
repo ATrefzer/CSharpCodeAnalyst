@@ -18,14 +18,14 @@ internal static class CommandLine
     public const string Usage = """
                                 CSharpCodeAnalyst.Linux - code graphs where the application cannot run
 
-                                Imports a C++, Python or Java project with doxygen and writes the code graph
-                                in the plain text graph format. Open the file on Windows with
-                                Import > Plain text in CSharpCodeAnalyst.
+                                Imports a code base and writes the code graph in the plain text graph format.
+                                Open the file on Windows with Import > Plain text in CSharpCodeAnalyst.
 
                                 Usage:
                                   CSharpCodeAnalyst.Linux -doxygen -source:<dir> -out:<file> [options]
+                                  CSharpCodeAnalyst.Linux -clangd -yaml:<file> -out:<file> [options]
 
-                                Options:
+                                Doxygen options (C++, Python, Java):
                                   -source:<dir>            Source directory doxygen runs over (recursively). Required.
                                   -out:<file>              Graph file to write. Required.
                                   -language:<language>     cpp (default), python or java.
@@ -35,9 +35,22 @@ internal static class CommandLine
                                                            directory's name.
                                   -work-dir:<dir>          Keep the Doxyfile and doxygen's XML in this directory.
                                                            Default: a temporary directory that is deleted afterwards.
-                                  -help                    Show this text.
 
-                                doxygen must be on the PATH (Ubuntu: sudo apt install doxygen).
+                                  doxygen must be on the PATH (Ubuntu: sudo apt install doxygen).
+
+                                Clangd options (C++ from clangd-indexer --format=yaml):
+                                  -yaml:<file>             YAML index file produced by clangd-indexer. Required;
+                                                           pass multiple -yaml:<file> arguments to merge projects.
+                                  -out:<file>              Graph file to write. Required.
+                                  -source:<prefix>         Source root prefix to filter out system and third-party
+                                                           headers. Optional for declared, required for directories.
+                                  -hierarchy:<mode>        declared (default): C++ namespaces from the code.
+                                                           directories: namespaces from the folders below -source.
+                                  -name:<name>             Project name, the root of the graph. Default: last segment
+                                                           of -source, or the first YAML file name.
+
+                                General options:
+                                  -help                    Show this text.
 
                                 Exit codes: 0 = graph written, 2 = failed (see error output).
                                 """;
@@ -60,19 +73,42 @@ internal static class CommandLine
             return args.Length == 0 ? Failure : Success;
         }
 
-        if (!arguments.Has("doxygen"))
+        var hasDoxygen = arguments.Has("doxygen");
+        var hasClangd = arguments.Has("clangd");
+
+        if (!hasDoxygen && !hasClangd)
         {
-            return Fail(error, "No command given. The only command is -doxygen.");
+            return Fail(error, "No command given. Use -doxygen or -clangd.");
         }
 
-        if (!DoxygenExportOptions.TryParse(arguments, out var options, out var problem))
+        if (hasDoxygen && hasClangd)
         {
-            return Fail(error, problem);
+            return Fail(error, "Choose either -doxygen or -clangd, not both.");
         }
 
+        if (hasClangd)
+        {
+            if (!ClangdExportOptions.TryParse(arguments, out var clangdOptions, out var clangdProblem))
+            {
+                return Fail(error, clangdProblem);
+            }
+
+            return await ExecuteSafelyAsync(() => new ClangdExportCommand(clangdOptions, output).ExecuteAsync(cancellationToken), error);
+        }
+
+        if (!DoxygenExportOptions.TryParse(arguments, out var doxygenOptions, out var doxygenProblem))
+        {
+            return Fail(error, doxygenProblem);
+        }
+
+        return await ExecuteSafelyAsync(() => new DoxygenExportCommand(doxygenOptions, output).ExecuteAsync(cancellationToken), error);
+    }
+
+    private static async Task<int> ExecuteSafelyAsync(Func<Task> action, TextWriter error)
+    {
         try
         {
-            await new DoxygenExportCommand(options, output).ExecuteAsync(cancellationToken);
+            await action();
             return Success;
         }
         catch (OperationCanceledException)
@@ -82,9 +118,9 @@ internal static class CommandLine
         }
         catch (Exception e)
         {
-            // Every failure the run can hit (doxygen missing or failing, unreadable XML, an output
-            // path we cannot write) ends up here. The message is meant for a person reading a
-            // terminal; the stack trace would only bury it.
+            // Every failure the run can hit (missing tool, unreadable input, an output path we
+            // cannot write) ends up here. The message is meant for a person reading a terminal;
+            // the stack trace would only bury it.
             error.WriteLine($"Error: {e.Message}");
             return Failure;
         }

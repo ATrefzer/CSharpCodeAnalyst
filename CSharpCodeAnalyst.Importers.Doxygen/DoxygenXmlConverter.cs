@@ -19,17 +19,14 @@ namespace CSharpCodeAnalyst.Importers.Doxygen;
 ///     With <see cref="DoxygenHierarchyMode.Directories" /> the namespaces come from the directory
 ///     of each element's source file instead - see <see cref="ResolveDirectoryNamespace" />.
 ///     - Members: function -> Method, variable -> Field, enum -> Enum, property -> Property,
-///     event -> Event, and for Qt signal -> Event, slot -> Method. Everything else (typedefs,
-///     defines, friends) is skipped.
+///     event -> Event, and for Qt signal -> Event, slot -> Method (everything doxygen reports
+///     natively, without scanning source files). Everything else (typedefs, defines, friends) is
+///     skipped.
 ///     - Relationships: basecompoundref -> Inherits (Implements when the base is an interface),
 ///     "references" entries (REFERENCES_RELATION = YES) -> Calls when the target is a method,
 ///     Uses otherwise. Type references in signatures (return type, parameters, field types)
 ///     -> Uses. "reimplements" (a member overriding a virtual one of a base type) -> Overrides,
 ///     Implements when the base member is pure virtual or belongs to an interface.
-///     - Qt signals and slots, modelled like C# events (see <see cref="AddSignalSlotRelationships" />):
-///     emitting a signal -> Invokes, connect(signal, slot) -> slot Handles signal, and the connecting
-///     function Uses the signal with EventRegistration (disconnect: EventUnregistration). This needs
-///     the function bodies from the source files, which only happens for bodies that refer to a signal.
 ///     Unresolved refids (external/system code) are skipped, so the graph stays self-contained.
 ///     Namespaces left without any content are dropped again (see
 ///     <see cref="RemoveEmptyNamespaces" />).
@@ -86,9 +83,6 @@ public class DoxygenXmlConverter
 
     /// <summary>Members declared pure virtual (virt="pure-virtual"): overriding one is an Implements.</summary>
     private readonly HashSet<string> _pureVirtualMemberIds = [];
-
-    /// <summary>Source files read for Qt function bodies, null when unreadable. Each is read once.</summary>
-    private readonly Dictionary<string, string[]?> _sourceLinesByFile = new();
 
     /// <summary>Absolute path of the imported directory, the root the namespace paths start at.</summary>
     private readonly string? _sourceDirectory;
@@ -551,7 +545,6 @@ public class DoxygenXmlConverter
             }
 
             // REFERENCES_RELATION = YES: everything this member's body refers to.
-            var targets = new List<CodeElement>();
             foreach (var reference in memberDef.Elements("references"))
             {
                 var refId = (string?)reference.Attribute("refid");
@@ -561,21 +554,10 @@ public class DoxygenXmlConverter
                     continue;
                 }
 
-                targets.Add(target);
-            }
-
-            // Only a body that refers to a signal is read from the source - for everything else the
-            // references already say all there is, and a large non-Qt code base costs no extra I/O.
-            var bodyFacts = targets.Any(t => t.ElementType == CodeElementType.Event) ? ScanBody(memberDef) : null;
-
-            foreach (var target in targets)
-            {
-                AddRelationship(source, target, ClassifyReference(target, bodyFacts));
-            }
-
-            if (bodyFacts is not null)
-            {
-                AddSignalSlotRelationships(source, targets, bodyFacts);
+                var relationshipType = target.ElementType == CodeElementType.Method
+                    ? RelationshipType.Calls
+                    : RelationshipType.Uses;
+                AddRelationship(source, target, relationshipType);
             }
 
             // <reimplements>: this member overrides a virtual member of a base type. Without these edges
@@ -619,166 +601,7 @@ public class DoxygenXmlConverter
         }
     }
 
-    /// <summary>
-    ///     What a reference from a body means. Without body facts (no signal in sight, or the source
-    ///     was not readable) the old rule stands: Calls for a method, Uses for everything else.
-    /// </summary>
-    private static RelationshipType ClassifyReference(CodeElement target, QtSignalSlotScanner.BodyFacts? bodyFacts)
-    {
-        var isCalled = bodyFacts?.CalledNames.Contains(target.Name) ?? false;
-
-        switch (target.ElementType)
-        {
-            case CodeElementType.Event:
-                // "emit sig(...)" and a plain "sig(...)" both fire the signal. Mentioning it in a
-                // connect does not - that part comes from AddSignalSlotRelationships.
-                return isCalled ? RelationshipType.Invokes : RelationshipType.Uses;
-
-            case CodeElementType.Method:
-                // "&Display::showValue" in a connect hands the slot over, it does not call it - the
-                // C# parser's method group. A body that also calls the method keeps the Calls.
-                return bodyFacts is not null && !isCalled && bodyFacts.IsConnected(target.Name)
-                    ? RelationshipType.Uses
-                    : RelationshipType.Calls;
-
-            default:
-                return RelationshipType.Uses;
-        }
-    }
-
-    /// <summary>
-    ///     Turns the connect/disconnect calls of one body into the relationships the C# parser emits for
-    ///     <c>event += handler</c>:
-    ///     <list type="bullet">
-    ///         <item>the connecting function Uses the signal, with EventRegistration (disconnect: EventUnregistration);</item>
-    ///         <item>the slot Handles the signal. A signal connected to another signal (forwarding) is that signal's handler.</item>
-    ///     </list>
-    ///     A name is only accepted when it resolves to exactly one of the elements doxygen found for this
-    ///     very body (<paramref name="targets" />) - never by searching the whole graph. That is what makes
-    ///     the old string syntax usable at all: SIGNAL(finished()) carries no class, but doxygen resolved it.
-    ///     Anything ambiguous (overloaded signals named in the old syntax, a pointer to an external class)
-    ///     yields no Handles rather than a guess.
-    ///     <para>
-    ///         The Handles edge deliberately carries no EventRegistration: in C# a missing "-=" is a leak,
-    ///         in Qt a missing disconnect is the normal case, because a connection ends with its sender
-    ///         or receiver. The Event Registration analyzer only looks at Handles edges that carry such
-    ///         an attribute, so Qt connections do not show up there as false imbalances.
-    ///     </para>
-    /// </summary>
-    private void AddSignalSlotRelationships(CodeElement source, List<CodeElement> targets, QtSignalSlotScanner.BodyFacts bodyFacts)
-    {
-        foreach (var connection in bodyFacts.Connections)
-        {
-            var signalIndex = -1;
-            CodeElement? signal = null;
-            for (var i = 0; i < connection.Tokens.Count && signal is null; i++)
-            {
-                var token = connection.Tokens[i];
-                if (token.Kind != QtSignalSlotScanner.TokenKind.SlotMacro)
-                {
-                    signal = ResolveToken(token, targets, CodeElementType.Event);
-                    signalIndex = i;
-                }
-            }
-
-            if (signal is null)
-            {
-                continue;
-            }
-
-            var attribute = connection.IsDisconnect ? RelationshipAttribute.EventUnregistration : RelationshipAttribute.EventRegistration;
-            AddRelationship(source, signal, RelationshipType.Uses, attribute);
-
-            if (connection.IsDisconnect)
-            {
-                // A disconnect ends a connection; the Handles edge comes from the connect that made it.
-                continue;
-            }
-
-            // The slot is the next name after the signal. A lambda has none - its body was already read
-            // as part of this function, like a C# lambda handler.
-            foreach (var token in connection.Tokens.Skip(signalIndex + 1))
-            {
-                var slot = token.Kind == QtSignalSlotScanner.TokenKind.SlotMacro
-                    ? ResolveToken(token, targets, CodeElementType.Method)
-                    : ResolveToken(token, targets, CodeElementType.Method, CodeElementType.Event);
-                if (slot is not null)
-                {
-                    AddRelationship(slot, signal, RelationshipType.Handles);
-                    break;
-                }
-            }
-        }
-    }
-
-    private static CodeElement? ResolveToken(QtSignalSlotScanner.NameToken token, List<CodeElement> targets, params CodeElementType[] allowedTypes)
-    {
-        var candidates = targets
-            .Where(t => t.Name == token.Name && allowedTypes.Contains(t.ElementType))
-            .Distinct()
-            .ToList();
-
-        if (candidates.Count > 1 && token.Qualifier is not null)
-        {
-            candidates = candidates.Where(t => t.Parent is not null && StripTemplateArguments(t.Parent.Name) == token.Qualifier).ToList();
-        }
-
-        return candidates.Count == 1 ? candidates[0] : null;
-    }
-
-    /// <summary>
-    ///     The body of a function as doxygen located it (bodyfile, bodystart..bodyend), scanned for Qt
-    ///     constructs. Null when there is no body or the file cannot be read - the caller then falls
-    ///     back to what the references alone say.
-    /// </summary>
-    private QtSignalSlotScanner.BodyFacts? ScanBody(XElement memberDef)
-    {
-        var location = memberDef.Element("location");
-        var file = ToSystemPath((string?)location?.Attribute("bodyfile"));
-        var start = (int?)location?.Attribute("bodystart") ?? -1;
-        var end = (int?)location?.Attribute("bodyend") ?? -1;
-        if (file is null || start < 1 || end < start)
-        {
-            return null;
-        }
-
-        var lines = ReadSourceLines(file);
-        if (lines is null || end > lines.Length)
-        {
-            return null;
-        }
-
-        return QtSignalSlotScanner.Scan(string.Join('\n', lines[(start - 1)..end]));
-    }
-
-    private string[]? ReadSourceLines(string file)
-    {
-        if (!Path.IsPathRooted(file) && _sourceDirectory is not null)
-        {
-            file = Path.Combine(_sourceDirectory, file);
-        }
-
-        if (_sourceLinesByFile.TryGetValue(file, out var cached))
-        {
-            return cached;
-        }
-
-        string[]? lines;
-        try
-        {
-            lines = File.Exists(file) ? File.ReadAllLines(file) : null;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            lines = null;
-        }
-
-        _sourceLinesByFile[file] = lines;
-        return lines;
-    }
-
-    private void AddRelationship(CodeElement source, CodeElement target, RelationshipType type,
-        RelationshipAttribute attributes = RelationshipAttribute.None)
+    private void AddRelationship(CodeElement source, CodeElement target, RelationshipType type)
     {
         if (source.Id == target.Id)
         {
@@ -787,18 +610,10 @@ public class DoxygenXmlConverter
 
         if (!_relationships.Add((source.Id, target.Id, type)))
         {
-            // Same edge from another place (connect here, disconnect there): keep both attributes,
-            // as the C# parser does. Relationship's equality is the id/type triple only.
-            if (attributes != RelationshipAttribute.None &&
-                source.Relationships.TryGetValue(new Relationship(source.Id, target.Id, type), out var existing))
-            {
-                existing.Attributes |= attributes;
-            }
-
             return;
         }
 
-        source.Relationships.Add(new Relationship(source.Id, target.Id, type, attributes));
+        source.Relationships.Add(new Relationship(source.Id, target.Id, type));
     }
 
     private static void AddLocation(CodeElement element, XElement? location)

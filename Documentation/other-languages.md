@@ -1,6 +1,106 @@
 ## Other languages
 
-### C++, Python and Java
+### C++: clangd YAML or Doxygen?
+
+There are two ways to import a C++ codebase:
+
+- **Via `clangd-indexer` YAML** (recommended when you have a `compile_commands.json`): uses Clang's real compiler frontend and preprocessor. You get accurate overload resolution, exact calls, constructor `Creates` edges, virtual overrides, types used inside function bodies (such as `std::make_unique<Widget>()`), and no false "hub" nodes from name collisions.
+- **Via Doxygen**: requires no build and no `compile_commands.json`. Point it at any source folder to get a quick structural overview, at the cost of heuristic, name-based resolution.
+
+---
+
+### C++ via clangd YAML
+
+To import C++ with Clang's semantic accuracy, generate a YAML symbol index with **`clangd-indexer`** and open it in C# Code Analyst via **Import > Import C++ from clangd YAML ...** (or convert it on Linux first with `CSharpCodeAnalyst.Linux -clangd`).
+
+#### Step 1: Get a `compile_commands.json`
+
+`clangd-indexer` needs a JSON Compilation Database (`compile_commands.json`) that lists the compiler flags, include paths, and defines for each `.cpp` file.
+
+| Build system | How to generate `compile_commands.json` |
+| --- | --- |
+| **CMake** (Ninja / Makefiles) | `cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON ..` *(Note: CMake's classic Visual Studio `.vcxproj` generator ignores this flag; use Ninja instead.)* |
+| **Ninja** | `ninja -t compdb > compile_commands.json` |
+| **Meson** | Generated automatically in the build directory. |
+| **Make / QMake / custom Linux build** | Prefix the build with [Bear](https://github.com/rizsotto/Bear): `bear -- make` |
+| **Visual Studio (`.sln` / `.vcxproj`)** | Use an extension such as **Clang Power Tools** (*Export Compilation Database*). |
+| **IDEs** (Qt Creator, CLion, VS Code) | Many IDEs already generate `compile_commands.json` in their build folders. |
+
+If your repository has one `compile_commands.json` per subproject, you can either merge them beforehand:
+
+```bash
+jq -s 'add' projA/compile_commands.json projB/compile_commands.json > all_compile_commands.json
+```
+
+or index each project separately and pass multiple `.yaml` files to the importer.
+
+#### Step 2: Install `clangd-indexer`
+
+Standard Linux distribution packages (such as Ubuntu's `apt install clangd`) and the standard Windows LLVM installer do **not** include `clangd-indexer`. Download the standalone indexing tools archive from the **[clangd GitHub Releases](https://github.com/clangd/clangd/releases)**:
+
+- **Linux:** `clangd_indexing_tools-linux-<version>.zip`
+- **Windows:** `clangd_indexing_tools-windows-<version>.zip`
+
+Extract the archive into a folder of your choice (for example `~/tools/clangd-tools`) and **keep the `bin/` and `lib/clang/` directories together** — `clangd-indexer` loads Clang's built-in headers (`stddef.h`, `stdarg.h`, etc.) relative to its binary. Add `bin/` to your `PATH` (or symlink `bin/clangd-indexer` into `/usr/local/bin/`).
+
+#### Step 3: Generate the YAML index
+
+Run `clangd-indexer` on the same machine where the project's headers and build environment exist:
+
+```bash
+clangd-indexer --executor=all-TUs --format=yaml /path/to/compile_commands.json > index.yaml
+```
+
+> **Why the YAML file can be very large:** `clangd-indexer` indexes every included header, including the C++ standard library, OS headers, and third-party libraries. A large C++ project can easily produce a 500 MB–1 GB YAML file, of which 80–95% is external code. The converter streams the file in two passes so memory usage stays low.
+
+#### Step 4: Import into C# Code Analyst
+
+In the Windows application, open **Home > Import > Import C++ from clangd YAML ...**:
+
+- **clangd YAML file(s):** Select one or more `.yaml` files (separated by `;`). Shared header symbols across files are deduplicated automatically.
+- **Source root prefix:** Path prefix of your own source tree (for example `/home/me/myrepo/src` or `C:\Repos\MyRepo\src`). Every symbol outside this prefix — including `/usr/include` and third-party folders inside the repo — is filtered out. Both Windows and Linux paths (as well as `file://` URIs) work regardless of which OS you import on. Required for `Directories` mode, optional for `Namespaces` mode.
+- **Hierarchy:** Choose **Namespaces** (`Declared`, default) to follow C++ namespaces, or **Directories** to turn folders below the source root prefix into namespaces (same rules as Doxygen below).
+- **Project name:** The root assembly element in the graph.
+
+**Working on Linux with a large YAML file?** Instead of copying a 1 GB YAML file to Windows, shrink it on Linux with `CSharpCodeAnalyst.Linux -clangd`, which filters out external headers on the spot and writes a compact plain text graph file. See [Linux CLI](command-line-arguments.md#doxygen-import-on-linux).
+
+#### What is mapped
+
+| C++ / clangd construct | In the graph |
+| --- | --- |
+| `Class`, `Struct` / `Union`, `Enum` | `Class`, `Struct`, `Enum` |
+| `InstanceMethod`, `StaticMethod`, `Function`, `ConversionFunction` | `Method` (`MemberRole.Normal`) |
+| `Constructor`, `Destructor` | `Method` with `MemberRole.Constructor` / `MemberRole.Finalizer` |
+| `Field`, `StaticProperty` (C++ `static` member), `Variable` | `Field` |
+| `EnumConstant` | Not added as a separate node; references lift to `Uses` on the enclosing `Enum` |
+| `BaseOf` relation | `Inherits` |
+| `OverriddenBy` relation | `Overrides` |
+| Reference to a method | `Calls` (with call-site source location) |
+| Reference to a constructor | `Calls` on the constructor + `Creates` on the constructed type (omitted for base/delegating constructor calls) |
+| Reference to a type or field | `Uses` (with reference source location) |
+| `TypeAlias`, `Using`, `NamespaceAlias`, `Concept` | Skipped |
+
+#### Qt signals and slots
+
+When the C++ source files are readable on disk at the paths recorded in the YAML (which is always the case when converting with `CSharpCodeAnalyst.Linux -clangd` on the build machine, or on Windows for a local project), the clangd importer also models Qt5/Qt6 signal/slot connections like C# events:
+
+| Qt code | In the graph | C# equivalent |
+| --- | --- | --- |
+| Method under `signals:` / `Q_SIGNALS:` / `Q_SIGNAL` | **Event** element | `event` |
+| `emit sig(...)` or `sig(...)` | Caller **Invokes** signal | raising an event |
+| `connect(a, &A::sig, b, &B::slot)` | Slot **Handles** signal; caller **Uses** signal (`EventRegistration`) and **Uses** slot (not `Calls`) | `a.Sig += b.Slot` |
+| `connect(a, &A::sig, b, &B::otherSig)` | Second signal **Handles** first signal (forwarding) | |
+| `connect(a, &A::sig, this, [this]{ ... })` | Caller **Uses** signal (`EventRegistration`); calls inside the lambda stay normal edges | lambda handler |
+| `connect(a, &QObject::destroyed, b, &B::slot)` | External signal has no `Handles` edge, and `slot` is marked **Uses** (no false `Calls`) | |
+| `disconnect(...)` | Caller **Uses** signal (`EventUnregistration`) and **Uses** slot, no `Handles` | `-=` |
+
+How it works: Clang already resolves `QObject::connect`, `QObject::disconnect`, and every `&Class::member` pointer to exact symbol IDs and `(line, column)` positions in the YAML. The importer reads the source files only to find `signals:` header sections and the argument boundaries of each `connect(...)` / `disconnect(...)` call — no name guessing is needed.
+
+> **Limitations:** Old Qt4 string-based `SIGNAL(...)` / `SLOT(...)` macros expand to string literals during preprocessing and are not visible in `clangd-indexer` output. If the YAML file is converted on a machine where the source files do not exist (for example, copying a Linux YAML to Windows without running `CSharpCodeAnalyst.Linux`), Qt wiring is skipped and the importer falls back to plain clangd edges. `clangd-indexer` also does not report source metrics (lines of code, cyclomatic complexity), so the metric store stays empty.
+
+---
+
+### C++, Python and Java (Doxygen)
 
 To import a directory with C++, Python or Java files, you need **[doxygen](https://www.doxygen.nl/index.html)** in your search path. We use doxygen to extract the types and dependencies. Python packages and modules as well as Java packages appear as namespaces. Directories that hold no source of your own are excluded automatically: virtual environments and caches for Python (`venv`, `.venv`, `__pycache__`, `site-packages`, `.tox`), build output for Java (`build`, `target`, `out`, `bin`, `.gradle`, `.idea`) — which also keeps generated sources such as `target/generated-sources` out of the graph.
 
@@ -10,9 +110,9 @@ Use the "Import C++/Python/Java project (doxygen)" menu.
 
 The wizard asks you for the root directory of your source code, the language, the hierarchy (see below), and a project name. The project name results in a single root node containing all code elements.
 
-How the import works inside — the passes of the converter and why each one is needed — is explained in [doxygen-import-tutorial.md](Doxygen/doxygen-import-tutorial.md) (German).
+How the import works inside — the passes of the converter and why each one is needed — is explained in [doxygen-import-tutorial.md](Doxygen/doxygen-import-tutorial.md).
 
-**Code on a Linux machine?** The same import is available as a small command line tool, `CSharpCodeAnalyst.Linux`, that needs nothing but doxygen on the target. It writes the graph to a file that you open on Windows with **Import > Plain text**. See [Doxygen import on Linux](command-line-arguments.md#doxygen-import-on-linux).
+**Code on a Linux machine?** The same import is available as a small command line tool, `CSharpCodeAnalyst.Linux`, that needs nothing but doxygen on the target. It writes the graph to a file that you open on Windows with **Import > Plain text**. See [Linux CLI](command-line-arguments.md#doxygen-import-on-linux).
 
 ![](Images/import-wizard.png)
 
@@ -62,27 +162,7 @@ This matters most for following calls. A caller only ever sees the base method: 
 
 #### Qt signals and slots
 
-A Qt signal/slot connection is the C++ counterpart of a C# event, and it is modelled the same way, so tracing calls across a connection, the graph and the cycle search treat it like an event:
-
-| Qt code | In the graph | C# equivalent |
-| --- | --- | --- |
-| a member under `signals:` / `Q_SIGNALS:` | an **Event** element | `event` |
-| a member under `slots:` / `Q_SLOTS:` | an ordinary **Method** | handler method |
-| `emit sig(…)`, `Q_EMIT sig(…)`, or a plain `sig(…)` | the emitting method **Invokes** the signal | raising the event |
-| `connect(a, &A::sig, b, &B::slot)` | the slot **Handles** the signal; the connecting method **Uses** the signal (EventRegistration) and the slot | `a.Sig += b.Slot` |
-| `connect(a, SIGNAL(sig()), b, SLOT(slot()))` | the same | |
-| `connect(a, &A::sig, b, &B::otherSignal)` | the second signal **Handles** the first (forwarding) | |
-| `connect(a, &A::sig, this, [this]{ … })` | the connecting method **Uses** the signal (EventRegistration); the calls in the lambda belong to that method | lambda as handler |
-| `disconnect(…)` | the connecting method **Uses** the signal (EventUnregistration), no Handles | `-=` |
-
-doxygen identifies the signals and slots itself (the members get kind `signal` and `slot`), and it resolves every name a function body mentions — including the names inside `SIGNAL()` / `SLOT()`. What it does not record is *how* a name is used: an `emit` and a `connect` look the same, and nothing pairs a signal with its slot. For every function body that mentions a signal, the importer therefore reads that body from the source file (the location doxygen reports) and looks for `emit` and `connect`. Only names that doxygen already resolved for that same body are accepted, so an ambiguous case — an overloaded signal named in the old string syntax, a signal of a Qt class that is not part of the graph — produces no connection rather than a guess. Comments and string literals are ignored. Without the source files (the XML imported elsewhere), signals and slots are still imported, but every reference to a signal is a plain **Uses**.
-
-Two differences to C# events are deliberate:
-
-- **No EventRegistration on the Handles edge.** In C# a `+=` without `-=` is a typical leak, and the **Event Registration** analyzer reports it. In Qt, a missing `disconnect` is the normal case: a connection ends when its sender or receiver is destroyed. Qt connections are therefore not reported by that analyzer.
-- **A connected slot is not called.** `&Display::showValue` inside `connect` hands the slot over — the connecting method gets a **Uses**, not a **Calls**, like a C# method group.
-
-Not visible to the importer: automatic connections by name (`on_<object>_<signal>`, `QMetaObject::connectSlotsByName`), connections made in QML (`Connections { }`), and connections set up from values only known at run time.
+Doxygen natively recognizes Qt `signals:` and `slots:` sections. Signals are imported as **Event** elements (with standard **Uses** edges when referenced) and slots as ordinary **Method** elements (with standard **Calls** edges). The converter does not parse C++ source bodies to reconstruct `emit` or `connect()` wiring.
 
 ### Dart and Flutter
 
