@@ -1,3 +1,5 @@
+using CSharpCodeAnalyst.CodeGraph.Algorithms.Cycles;
+using CSharpCodeAnalyst.CodeGraph.Algorithms.Metrics;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Importers.Clangd;
 
@@ -567,7 +569,7 @@ public class ClangdYamlConverterTests
         Assert.That(graph.Nodes["OUTER"].FullName, Is.EqualTo("Repo.core.widgets.Outer"));
         Assert.That(graph.Nodes["INNER"].FullName, Is.EqualTo("Repo.core.widgets.Outer.Inner"));
         Assert.That(graph.Nodes["METHOD"].FullName, Is.EqualTo("Repo.core.widgets.Outer.Work"));
-        Assert.That(graph.Nodes["ROOT_FN"].FullName, Is.EqualTo("Repo.global.main"));
+        Assert.That(graph.Nodes["ROOT_FN"].FullName, Is.EqualTo("Repo.global.free.main"));
         Assert.That(HasRelationship(graph, "ROOT_FN", "METHOD", RelationshipType.Calls), Is.True);
     }
 
@@ -710,5 +712,96 @@ public class ClangdYamlConverterTests
 
         Assert.That(op.Parent, Is.EqualTo(box));
         Assert.That(box.SourceLocations[0].File, Is.EqualTo(@"C:\Projects\Demo\src\box.h"));
+    }
+
+    [Test]
+    public void FreeFunctions_ArePlacedInSyntheticFreeClass_VisibleToCycleFinderAndTypeGraph()
+    {
+        var yaml = """
+                   --- !Symbol
+                   ID:              C_WORKER
+                   Name:            Worker
+                   Scope:           'flux::'
+                   SymInfo:
+                     Kind:            Class
+                     Lang:            Cpp
+                   CanonicalDeclaration:
+                     FileURI:         'file:///repo/src/flux/worker.h'
+                   ...
+                   --- !Symbol
+                   ID:              M_RUN
+                   Name:            Run
+                   Scope:           'flux::Worker::'
+                   SymInfo:
+                     Kind:            InstanceMethod
+                     Lang:            Cpp
+                   CanonicalDeclaration:
+                     FileURI:         'file:///repo/src/flux/worker.h'
+                   ...
+                   --- !Symbol
+                   ID:              F_DISPATCH
+                   Name:            DispatchAction
+                   Scope:           'flux::'
+                   SymInfo:
+                     Kind:            Function
+                     Lang:            Cpp
+                   CanonicalDeclaration:
+                     FileURI:         'file:///repo/src/flux/dispatch.cpp'
+                   ...
+                   --- !Symbol
+                   ID:              C_OTHER
+                   Name:            OnlyTypes
+                   Scope:           'other::'
+                   SymInfo:
+                     Kind:            Class
+                     Lang:            Cpp
+                   CanonicalDeclaration:
+                     FileURI:         'file:///repo/src/other/only_types.h'
+                   ...
+                   --- !Refs
+                   ID:              F_DISPATCH
+                   References:
+                     - Kind:            28
+                       Location:
+                         FileURI:         'file:///repo/src/flux/worker.cpp'
+                       Container:
+                         ID:              M_RUN
+                   ...
+                   --- !Refs
+                   ID:              M_RUN
+                   References:
+                     - Kind:            28
+                       Location:
+                         FileURI:         'file:///repo/src/flux/dispatch.cpp'
+                       Container:
+                         ID:              F_DISPATCH
+                   ...
+                   """;
+
+        var file = WriteYaml("free.yaml", yaml);
+        var graph = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/repo/src").Convert(file, "App");
+
+        var dispatch = graph.Nodes["F_DISPATCH"];
+        var freeClass = dispatch.Parent;
+        Assert.That(freeClass, Is.Not.Null);
+        Assert.That(freeClass!.ElementType, Is.EqualTo(CodeElementType.Class));
+        Assert.That(freeClass.Name, Is.EqualTo(ClangdYamlConverter.FreeFunctionsClassName));
+        Assert.That(freeClass.FullName, Is.EqualTo("App.flux.free"));
+        Assert.That(dispatch.FullName, Is.EqualTo("App.flux.free.DispatchAction"));
+
+        // Namespaces with only real types must not receive an empty "free" class.
+        Assert.That(graph.Nodes.Values.Count(n => n.Name == ClangdYamlConverter.FreeFunctionsClassName), Is.EqualTo(1));
+
+        // Same-namespace cycle between a free function and a class is detected at type level.
+        var cycles = CycleFinder.FindCycleGroups(graph);
+        Assert.That(cycles, Has.Count.EqualTo(1));
+        Assert.That(cycles[0].CodeGraph.Nodes.ContainsKey("C_WORKER"), Is.True);
+        Assert.That(cycles[0].CodeGraph.Nodes.ContainsKey(freeClass.Id), Is.True);
+
+        // TypeGraph (DSM / system metrics) includes the synthetic "free" class and both edges.
+        var typeGraph = TypeGraph.Build(graph);
+        Assert.That(typeGraph.Vertices, Contains.Item(freeClass.Id));
+        Assert.That(typeGraph.Out["C_WORKER"], Contains.Item(freeClass.Id));
+        Assert.That(typeGraph.Out[freeClass.Id], Contains.Item("C_WORKER"));
     }
 }

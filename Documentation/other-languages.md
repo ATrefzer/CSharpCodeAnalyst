@@ -69,9 +69,9 @@ In the Windows application, open **Home > Import > Import C++ from clangd YAML .
 | C++ / clangd construct | In the graph |
 | --- | --- |
 | `Class`, `Struct` / `Union`, `Enum` | `Class`, `Struct`, `Enum` |
-| `InstanceMethod`, `StaticMethod`, `Function`, `ConversionFunction` | `Method` (`MemberRole.Normal`) |
+| `InstanceMethod`, `StaticMethod`, `Function`, `ConversionFunction` | `Method` (`MemberRole.Normal`). Free functions (no enclosing class) are placed under a synthetic `free` class inside their namespace so they participate in cycle detection, DSM and system metrics |
 | `Constructor`, `Destructor` | `Method` with `MemberRole.Constructor` / `MemberRole.Finalizer` |
-| `Field`, `StaticProperty` (C++ `static` member), `Variable` | `Field` |
+| `Field`, `StaticProperty` (C++ `static` member), `Variable` | `Field` (namespace-level/global variables sit under the namespace's synthetic `free` class) |
 | `EnumConstant` | Not added as a separate node; references lift to `Uses` on the enclosing `Enum` |
 | `BaseOf` relation | `Inherits` |
 | `OverriddenBy` relation | `Overrides` |
@@ -79,6 +79,12 @@ In the Windows application, open **Home > Import > Import C++ from clangd YAML .
 | Reference to a constructor | `Calls` on the constructor + `Creates` on the constructed type (omitted for base/delegating constructor calls) |
 | Reference to a type or field | `Uses` (with reference source location) |
 | `TypeAlias`, `Using`, `NamespaceAlias`, `Concept` | Skipped |
+
+#### Free functions and global variables
+
+C++ allows free functions and variables directly inside a namespace (or in the global scope) without an enclosing class. In C# Code Analyst, cycle detection compares elements at the type level and the DSM / system metrics operate on the type graph. A method sitting directly under a namespace would skip the type level during cycle lifting (hiding cycles with classes in the same namespace) and disappear from the DSM.
+
+The clangd importer therefore groups free functions and namespace-level/global variables under a synthetic class named **`free`** inside their namespace (for example `MyProject.flux.free.DispatchAction` or `MyProject.global.free.main`). Namespaces that contain only real types do not receive a `free` class.
 
 #### Qt signals and slots
 

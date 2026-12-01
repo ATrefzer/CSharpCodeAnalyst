@@ -57,8 +57,17 @@ public sealed class ClangdYamlConverter
     private readonly string? _sourceRoot;
     private readonly StringComparison _pathComparison;
 
+    /// <summary>
+    ///     Name of the synthetic class created on demand below a namespace to hold C++ free functions
+    ///     and global/namespace-scope variables. Putting them inside a type gives them container level
+    ///     20 (matching real classes for cycle detection) and makes them visible in <c>TypeGraph</c> /
+    ///     DSM / system metrics.
+    /// </summary>
+    public const string FreeFunctionsClassName = "free";
+
     private readonly Dictionary<string, CodeElement> _elementsById = new();
     private readonly Dictionary<string, CodeElement> _namespacesByPath = new();
+    private readonly Dictionary<string, CodeElement> _freeClassByNamespaceId = new();
     private readonly Dictionary<string, CodeElement> _typesByQualifiedName = new();
     private readonly Dictionary<string, string> _enumConstantToEnumId = new();
     private readonly Dictionary<string, HashSet<string>> _directBaseTypesByDerivedId = new();
@@ -205,6 +214,7 @@ public sealed class ClangdYamlConverter
     {
         _elementsById.Clear();
         _namespacesByPath.Clear();
+        _freeClassByNamespaceId.Clear();
         _typesByQualifiedName.Clear();
         _enumConstantToEnumId.Clear();
         _directBaseTypesByDerivedId.Clear();
@@ -387,17 +397,23 @@ public sealed class ClangdYamlConverter
             parent = ownerType;
             ownedByType = true;
         }
-        else if (_hierarchyMode == ClangdHierarchyMode.Directories)
-        {
-            parent = ResolveDirectoryNamespace(prepared.PrimaryPath);
-        }
-        else if (prepared.ScopeParts.Count == 0)
-        {
-            parent = GetGlobalNamespace();
-        }
         else
         {
-            parent = EnsureNamespaceChain(prepared.ScopeParts, namespaceIdsByPath);
+            CodeElement targetNamespace;
+            if (_hierarchyMode == ClangdHierarchyMode.Directories)
+            {
+                targetNamespace = ResolveDirectoryNamespace(prepared.PrimaryPath);
+            }
+            else if (prepared.ScopeParts.Count == 0)
+            {
+                targetNamespace = GetGlobalNamespace();
+            }
+            else
+            {
+                targetNamespace = EnsureNamespaceChain(prepared.ScopeParts, namespaceIdsByPath);
+            }
+
+            parent = GetOrCreateFreeClass(targetNamespace);
         }
 
         var (elementType, memberRole) = _qtSignalIds.Contains(symbol.Id)
@@ -964,6 +980,22 @@ public sealed class ClangdYamlConverter
 
         // clangd positions are 0-based (LSP convention); CodeGraph SourceLocations are 1-based.
         return new SourceLocation(ToDisplayPath(path), location.Line + 1, location.Column + 1);
+    }
+
+    private CodeElement GetOrCreateFreeClass(CodeElement parentNamespace)
+    {
+        if (_freeClassByNamespaceId.TryGetValue(parentNamespace.Id, out var existing))
+        {
+            return existing;
+        }
+
+        var id = $"free_{parentNamespace.Id}";
+        var element = new CodeElement(id, CodeElementType.Class, FreeFunctionsClassName,
+            parentNamespace.FullName + "." + FreeFunctionsClassName, parentNamespace);
+        parentNamespace.Children.Add(element);
+        _elementsById[id] = element;
+        _freeClassByNamespaceId[parentNamespace.Id] = element;
+        return element;
     }
 
     private CodeElement GetGlobalNamespace()
