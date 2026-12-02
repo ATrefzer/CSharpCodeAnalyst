@@ -8,6 +8,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using CSharpCodeAnalyst.AnalyzerSdk.Contracts;
+using CSharpCodeAnalyst.AnalyzerSdk.Messages;
 using CSharpCodeAnalyst.AnalyzerSdk.Notifications;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Configuration;
@@ -17,6 +18,7 @@ using CSharpCodeAnalyst.Features.Help;
 using CSharpCodeAnalyst.Resources;
 using CSharpCodeAnalyst.Shared.Contracts;
 using CSharpCodeAnalyst.Shared.Messages;
+using CSharpCodeAnalyst.Shared.Wpf;
 using Microsoft.Web.WebView2.Core;
 
 namespace CSharpCodeAnalyst.Features.WebGraph;
@@ -112,6 +114,19 @@ public partial class WebGraphControl : UserControl
         // Image export: the web canvas can't be captured as a WPF element, so we produce it
         // in JS (cy.png) and save it here.
         subscriber.Subscribe<ExportWebGraphRequest>(msg => Dispatcher.Invoke(() => OnExportRequested(msg)));
+
+        // Tell the page while an in-app CodeElement drag is running so it only accepts our drags.
+        CodeElementDragDrop.DragActiveChanged += OnExternalDragActiveChanged;
+    }
+
+    private void OnExternalDragActiveChanged(bool isActive)
+    {
+        if (!_isWebReady || WebView.CoreWebView2 is null)
+        {
+            return;
+        }
+
+        _ = WebView.CoreWebView2.ExecuteScriptAsync($"setExternalDragActive({(isActive ? "true" : "false")});");
     }
 
     private void OnExportRequested(ExportWebGraphRequest request)
@@ -492,6 +507,7 @@ public partial class WebGraphControl : UserControl
 
         core.Settings.AreDefaultContextMenusEnabled = false;
         core.Settings.AreDevToolsEnabled = true; // helpful during development
+        WebView.AllowExternalDrop = true;
 
         WebView.Source = new Uri($"https://{VirtualHost}/index.html");
     }
@@ -568,7 +584,21 @@ public partial class WebGraphControl : UserControl
             case "contextMenu":
                 ShowContextMenu(message);
                 break;
+
+            case "externalDrop":
+                HandleExternalDrop(message.Text);
+                break;
         }
+    }
+
+    private void HandleExternalDrop(string? droppedText)
+    {
+        if (_publisher is null || !CodeElementDragDrop.TryConsumeDrop(droppedText, out var elements))
+        {
+            return;
+        }
+
+        _publisher.Publish(new AddNodeToGraphRequest(elements, false));
     }
 
     /// <summary>
@@ -800,5 +830,8 @@ public partial class WebGraphControl : UserControl
 
         // For "exploreSelected": which exploration the keyboard shortcut requested.
         public string? Action { get; set; }
+
+        // For "externalDrop": the text/plain payload from the OLE drop, matched against the host drag session.
+        public string? Text { get; set; }
     }
 }

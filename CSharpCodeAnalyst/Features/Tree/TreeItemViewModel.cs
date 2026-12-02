@@ -4,11 +4,12 @@ using System.Diagnostics;
 using System.Windows.Media.Imaging;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Shared.Messages;
+using CSharpCodeAnalyst.Shared.Wpf;
 
 namespace CSharpCodeAnalyst.Features.Tree;
 
 [DebuggerDisplay("{Type} {Name}")]
-public sealed class TreeItemViewModel : INotifyPropertyChanged
+public sealed class TreeItemViewModel : INotifyPropertyChanged, ICodeElementProvider
 {
     private bool _isExpanded;
     private bool _isHighlighted;

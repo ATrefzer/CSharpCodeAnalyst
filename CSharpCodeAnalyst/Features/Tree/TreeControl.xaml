@@ -4,7 +4,7 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:resources="clr-namespace:CSharpCodeAnalyst.Resources"
-             xmlns:dd="urn:gong-wpf-dragdrop"
+             xmlns:wpf="clr-namespace:CSharpCodeAnalyst.Shared.Wpf"
              xmlns:b="http://schemas.microsoft.com/xaml/behaviors"
              xmlns:tree="clr-namespace:CSharpCodeAnalyst.Features.Tree"
              d:DataContext="{d:DesignInstance tree:TreeViewModel}"
@@ -89,7 +89,7 @@
                   ContextMenuOpening="TreeView_ContextMenuOpening"
                   ItemsSource="{Binding TreeItems}"
                   Margin="5"
-                  dd:DragDrop.IsDragSource="True">
+                  wpf:CodeElementDragDrop.IsDragSource="True">
 
             <!-- Note: The TreeView SelectedItem is not a DependencyProperty, so we need to use
             an Interaction Trigger to bind it to the ViewModel -->

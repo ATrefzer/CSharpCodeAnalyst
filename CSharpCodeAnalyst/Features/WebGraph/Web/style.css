@@ -126,3 +126,15 @@ html, body {
     padding: 0;
     line-height: 2;
 }
+
+/* Subtle drop-target outline while dragging a code element from WPF over the canvas. */
+body.drop-active::after {
+    content: "";
+    position: fixed;
+    inset: 4px;
+    border: 2px dashed #3b82f6;
+    border-radius: 6px;
+    background: rgba(59, 130, 246, 0.06);
+    pointer-events: none;
+    z-index: 200000;
+}

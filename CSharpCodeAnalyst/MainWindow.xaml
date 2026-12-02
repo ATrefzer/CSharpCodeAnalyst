@@ -14,7 +14,6 @@
                      xmlns:info="clr-namespace:CSharpCodeAnalyst.Features.Info"
                      xmlns:graph="clr-namespace:CSharpCodeAnalyst.Features.Graph"
                      xmlns:webGraph="clr-namespace:CSharpCodeAnalyst.Features.WebGraph"
-                     xmlns:dd="urn:gong-wpf-dragdrop"
                      xmlns:treeMap="clr-namespace:CSharpCodeAnalyst.TreeMap;assembly=CSharpCodeAnalyst.TreeMap"
                      x:Name="RootWindow"
                      Icon="/Resources/lamp.ico"
@@ -535,14 +534,12 @@
                              box appears to the right of the magnifier toggle and fills the rest of
                              the row; it is collapsed (no space) while search is off. -->
 
-                        <Border DockPanel.Dock="Top" dd:DragDrop.IsDropTarget="True"
-                                dd:DragDrop.DropHandler="{Binding GraphViewModel.DropHandler}" BorderThickness="0">
+                        <Border DockPanel.Dock="Top" BorderThickness="0">
                             <DockPanel Margin="4 4 4 0"
                                        Visibility="{Binding IsGraphToolPanelVisible, Converter={StaticResource BooleanToVisibilityConverter}}">
 
 
-                                <graph:GraphToolbarControl DockPanel.Dock="Left" dd:DragDrop.IsDropTarget="True"
-
+                                <graph:GraphToolbarControl DockPanel.Dock="Left"
                                                            DataContext="{Binding GraphViewModel}" />
 
                                 <ToggleButton DockPanel.Dock="Left"

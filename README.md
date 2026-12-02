@@ -325,9 +325,6 @@ https://github.com/dagrejs/dagre / https://github.com/kieler/elkjs
 https://github.com/kinimesi/cytoscape-svg
 - The minimap (bird's-eye overview) in the web graph view uses the **cytoscape.js-navigator** extension, licensed under MIT.
 https://github.com/cytoscape/cytoscape.js-navigator
-- Drag and drop functionality is provided by the **gong-wpf-dragdrop** library.
-Copyright (c) Jan Karger, Steven Kirk and Contributors. Licensed under BSD-3-Clause.
-https://github.com/punker76/gong-wpf-dragdrop
 - Markdown rendering in the AI Advisor window is powered by **Markdig.Wpf** and **Markdig**.
 Copyright (c) Nicolas Musset and Alexandre Mutel. Licensed under BSD-2-Clause.
 https://github.com/Kryptos-FR/markdig.wpf / https://github.com/xoofx/markdig

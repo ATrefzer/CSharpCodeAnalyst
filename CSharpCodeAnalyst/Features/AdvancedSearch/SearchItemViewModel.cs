@@ -3,11 +3,12 @@ using System.Diagnostics;
 using System.Windows.Media.Imaging;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Shared.Messages;
+using CSharpCodeAnalyst.Shared.Wpf;
 
 namespace CSharpCodeAnalyst.Features.AdvancedSearch;
 
 [DebuggerDisplay("{Type} {Name} - {FullPath}")]
-public sealed class SearchItemViewModel : INotifyPropertyChanged
+public sealed class SearchItemViewModel : INotifyPropertyChanged, ICodeElementProvider
 {
     public string Name { get; set; } = string.Empty;
     public string Type { get; set; } = string.Empty;

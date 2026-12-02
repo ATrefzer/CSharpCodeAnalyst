@@ -709,5 +709,68 @@ document.addEventListener("keydown", evt => {
     }
 });
 
+// ---- External drag & drop (from WPF tree / search) --------------------------
+// WPF toggles externalDragActive before/after DragDrop.DoDragDrop so we only
+// accept drops of CodeElements (and ignore arbitrary text dragged from other apps).
+let externalDragActive = false;
+let dragEnterDepth = 0;
+
+function setDropHighlight(active) {
+    document.body.classList.toggle("drop-active", active);
+}
+
+window.setExternalDragActive = function (active) {
+    externalDragActive = Boolean(active);
+    if (!externalDragActive) {
+        dragEnterDepth = 0;
+        setDropHighlight(false);
+    }
+};
+
+function canAcceptExternalDrop(evt) {
+    return externalDragActive
+        && evt.dataTransfer
+        && Array.from(evt.dataTransfer.types).includes("text/plain");
+}
+
+document.addEventListener("dragenter", evt => {
+    if (!canAcceptExternalDrop(evt)) {
+        return;
+    }
+    evt.preventDefault();
+    dragEnterDepth++;
+    setDropHighlight(true);
+});
+
+document.addEventListener("dragover", evt => {
+    if (!canAcceptExternalDrop(evt)) {
+        return;
+    }
+    evt.preventDefault();
+    evt.dataTransfer.dropEffect = "copy";
+    setDropHighlight(true);
+});
+
+document.addEventListener("dragleave", evt => {
+    if (dragEnterDepth > 0) {
+        dragEnterDepth--;
+    }
+    if (dragEnterDepth === 0 || evt.relatedTarget === null) {
+        dragEnterDepth = 0;
+        setDropHighlight(false);
+    }
+});
+
+document.addEventListener("drop", evt => {
+    dragEnterDepth = 0;
+    setDropHighlight(false);
+    if (!canAcceptExternalDrop(evt)) {
+        return;
+    }
+    evt.preventDefault();
+    const text = evt.dataTransfer.getData("text/plain");
+    postToHost({type: "externalDrop", text: text});
+});
+
 // Tell the host we are ready to receive renderGraph() calls.
 postToHost({type: "ready"});

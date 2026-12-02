@@ -51,7 +51,6 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         _publisher = publisher;
         _settings = settings;
         _refactoringService = refactoringService;
-        DropHandler = new GraphDropHandler(publisher);
 
         HighlightOptions =
         [
@@ -317,8 +316,6 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
     }
 
     public ICommand AddParentsCommand { get; }
-
-    public GraphDropHandler DropHandler { get; }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
