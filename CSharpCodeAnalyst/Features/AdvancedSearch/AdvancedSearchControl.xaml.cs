@@ -33,6 +33,14 @@ public partial class AdvancedSearchControl : UserControl
                 viewModel.SelectAllCommand.Execute(null);
             }
         }
+        else if (e.Key == Key.Space && e.OriginalSource is not CheckBox)
+        {
+            if (SearchDataGrid.SelectedItem is SearchItemViewModel item)
+            {
+                item.IsSelected = !item.IsSelected;
+                e.Handled = true;
+            }
+        }
     }
 
     private void SearchDataGrid_OnContextMenuOpening(object sender, ContextMenuEventArgs e)

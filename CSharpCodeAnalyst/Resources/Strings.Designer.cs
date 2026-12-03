@@ -108,6 +108,69 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to _Add selected to graph ({0}).
+        /// </summary>
+        public static string AddSelectedToGraphCount_Label {
+            get {
+                return ResourceManager.GetString("AddSelectedToGraphCount_Label", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No matches.
+        /// </summary>
+        public static string AdvancedSearch_NoMatches {
+            get {
+                return ResourceManager.GetString("AdvancedSearch_NoMatches", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to 1 match.
+        /// </summary>
+        public static string AdvancedSearch_OneMatch {
+            get {
+                return ResourceManager.GetString("AdvancedSearch_OneMatch", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} matches.
+        /// </summary>
+        public static string AdvancedSearch_MatchesCount {
+            get {
+                return ResourceManager.GetString("AdvancedSearch_MatchesCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} selected.
+        /// </summary>
+        public static string AdvancedSearch_SelectedCount {
+            get {
+                return ResourceManager.GetString("AdvancedSearch_SelectedCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} selected ({1} hidden).
+        /// </summary>
+        public static string AdvancedSearch_SelectedWithHidden {
+            get {
+                return ResourceManager.GetString("AdvancedSearch_SelectedWithHidden", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Selected only.
+        /// </summary>
+        public static string AdvancedSearch_SelectedOnly {
+            get {
+                return ResourceManager.GetString("AdvancedSearch_SelectedOnly", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Add selected to graph (_collapsed).
         /// </summary>
         public static string AddSelectedToGraphCollapsed_Label {

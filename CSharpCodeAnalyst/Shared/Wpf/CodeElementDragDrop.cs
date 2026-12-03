@@ -17,6 +17,15 @@ public interface ICodeElementProvider
 }
 
 /// <summary>
+///     Optional interface implemented by a DataContext whose control tracks multi-selection
+///     outside native WPF selection (such as checkboxes in Advanced Search).
+/// </summary>
+public interface IDraggableCodeElementsProvider
+{
+    IReadOnlyList<CodeElement> GetDraggableCodeElements(CodeElement draggedElement);
+}
+
+/// <summary>
 ///     Lightweight standard-WPF drag source and cross-boundary drop bridge for <see cref="CodeElement" />s.
 ///     Starts a native OLE drag containing the element's <see cref="CodeElement.FullName" /> as Unicode text
 ///     (so dropping into external editors like Notepad pastes the full name, while WebView2 receives a
@@ -153,7 +162,11 @@ public static class CodeElementDragDrop
             return;
         }
 
-        control.SetValue(DragCandidateProperty, new DragCandidate(e.GetPosition(control), [element], DeferredSingleSelectItem: null));
+        var elements = control is FrameworkElement { DataContext: IDraggableCodeElementsProvider multiProvider }
+            ? multiProvider.GetDraggableCodeElements(element)
+            : [element];
+
+        control.SetValue(DragCandidateProperty, new DragCandidate(e.GetPosition(control), elements, DeferredSingleSelectItem: null));
     }
 
     private static void OnPreviewMouseMove(object sender, MouseEventArgs e)
