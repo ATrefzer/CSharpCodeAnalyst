@@ -149,7 +149,8 @@
                  x:Name="CodeTree"
                  ItemsSource="{Binding VisibleItems}"
                  SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
-                 SelectionMode="Single"
+                 SelectionMode="Extended"
+                 SelectionChanged="CodeTree_SelectionChanged"
                  Margin="5"
                  VirtualizingPanel.IsVirtualizing="True"
                  VirtualizingPanel.VirtualizationMode="Recycling"
@@ -163,40 +164,33 @@
             <ListBox.ContextMenu>
                 <ContextMenu>
                     <MenuItem Header="{x:Static resources:Strings.AddToGraph_MenuItem}"
-                              Command="{Binding AddNodeToGraphCommand}"
-                              CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                              Command="{Binding AddNodeToGraphCommand}" />
 
                     <Separator />
 
                     <MenuItem Header="{x:Static resources:Strings.Refactor}">
                         <MenuItem Header="{x:Static resources:Strings.Refactor_CreateCodeElement}"
-                                  Command="{Binding CreateCodeElementCommand}"
-                                  CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                  Command="{Binding CreateCodeElementCommand}" />
                         <MenuItem Header="{x:Static resources:Strings.DeleteFromModel_MenuItem}"
-                                  Command="{Binding DeleteFromModelCommand}"
-                                  CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                  Command="{Binding DeleteFromModelCommand}" />
 
                         <MenuItem Header="{x:Static resources:Strings.Refactoring_SetAsMovementParent}"
-                                  Command="{Binding SetMovementTargetCommand}"
-                                  CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                  Command="{Binding SetMovementTargetCommand}" />
                         <MenuItem Header="{x:Static resources:Strings.Refactor_MoveCodeElement}"
                                   x:Name="MenuRefactoringMove"
-                                  Command="{Binding MoveCommand}"
-                                  CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                                  Command="{Binding MoveCommand}" />
                     </MenuItem>
 
                     <Separator />
                     <MenuItem Header="{x:Static resources:Strings.CopyFullPathToClipboard}"
-                              Command="{Binding CopyToClipboardCommand}"
-                              CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                              Command="{Binding CopyToClipboardCommand}">
                         <MenuItem.Icon>
                             <Image Source="/Resources/copy_full_path_16.png" />
                         </MenuItem.Icon>
                     </MenuItem>
 
                     <MenuItem Header="{x:Static resources:Strings.JumpToCode}"
-                              Command="{Binding JumpToCodeCommand}"
-                              CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+                              Command="{Binding JumpToCodeCommand}" />
                 </ContextMenu>
             </ListBox.ContextMenu>
 

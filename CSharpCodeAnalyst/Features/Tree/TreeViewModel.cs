@@ -31,6 +31,7 @@ public class TreeViewModel : INotifyPropertyChanged
     private string _searchStatusText = string.Empty;
     private string _searchText;
     private TreeItemViewModel? _selectedItem;
+    private IReadOnlyList<TreeItemViewModel> _selectedItems = [];
 
     public TreeViewModel(MessageBus messaging, RefactoringService refactoringService)
         : this(messaging, refactoringService, DefaultOverlayDelay)
@@ -48,16 +49,16 @@ public class TreeViewModel : INotifyPropertyChanged
         CancelSearchCommand = new WpfCommand(CancelSearch);
         CollapseTreeCommand = new WpfCommand(CollapseTree);
         ClearSearchCommand = new WpfCommand(() => _ = ClearSearchAsync());
-        AddNodeToGraphCommand = new WpfCommand<TreeItemViewModel>(AddNodeToGraph);
-        CopyToClipboardCommand = new WpfCommand<TreeItemViewModel>(OnCopyToClipboard);
-        JumpToCodeCommand = new WpfCommand<TreeItemViewModel>(JumpToCode, CanJumpToCode);
+        AddNodeToGraphCommand = new WpfCommand(AddNodesToGraph, CanAddNodesToGraph);
+        CopyToClipboardCommand = new WpfCommand(OnCopyToClipboard, CanCopyToClipboard);
+        JumpToCodeCommand = new WpfCommand(JumpToCode, CanJumpToCode);
 
         // Refactoring
-        DeleteFromModelCommand = new WpfCommand<TreeItemViewModel>(RefactoringDeleteCodeElement);
-        CreateCodeElementCommand = new WpfCommand<TreeItemViewModel>(RefactoringCreateCodeElement, RefactoringCanCreateCodeElement);
+        DeleteFromModelCommand = new WpfCommand(RefactoringDeleteCodeElement, RefactoringCanDeleteCodeElement);
+        CreateCodeElementCommand = new WpfCommand(RefactoringCreateCodeElement, RefactoringCanCreateCodeElement);
 
-        SetMovementTargetCommand = new WpfCommand<TreeItemViewModel>(RefactoringSetMovementTarget, RefactoringCanSetMovementTarget);
-        MoveCommand = new WpfCommand<TreeItemViewModel>(RefactoringMoveCodeElement, RefactoringCanMoveCodeElement);
+        SetMovementTargetCommand = new WpfCommand(RefactoringSetMovementTarget, RefactoringCanSetMovementTarget);
+        MoveCommand = new WpfCommand(RefactoringMoveCodeElement, RefactoringCanMoveCodeElement);
         ClearMovementTargetCommand = new WpfCommand(ClearMovementTarget);
     }
 
@@ -83,12 +84,36 @@ public class TreeViewModel : INotifyPropertyChanged
             }
 
             _selectedItem = value;
+            _selectedItems = value != null ? [value] : [];
             if (value?.CodeElement != null)
             {
                 _lastSelectedCodeElement = value.CodeElement.Id;
             }
 
             OnPropertyChanged(nameof(SelectedItem));
+        }
+    }
+
+    public IReadOnlyList<TreeItemViewModel> SelectedItems => _selectedItems;
+
+    public void UpdateSelectedItems(IReadOnlyList<TreeItemViewModel> selectedItems)
+    {
+        _selectedItems = selectedItems;
+
+        if (_selectedItem?.CodeElement != null && _selectedItems.Contains(_selectedItem))
+        {
+            _lastSelectedCodeElement = _selectedItem.CodeElement.Id;
+        }
+        else
+        {
+            for (var i = _selectedItems.Count - 1; i >= 0; i--)
+            {
+                if (_selectedItems[i].CodeElement is { } element)
+                {
+                    _lastSelectedCodeElement = element.Id;
+                    break;
+                }
+            }
         }
     }
 
@@ -156,32 +181,98 @@ public class TreeViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private bool RefactoringCanMoveCodeElement(TreeItemViewModel tvm)
+    private IReadOnlyList<TreeItemViewModel> GetEffectiveSelectedItems()
     {
-        var id = tvm.CodeElement?.Id;
-        return id != null && _refactoringService.CanMoveCodeElements([id]);
+        if (_selectedItems.Count > 0)
+        {
+            return _selectedItems;
+        }
+
+        return _selectedItem != null ? [_selectedItem] : [];
     }
 
-    private void RefactoringMoveCodeElement(TreeItemViewModel? tvm)
+    private TreeItemViewModel? GetSingleSelectedItem()
     {
-        var id = tvm?.CodeElement?.Id;
-        if (id == null)
+        var items = GetEffectiveSelectedItems();
+        return items.Count == 1 ? items[0] : null;
+    }
+
+    private List<CodeElement> GetSelectedCodeElements()
+    {
+        var items = GetEffectiveSelectedItems();
+        var elements = new List<CodeElement>(items.Count);
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i].CodeElement is { } element)
+            {
+                elements.Add(element);
+            }
+        }
+
+        return elements;
+    }
+
+    private bool RefactoringCanMoveCodeElement()
+    {
+        var items = GetEffectiveSelectedItems();
+        if (items.Count == 0)
+        {
+            return false;
+        }
+
+        var ids = new HashSet<string>(items.Count);
+        for (var i = 0; i < items.Count; i++)
+        {
+            var id = items[i].CodeElement?.Id;
+            if (id == null)
+            {
+                return false;
+            }
+
+            ids.Add(id);
+        }
+
+        return _refactoringService.CanMoveCodeElements(ids);
+    }
+
+    private void RefactoringMoveCodeElement()
+    {
+        var items = GetEffectiveSelectedItems();
+        if (items.Count == 0)
         {
             return;
         }
 
-        _refactoringService.MoveCodeElements([id]);
+        var ids = new HashSet<string>(items.Count);
+        for (var i = 0; i < items.Count; i++)
+        {
+            var id = items[i].CodeElement?.Id;
+            if (id == null)
+            {
+                return;
+            }
+
+            ids.Add(id);
+        }
+
+        _refactoringService.MoveCodeElements(ids);
         NotifyMovementTargetChanged();
     }
 
-    private bool RefactoringCanSetMovementTarget(TreeItemViewModel tvm)
+    private bool RefactoringCanSetMovementTarget()
     {
-        return _refactoringService.CanSetMovementTarget(tvm.CodeElement?.Id);
+        return GetSingleSelectedItem() is { CodeElement: { } element }
+               && _refactoringService.CanSetMovementTarget(element.Id);
     }
 
-    private void RefactoringSetMovementTarget(TreeItemViewModel tvm)
+    private void RefactoringSetMovementTarget()
     {
-        _refactoringService.SetMovementTarget(tvm.CodeElement?.Id);
+        if (GetSingleSelectedItem() is not { CodeElement: { } element })
+        {
+            return;
+        }
+
+        _refactoringService.SetMovementTarget(element.Id);
         NotifyMovementTargetChanged();
     }
 
@@ -197,9 +288,27 @@ public class TreeViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(MovementTargetName));
     }
 
-    private static void OnCopyToClipboard(TreeItemViewModel vm)
+    private bool CanCopyToClipboard()
     {
-        var text = vm.CodeElement?.FullName;
+        return !string.IsNullOrEmpty(GetClipboardTextForSelection());
+    }
+
+    internal string GetClipboardTextForSelection()
+    {
+        var elements = GetSelectedCodeElements();
+        if (elements.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        return string.Join(
+            Environment.NewLine,
+            elements.Select(e => e.FullName).Where(name => !string.IsNullOrEmpty(name)));
+    }
+
+    private void OnCopyToClipboard()
+    {
+        var text = GetClipboardTextForSelection();
         if (string.IsNullOrEmpty(text))
         {
             return;
@@ -208,14 +317,15 @@ public class TreeViewModel : INotifyPropertyChanged
         Clipboard.SetText(text);
     }
 
-    private static bool CanJumpToCode(TreeItemViewModel? vm)
+    private bool CanJumpToCode()
     {
-        return SourceLocationNavigator.CanJump(vm?.CodeElement);
+        return GetSingleSelectedItem() is { CodeElement: { } element }
+               && SourceLocationNavigator.CanJump(element);
     }
 
-    private static void JumpToCode(TreeItemViewModel? vm)
+    private void JumpToCode()
     {
-        if (vm?.CodeElement is { } element)
+        if (GetSingleSelectedItem() is { CodeElement: { } element })
         {
             SourceLocationNavigator.JumpTo(element);
         }
@@ -247,12 +357,27 @@ public class TreeViewModel : INotifyPropertyChanged
         RebuildVisibleItems(preserveSelection: false);
     }
 
-    private void AddNodeToGraph(TreeItemViewModel? item)
+    private bool CanAddNodesToGraph()
     {
-        if (item is { CodeElement: not null })
+        return GetSelectedCodeElements().Count > 0;
+    }
+
+    private void AddNodesToGraph()
+    {
+        var elements = GetSelectedCodeElements();
+        if (elements.Count == 0)
         {
-            // Forward to GraphViewModel. see MainViewModel.
-            _messaging.Publish(new AddNodeToGraphRequest(item.CodeElement));
+            return;
+        }
+
+        // Forward to GraphViewModel. see MainViewModel.
+        if (elements.Count == 1)
+        {
+            _messaging.Publish(new AddNodeToGraphRequest(elements[0]));
+        }
+        else
+        {
+            _messaging.Publish(new AddNodeToGraphRequest(elements, addCollapsed: false));
         }
     }
 
@@ -315,6 +440,13 @@ public class TreeViewModel : INotifyPropertyChanged
             _codeElementIdToViewModel.Remove(id);
         }
 
+        if (_selectedItems.Count > 0)
+        {
+            _selectedItems = _selectedItems
+                .Where(i => i.CodeElement == null || !deletedIds.Contains(i.CodeElement.Id))
+                .ToList();
+        }
+
         if (_selectedItem?.CodeElement != null && deletedIds.Contains(_selectedItem.CodeElement.Id))
         {
             SelectedItem = null;
@@ -360,28 +492,38 @@ public class TreeViewModel : INotifyPropertyChanged
     /// </summary>
     public void RefactoringCreateCodeElementAtRoot()
     {
-        RefactoringCreateCodeElement(null);
+        _refactoringService.CreateCodeElement(null);
     }
 
-    private bool RefactoringCanCreateCodeElement(TreeItemViewModel? tvm)
+    private bool RefactoringCanCreateCodeElement()
     {
-        // null tvm means root level (empty space in tree) - this is allowed
-        // Otherwise check if the CodeElement can have children
-        return _refactoringService.CanCreateCodeElement(tvm?.CodeElement?.Id);
+        // Only enabled for a single selected item (empty-space root creation uses its own context menu).
+        return GetSingleSelectedItem() is { CodeElement: { } element }
+               && _refactoringService.CanCreateCodeElement(element.Id);
     }
 
-    private void RefactoringCreateCodeElement(TreeItemViewModel? item)
+    private void RefactoringCreateCodeElement()
     {
-        var parentId = item?.CodeElement?.Id; // null means root level
-        _refactoringService.CreateCodeElement(parentId);
+        if (GetSingleSelectedItem() is not { CodeElement: { } element })
+        {
+            return;
+        }
+
+        _refactoringService.CreateCodeElement(element.Id);
     }
 
-    private void RefactoringDeleteCodeElement(TreeItemViewModel tvi)
+    private bool RefactoringCanDeleteCodeElement()
     {
-        var codeElement = tvi.CodeElement;
-        var id = codeElement?.Id;
+        // Intentionally restricted to single selection: destructive without undo.
+        return GetSingleSelectedItem() is { CodeElement: not null };
+    }
 
-        _refactoringService.DeleteCodeElementAndAllChildren(id);
+    private void RefactoringDeleteCodeElement()
+    {
+        if (GetSingleSelectedItem() is { CodeElement: { } element })
+        {
+            _refactoringService.DeleteCodeElementAndAllChildren(element.Id);
+        }
     }
 
     public void LoadCodeGraph(CodeGraph.Graph.CodeGraph codeGraph)
@@ -390,6 +532,7 @@ public class TreeViewModel : INotifyPropertyChanged
 
         _codeGraph = codeGraph;
         _codeElementIdToViewModel.Clear();
+        _selectedItems = [];
         SelectedItem = null;
         _lastSelectedCodeElement = null;
         SearchText = string.Empty;
@@ -501,15 +644,9 @@ public class TreeViewModel : INotifyPropertyChanged
         {
             var start = index + 1;
             var removeCount = 0;
-            var selectionInsideSubtree = false;
 
             while (start + removeCount < VisibleItems.Count && VisibleItems[start + removeCount].Depth > item.Depth)
             {
-                if (ReferenceEquals(VisibleItems[start + removeCount], _selectedItem))
-                {
-                    selectionInsideSubtree = true;
-                }
-
                 removeCount++;
             }
 
@@ -518,11 +655,23 @@ public class TreeViewModel : INotifyPropertyChanged
                 return;
             }
 
-            var targetSelection = selectionInsideSubtree ? item : _selectedItem;
+            var removedSet = new HashSet<TreeItemViewModel>(removeCount);
+            for (var i = 0; i < removeCount; i++)
+            {
+                removedSet.Add(VisibleItems[start + i]);
+            }
+
+            var effectiveSelection = GetEffectiveSelectedItems();
+            var anySelectedInSubtree = effectiveSelection.Any(removedSet.Contains);
+            var remainingOutside = effectiveSelection.Where(s => !removedSet.Contains(s)).ToList();
+            var promoteParentSelection = anySelectedInSubtree && remainingOutside.Count == 0;
+            var targetSelection = promoteParentSelection
+                ? item
+                : (remainingOutside.Count > 0 ? remainingOutside[0] : _selectedItem);
 
             if (removeCount <= BulkSpliceThreshold)
             {
-                if (selectionInsideSubtree)
+                if (promoteParentSelection)
                 {
                     SelectedItem = item;
                 }
@@ -749,6 +898,7 @@ public class TreeViewModel : INotifyPropertyChanged
             update.Item.ApplyState(update.IsVisible, update.IsHighlighted, update.IsExpanded, update.HasVisibleChildren);
         }
 
+        _selectedItems = [];
         VisibleItems.ReplaceAll(result.VisibleRows);
         SearchStatusText = FormatSearchStatus(result.MatchCount);
 
@@ -822,6 +972,11 @@ public class TreeViewModel : INotifyPropertyChanged
         var previousSelection = preserveSelection ? _selectedItem : null;
         var rows = new List<TreeItemViewModel>();
         CollectVisibleRows(_rootItems, rows);
+        if (!preserveSelection)
+        {
+            _selectedItems = [];
+        }
+
         VisibleItems.ReplaceAll(rows);
 
         if (previousSelection != null && rows.Contains(previousSelection))

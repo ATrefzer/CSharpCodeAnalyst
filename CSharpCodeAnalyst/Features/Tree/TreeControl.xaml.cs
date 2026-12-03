@@ -32,6 +32,8 @@ public partial class TreeControl : UserControl
 
         Dispatcher.InvokeAsync(() =>
         {
+            CodeTree.SelectedItems.Clear();
+            CodeTree.SelectedItem = target;
             CodeTree.ScrollIntoView(target);
             CodeTree.UpdateLayout();
             if (CodeTree.ItemContainerGenerator.ContainerFromItem(target) is ListBoxItem container)
@@ -41,6 +43,17 @@ public partial class TreeControl : UserControl
         }, DispatcherPriority.Render);
     }
 
+    private void CodeTree_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DataContext is not TreeViewModel treeViewModel)
+        {
+            return;
+        }
+
+        var selected = CodeTree.SelectedItems.OfType<TreeItemViewModel>().ToList();
+        treeViewModel.UpdateSelectedItems(selected);
+    }
+
     private void TreeItem_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (sender is not ListBoxItem listBoxItem)
@@ -48,8 +61,15 @@ public partial class TreeControl : UserControl
             return;
         }
 
+        // Preserve an existing multi-selection when right-clicking one of the selected rows;
+        // otherwise move selection to the clicked row (standard Explorer / VS behavior).
+        if (!listBoxItem.IsSelected)
+        {
+            CodeTree.SelectedItems.Clear();
+            listBoxItem.IsSelected = true;
+        }
+
         listBoxItem.Focus();
-        listBoxItem.IsSelected = true;
         e.Handled = true;
     }
 
@@ -141,6 +161,7 @@ public partial class TreeControl : UserControl
 
     private void SelectAndFocusItem(TreeItemViewModel item)
     {
+        CodeTree.SelectedItems.Clear();
         CodeTree.SelectedItem = item;
         CodeTree.ScrollIntoView(item);
         if (CodeTree.ItemContainerGenerator.ContainerFromItem(item) is ListBoxItem container)
@@ -210,18 +231,34 @@ public partial class TreeControl : UserControl
         }
 
         // Clicked on an item - use the normal context menu
-        if (!treeItemViewModel.CanShowContextMenuForItem())
+        var selectedItems = listBox.SelectedItems.OfType<TreeItemViewModel>().ToList();
+        var isMultiSelect = selectedItems.Count > 1;
+        var canShowMenu = isMultiSelect
+            ? selectedItems.Any(i => i.CanShowContextMenuForItem())
+            : treeItemViewModel.CanShowContextMenuForItem();
+
+        if (!canShowMenu)
         {
             e.Handled = true; // Cancel the context menu
+            return;
         }
 
         // Update the refactoring movement parent
         if (listBox.DataContext is TreeViewModel tvm)
         {
             var parent = tvm.GetRefactoringNewMoveParent();
-            MenuRefactoringMove.Header = string.IsNullOrEmpty(parent)
-                ? Strings.Refactor_MoveCodeElement
-                : string.Format(Strings.Refactor_MoveCodeElementTo, parent);
+            if (isMultiSelect)
+            {
+                MenuRefactoringMove.Header = string.IsNullOrEmpty(parent)
+                    ? Strings.Refactor_MoveSelectedCodeElements
+                    : string.Format(Strings.Refactor_MoveSelectedCodeElementTo, parent);
+            }
+            else
+            {
+                MenuRefactoringMove.Header = string.IsNullOrEmpty(parent)
+                    ? Strings.Refactor_MoveCodeElement
+                    : string.Format(Strings.Refactor_MoveCodeElementTo, parent);
+            }
         }
     }
 

@@ -1,3 +1,4 @@
+using CSharpCodeAnalyst.AnalyzerSdk.Messages;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.CodeGraph.Search;
 using CSharpCodeAnalyst.Features.Refactoring;
@@ -33,6 +34,7 @@ public class TreeViewModelTests
         var extCls = AddElement(graph, "extCls", CodeElementType.Class, "ExternalHelper", extAsm, isExternal: true);
         AddElement(graph, "extMethod", CodeElementType.Method, "ExtCall", extCls, isExternal: true);
 
+        refactoring.LoadCodeGraph(graph);
         vm.LoadCodeGraph(graph);
         return (vm, bus, graph);
     }
@@ -410,6 +412,114 @@ public class TreeViewModelTests
             Assert.That(betaAsmVm.HasVisibleChildren, Is.False);
             Assert.That(vm.SelectedItem, Is.Null);
         });
+    }
+
+    [Test]
+    public void MultiSelect_AddToGraph_PublishesAllSelectedCodeElementsAndIgnoresVirtualRoot()
+    {
+        var (vm, bus, _) = CreateSampleTree();
+        AddNodeToGraphRequest? published = null;
+        bus.Subscribe<AddNodeToGraphRequest>(req => published = req);
+
+        vm.ExpandParents("clsAlpha");
+        var clsAlpha = vm.VisibleItems.Single(i => i.Name == "AlphaService");
+        var clsBeta = vm.VisibleItems.Single(i => i.Name == "BetaWorker");
+        var externalRoot = vm.VisibleItems.Single(i => i.Name == "External");
+
+        vm.UpdateSelectedItems([clsAlpha, clsBeta, externalRoot]);
+
+        Assert.That(vm.AddNodeToGraphCommand.CanExecute(null), Is.True);
+        vm.AddNodeToGraphCommand.Execute(null);
+
+        Assert.That(published, Is.Not.Null);
+        Assert.That(published!.Nodes.Select(n => n.Id).ToList(), Is.EqualTo(new[] { "clsAlpha", "clsBeta" }));
+    }
+
+    [Test]
+    public void MultiSelect_DisablesSingleItemCommands()
+    {
+        var (vm, _, graph) = CreateSampleTree();
+        // Give clsAlpha a real file path so JumpToCodeCommand can be verified on single vs multi selection.
+        var existingFile = typeof(TreeViewModelTests).Assembly.Location;
+        graph.Nodes["clsAlpha"].SourceLocations.Add(new SourceLocation(existingFile, 1, 1));
+
+        vm.ExpandParents("clsAlpha");
+        var clsAlpha = vm.VisibleItems.Single(i => i.Name == "AlphaService");
+        var clsBeta = vm.VisibleItems.Single(i => i.Name == "BetaWorker");
+
+        // Single selection: all single-item commands are enabled.
+        vm.UpdateSelectedItems([clsAlpha]);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.CreateCodeElementCommand.CanExecute(null), Is.True);
+            Assert.That(vm.DeleteFromModelCommand.CanExecute(null), Is.True);
+            Assert.That(vm.SetMovementTargetCommand.CanExecute(null), Is.True);
+            Assert.That(vm.JumpToCodeCommand.CanExecute(null), Is.True);
+        });
+
+        // Multi-selection: single-item / destructive commands are disabled.
+        vm.UpdateSelectedItems([clsAlpha, clsBeta]);
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.CreateCodeElementCommand.CanExecute(null), Is.False);
+            Assert.That(vm.DeleteFromModelCommand.CanExecute(null), Is.False);
+            Assert.That(vm.SetMovementTargetCommand.CanExecute(null), Is.False);
+            Assert.That(vm.JumpToCodeCommand.CanExecute(null), Is.False);
+            Assert.That(vm.AddNodeToGraphCommand.CanExecute(null), Is.True);
+            Assert.That(vm.CopyToClipboardCommand.CanExecute(null), Is.True);
+        });
+    }
+
+    [Test]
+    public void MultiSelect_MoveCommand_ValidatesWholeSelectionAndRejectsVirtualRootOrOverlap()
+    {
+        var (vm, _, graph) = CreateSampleTree();
+        var betaAsm = graph.Nodes["asmB"];
+        AddElement(graph, "nsTarget", CodeElementType.Namespace, "TargetNs", betaAsm);
+        vm.LoadCodeGraph(graph);
+
+        vm.ExpandParents("nsTarget");
+        var nsTarget = vm.VisibleItems.Single(i => i.Name == "TargetNs");
+        vm.UpdateSelectedItems([nsTarget]);
+        vm.SetMovementTargetCommand.Execute(null);
+
+        vm.ExpandParents("mAlphaRun");
+        var clsAlpha = vm.VisibleItems.Single(i => i.Name == "AlphaService");
+        var mAlphaRun = vm.VisibleItems.Single(i => i.Name == "RunAlpha");
+        var clsBeta = vm.VisibleItems.Single(i => i.Name == "BetaWorker");
+        var externalRoot = vm.VisibleItems.Single(i => i.Name == "External");
+
+        // Two sibling classes can move together into TargetNs.
+        vm.UpdateSelectedItems([clsAlpha, clsBeta]);
+        Assert.That(vm.MoveCommand.CanExecute(null), Is.True);
+
+        // Including the virtual External root disables Move.
+        vm.UpdateSelectedItems([clsAlpha, externalRoot]);
+        Assert.That(vm.MoveCommand.CanExecute(null), Is.False);
+
+        // Including overlapping parent + child disables Move.
+        vm.UpdateSelectedItems([clsAlpha, mAlphaRun]);
+        Assert.That(vm.MoveCommand.CanExecute(null), Is.False);
+    }
+
+    [Test]
+    public void MultiSelect_CopyToClipboard_JoinsSelectedFullNamesPerLine()
+    {
+        var (vm, _, _) = CreateSampleTree();
+        vm.ExpandParents("clsAlpha");
+        var clsAlpha = vm.VisibleItems.Single(i => i.Name == "AlphaService");
+        var clsBeta = vm.VisibleItems.Single(i => i.Name == "BetaWorker");
+        var externalRoot = vm.VisibleItems.Single(i => i.Name == "External");
+
+        vm.UpdateSelectedItems([externalRoot]);
+        Assert.That(vm.CopyToClipboardCommand.CanExecute(null), Is.False);
+        Assert.That(vm.GetClipboardTextForSelection(), Is.Empty);
+
+        vm.UpdateSelectedItems([clsAlpha, clsBeta]);
+        Assert.That(vm.CopyToClipboardCommand.CanExecute(null), Is.True);
+        Assert.That(
+            vm.GetClipboardTextForSelection(),
+            Is.EqualTo($"AlphaAsm.Core.AlphaService{Environment.NewLine}AlphaAsm.Core.BetaWorker"));
     }
 
     private sealed class BlockingExpression(ManualResetEventSlim entered, ManualResetEventSlim release) : IExpression
