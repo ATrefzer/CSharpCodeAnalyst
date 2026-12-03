@@ -84,14 +84,14 @@ public static class CodeElementDragDrop
         {
             element.PreviewMouseLeftButtonDown += OnPreviewMouseLeftButtonDown;
             element.PreviewMouseMove += OnPreviewMouseMove;
-            element.PreviewMouseLeftButtonUp += OnCancelCandidate;
+            element.PreviewMouseLeftButtonUp += OnPreviewMouseLeftButtonUp;
             element.LostMouseCapture += OnCancelCandidate;
         }
         else
         {
             element.PreviewMouseLeftButtonDown -= OnPreviewMouseLeftButtonDown;
             element.PreviewMouseMove -= OnPreviewMouseMove;
-            element.PreviewMouseLeftButtonUp -= OnCancelCandidate;
+            element.PreviewMouseLeftButtonUp -= OnPreviewMouseLeftButtonUp;
             element.LostMouseCapture -= OnCancelCandidate;
             element.ClearValue(DragCandidateProperty);
         }
@@ -110,14 +110,50 @@ public static class CodeElementDragDrop
             return;
         }
 
-        var element = FindDraggableCodeElement(source, control);
+        var container = FindDraggableContainer(source, control);
+        if (container is null)
+        {
+            control.ClearValue(DragCandidateProperty);
+            return;
+        }
+
+        if (control is ListBox { SelectionMode: not SelectionMode.Single } listBox)
+        {
+            // Let Ctrl/Shift selection gestures run natively without turning them into drags.
+            if (Keyboard.Modifiers != ModifierKeys.None)
+            {
+                control.ClearValue(DragCandidateProperty);
+                return;
+            }
+
+            // Clicking an already-selected row in a multi-selection keeps all selected items intact
+            // so dragging moves the whole group; if released without dragging, collapse on MouseUp.
+            if (container is ListBoxItem { IsSelected: true } selectedItem && listBox.SelectedItems.Count > 1)
+            {
+                var selectedElements = CollectSelectedCodeElements(listBox);
+                if (selectedElements.Count == 0)
+                {
+                    control.ClearValue(DragCandidateProperty);
+                    return;
+                }
+
+                control.SetValue(
+                    DragCandidateProperty,
+                    new DragCandidate(e.GetPosition(control), selectedElements, DeferredSingleSelectItem: selectedItem));
+                selectedItem.Focus();
+                e.Handled = true;
+                return;
+            }
+        }
+
+        var element = container.DataContext is ICodeElementProvider provider ? provider.CodeElement : null;
         if (element is null)
         {
             control.ClearValue(DragCandidateProperty);
             return;
         }
 
-        control.SetValue(DragCandidateProperty, new DragCandidate(e.GetPosition(control), element));
+        control.SetValue(DragCandidateProperty, new DragCandidate(e.GetPosition(control), [element], DeferredSingleSelectItem: null));
     }
 
     private static void OnPreviewMouseMove(object sender, MouseEventArgs e)
@@ -146,7 +182,27 @@ public static class CodeElementDragDrop
         }
 
         control.ClearValue(DragCandidateProperty);
-        StartDrag(control, [candidate.Element]);
+        StartDrag(control, candidate.Elements);
+    }
+
+    private static void OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not UIElement control)
+        {
+            return;
+        }
+
+        if (control.GetValue(DragCandidateProperty) is DragCandidate { DeferredSingleSelectItem: { } deferredItem }
+            && control is ListBox listBox)
+        {
+            // The user clicked an already-selected item in a multi-selection without dragging:
+            // collapse selection to that single item now (standard Explorer / VS behavior).
+            listBox.SelectedItems.Clear();
+            deferredItem.IsSelected = true;
+            deferredItem.Focus();
+        }
+
+        control.ClearValue(DragCandidateProperty);
     }
 
     private static void OnCancelCandidate(object sender, RoutedEventArgs e)
@@ -201,7 +257,21 @@ public static class CodeElementDragDrop
         _pendingExpiresAtUtc = DateTime.MinValue;
     }
 
-    private static CodeElement? FindDraggableCodeElement(DependencyObject source, DependencyObject boundary)
+    private static List<CodeElement> CollectSelectedCodeElements(ListBox listBox)
+    {
+        var elements = new List<CodeElement>(listBox.SelectedItems.Count);
+        foreach (var item in listBox.SelectedItems)
+        {
+            if (item is ICodeElementProvider { CodeElement: { } element })
+            {
+                elements.Add(element);
+            }
+        }
+
+        return elements;
+    }
+
+    private static FrameworkElement? FindDraggableContainer(DependencyObject source, DependencyObject boundary)
     {
         var current = source;
         while (current is not null && !ReferenceEquals(current, boundary))
@@ -212,11 +282,9 @@ public static class CodeElementDragDrop
                 return null;
             }
 
-            if (current is TreeViewItem or DataGridRow)
+            if (current is TreeViewItem or ListBoxItem or DataGridRow)
             {
-                return (current as FrameworkElement)?.DataContext is ICodeElementProvider provider
-                    ? provider.CodeElement
-                    : null;
+                return current as FrameworkElement;
             }
 
             current = GetParent(current);
@@ -234,5 +302,8 @@ public static class CodeElementDragDrop
 
     private static string? NormalizeLineEndings(string? value) => value?.Replace("\r\n", "\n");
 
-    private sealed record DragCandidate(Point StartPoint, CodeElement Element);
+    private sealed record DragCandidate(
+        Point StartPoint,
+        IReadOnlyList<CodeElement> Elements,
+        ListBoxItem? DeferredSingleSelectItem);
 }

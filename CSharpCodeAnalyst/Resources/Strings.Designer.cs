@@ -3744,6 +3744,42 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Searching ....
+        /// </summary>
+        public static string TreeSearch_Searching {
+            get {
+                return ResourceManager.GetString("TreeSearch_Searching", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No matches.
+        /// </summary>
+        public static string TreeSearch_NoMatches {
+            get {
+                return ResourceManager.GetString("TreeSearch_NoMatches", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to 1 match.
+        /// </summary>
+        public static string TreeSearch_OneMatch {
+            get {
+                return ResourceManager.GetString("TreeSearch_OneMatch", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} matches.
+        /// </summary>
+        public static string TreeSearch_MatchesCount {
+            get {
+                return ResourceManager.GetString("TreeSearch_MatchesCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Type.
         /// </summary>
         public static string Type_Label {
