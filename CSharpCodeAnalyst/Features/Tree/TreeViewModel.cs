@@ -7,6 +7,7 @@ using CSharpCodeAnalyst.AnalyzerSdk.Wpf;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.CodeGraph.Search;
 using CSharpCodeAnalyst.Features.Refactoring;
+using CSharpCodeAnalyst.Resources;
 using CSharpCodeAnalyst.Shared.Messages;
 using CSharpCodeAnalyst.Shared.Services;
 
@@ -27,6 +28,7 @@ public class TreeViewModel : INotifyPropertyChanged
     private IReadOnlyList<TreeItemViewModel> _rootItems = [];
     private CancellationTokenSource? _searchCts;
     private long _searchGeneration;
+    private string _searchStatusText = string.Empty;
     private string _searchText;
     private TreeItemViewModel? _selectedItem;
 
@@ -119,6 +121,24 @@ public class TreeViewModel : INotifyPropertyChanged
             OnPropertyChanged(nameof(IsSearching));
         }
     }
+
+    public string SearchStatusText
+    {
+        get => _searchStatusText;
+        private set
+        {
+            if (_searchStatusText == value)
+            {
+                return;
+            }
+
+            _searchStatusText = value;
+            OnPropertyChanged(nameof(SearchStatusText));
+            OnPropertyChanged(nameof(HasSearchStatus));
+        }
+    }
+
+    public bool HasSearchStatus => !string.IsNullOrEmpty(_searchStatusText);
 
     public ICommand SearchCommand { get; }
     public ICommand AddNodeToGraphCommand { get; private set; }
@@ -373,6 +393,7 @@ public class TreeViewModel : INotifyPropertyChanged
         SelectedItem = null;
         _lastSelectedCodeElement = null;
         SearchText = string.Empty;
+        SearchStatusText = string.Empty;
 
         var rootNodes = codeGraph.Nodes.Values
             .Where(n => n.Parent == null)
@@ -612,13 +633,13 @@ public class TreeViewModel : INotifyPropertyChanged
         if (string.IsNullOrWhiteSpace(searchText))
         {
             ComputeReset(roots, keepHighlighting: false, includeInVisibleRows: true, updates, visibleRows, ct);
-            return new SearchResult(updates, visibleRows, LocateLastSelected: false);
+            return new SearchResult(updates, visibleRows, LocateLastSelected: false, MatchCount: null);
         }
 
         if (searchText.Trim() == "!")
         {
             ComputeReset(roots, keepHighlighting: true, includeInVisibleRows: true, updates, visibleRows, ct);
-            return new SearchResult(updates, visibleRows, LocateLastSelected: true);
+            return new SearchResult(updates, visibleRows, LocateLastSelected: true, MatchCount: null);
         }
 
         // No negation here: matching expands and highlights every ancestor of a match, so
@@ -627,8 +648,9 @@ public class TreeViewModel : INotifyPropertyChanged
             ? expressionFactory(searchText)
             : SearchExpressionFactory.CreateSearchExpression(searchText, SearchExpressionFactory.TextSearchField.Name, false);
 
-        ComputeFilter(roots, expr, updates, visibleRows, ct);
-        return new SearchResult(updates, visibleRows, LocateLastSelected: false);
+        var matchCount = 0;
+        ComputeFilter(roots, expr, updates, visibleRows, ref matchCount, ct);
+        return new SearchResult(updates, visibleRows, LocateLastSelected: false, MatchCount: matchCount);
     }
 
     private static void ComputeReset(
@@ -671,6 +693,7 @@ public class TreeViewModel : INotifyPropertyChanged
         IExpression expr,
         List<NodeStateUpdate> updates,
         List<TreeItemViewModel> visibleRows,
+        ref int matchCount,
         CancellationToken ct)
     {
         var anyMatch = false;
@@ -684,8 +707,13 @@ public class TreeViewModel : INotifyPropertyChanged
             visibleRows.Add(item);
 
             var matchesSearch = expr.Evaluate(item.CodeElement);
+            if (matchesSearch)
+            {
+                matchCount++;
+            }
+
             var children = item.Children;
-            var childrenMatch = children.Count > 0 && ComputeFilter(children, expr, updates, visibleRows, ct);
+            var childrenMatch = children.Count > 0 && ComputeFilter(children, expr, updates, visibleRows, ref matchCount, ct);
 
             var isVisible = matchesSearch || childrenMatch;
             var isExpanded = childrenMatch || item.IsExpanded;
@@ -722,6 +750,7 @@ public class TreeViewModel : INotifyPropertyChanged
         }
 
         VisibleItems.ReplaceAll(result.VisibleRows);
+        SearchStatusText = FormatSearchStatus(result.MatchCount);
 
         if (result.LocateLastSelected && !string.IsNullOrEmpty(_lastSelectedCodeElement))
         {
@@ -731,6 +760,17 @@ public class TreeViewModel : INotifyPropertyChanged
                 _messaging.Publish(new LocateInTreeRequest(_lastSelectedCodeElement));
             }
         }
+    }
+
+    private static string FormatSearchStatus(int? matchCount)
+    {
+        return matchCount switch
+        {
+            null => string.Empty,
+            0 => Strings.TreeSearch_NoMatches,
+            1 => Strings.TreeSearch_OneMatch,
+            var count => string.Format(Strings.TreeSearch_MatchesCount, count)
+        };
     }
 
     public TreeItemViewModel? ExpandParents(string codeElementId)
@@ -849,4 +889,5 @@ internal readonly record struct NodeStateUpdate(
 internal sealed record SearchResult(
     List<NodeStateUpdate> Updates,
     List<TreeItemViewModel> VisibleRows,
-    bool LocateLastSelected);
+    bool LocateLastSelected,
+    int? MatchCount);

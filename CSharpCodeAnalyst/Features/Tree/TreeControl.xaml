@@ -74,10 +74,11 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <DockPanel Margin="5" Grid.Row="0" HorizontalAlignment="Stretch">
+        <DockPanel Margin="5,5,5,4" Grid.Row="0" HorizontalAlignment="Stretch">
             <Button Command="{Binding CollapseTreeCommand}"
                     ToolTip="{x:Static resources:Strings.CollapseTree_Tooltip}"
                     DockPanel.Dock="Right"
@@ -110,8 +111,16 @@
             </Grid>
         </DockPanel>
 
+        <!-- Compact search result summary shown directly under the search box while a search filter is active. -->
+        <TextBlock Grid.Row="1"
+                   Text="{Binding SearchStatusText}"
+                   Visibility="{Binding HasSearchStatus, Converter={StaticResource BooleanToVisibilityConverter}}"
+                   Margin="7,0,5,3"
+                   FontSize="11"
+                   Foreground="#666666" />
+
         <!-- Movement parent indicator -->
-        <Border Grid.Row="1"
+        <Border Grid.Row="2"
                 Background="#FFF3CD"
                 BorderBrush="#FFCA2C"
                 BorderThickness="1,1,1,1"
@@ -136,7 +145,7 @@
         </Border>
 
         <!-- Virtualized flat projection of the hierarchical tree: only viewport rows are realized. -->
-        <ListBox Grid.Row="2"
+        <ListBox Grid.Row="3"
                  x:Name="CodeTree"
                  ItemsSource="{Binding VisibleItems}"
                  SelectedItem="{Binding SelectedItem, Mode=TwoWay}"
@@ -222,7 +231,7 @@
         </ListBox>
 
         <!-- Compact progress/cancel overlay shown over the tree only if a search takes noticeably long. -->
-        <Border Grid.Row="2"
+        <Border Grid.Row="3"
                 Margin="5"
                 Background="#B3FFFFFF"
                 Visibility="{Binding IsSearching, Converter={StaticResource BooleanToVisibilityConverter}}">

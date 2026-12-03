@@ -269,7 +269,55 @@ public class TreeViewModelTests
             Assert.That(vm.IsSearching, Is.False);
             Assert.That(vm.VisibleItems.ToList(), Is.EqualTo(snapshotBefore));
             Assert.That(snapshotBefore[3].IsHighlighted, Is.True);
+            Assert.That(vm.HasSearchStatus, Is.True);
+            Assert.That(vm.SearchStatusText, Is.EqualTo("1 match"));
         });
+    }
+
+    [Test]
+    public async Task SearchStatusText_ReportsZeroOneMultipleMatchesAndClearsOnReset()
+    {
+        var (vm, _, _) = CreateSampleTree();
+
+        Assert.That(vm.HasSearchStatus, Is.False);
+        Assert.That(vm.SearchStatusText, Is.Empty);
+
+        vm.SearchText = "DoesNotExist";
+        await vm.ExecuteSearchAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.HasSearchStatus, Is.True);
+            Assert.That(vm.SearchStatusText, Is.EqualTo("No matches"));
+        });
+
+        vm.SearchText = "RunAlpha";
+        await vm.ExecuteSearchAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.HasSearchStatus, Is.True);
+            Assert.That(vm.SearchStatusText, Is.EqualTo("1 match"));
+        });
+
+        vm.SearchText = "Alpha";
+        await vm.ExecuteSearchAsync();
+        Assert.Multiple(() =>
+        {
+            // Matches AlphaAsm, AlphaService, RunAlpha, StopAlpha -> 4 matches.
+            Assert.That(vm.HasSearchStatus, Is.True);
+            Assert.That(vm.SearchStatusText, Is.EqualTo("4 matches"));
+        });
+
+        vm.SearchText = "!";
+        await vm.ExecuteSearchAsync();
+        Assert.That(vm.HasSearchStatus, Is.False);
+
+        vm.SearchText = "Alpha";
+        await vm.ExecuteSearchAsync();
+        Assert.That(vm.HasSearchStatus, Is.True);
+
+        await vm.ClearSearchAsync();
+        Assert.That(vm.HasSearchStatus, Is.False);
+        Assert.That(vm.SearchStatusText, Is.Empty);
     }
 
     [Test]

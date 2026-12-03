@@ -1395,4 +1395,13 @@ Do you want to overwrite it?</value>
   <data name="TreeSearch_Searching" xml:space="preserve">
     <value>Searching ...</value>
   </data>
+  <data name="TreeSearch_NoMatches" xml:space="preserve">
+    <value>No matches</value>
+  </data>
+  <data name="TreeSearch_OneMatch" xml:space="preserve">
+    <value>1 match</value>
+  </data>
+  <data name="TreeSearch_MatchesCount" xml:space="preserve">
+    <value>{0} matches</value>
+  </data>
 </root>
