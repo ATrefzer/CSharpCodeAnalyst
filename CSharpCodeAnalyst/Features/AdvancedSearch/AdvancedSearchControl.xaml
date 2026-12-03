@@ -16,18 +16,20 @@
                 <ResourceDictionary Source="/Styles/DataGridStyles.xaml" />
                 <ResourceDictionary Source="/CSharpCodeAnalyst.AnalyzerSdk;component/Styles/ImageStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
 
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- Search Box Area -->
-        <DockPanel Grid.Row="0" Margin="5" Background="LightYellow">
+        <DockPanel Grid.Row="0" Margin="5,5,5,4" Background="LightYellow">
             <Button Command="{Binding ClearSearchCommand}"
                     ToolTip="{x:Static resources:Strings.ClearSearch_Tooltip}"
                     DockPanel.Dock="Right"
@@ -40,15 +42,39 @@
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
                          Margin="0"
                          Background="LightYellow"
-                         FontSize="12" />
+                         FontSize="12">
+                    <TextBox.InputBindings>
+                        <KeyBinding Key="Enter"
+                                    Command="{Binding SearchCommand}" />
+                    </TextBox.InputBindings>
+                </TextBox>
 
                 <Image Style="{StaticResource InfoStyle}"
                        ToolTip="{x:Static resources:Strings.SearchPattern_Tooltip}" />
             </Grid>
         </DockPanel>
 
+        <!-- Compact match & selection status bar with "Selected only" toggle -->
+        <DockPanel Grid.Row="1"
+                   Margin="7,0,5,4"
+                   Visibility="{Binding ShowStatusBar, Converter={StaticResource BooleanToVisibilityConverter}}">
+            <CheckBox DockPanel.Dock="Right"
+                      Content="{x:Static resources:Strings.AdvancedSearch_SelectedOnly}"
+                      IsChecked="{Binding ShowSelectedOnly, Mode=TwoWay}"
+                      Visibility="{Binding ShowSelectedOnlyToggle, Converter={StaticResource BooleanToVisibilityConverter}}"
+                      FontSize="11"
+                      Foreground="#444444"
+                      VerticalAlignment="Center"
+                      Margin="8,0,0,0" />
+            <TextBlock Text="{Binding SearchStatusText}"
+                       FontSize="11"
+                       Foreground="#666666"
+                       VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+
         <!-- Results List -->
-        <DataGrid Grid.Row="1"
+        <DataGrid Grid.Row="2"
                   wpf:CodeElementDragDrop.IsDragSource="True"
                   x:Name="SearchDataGrid"
                   Style="{StaticResource ReadOnlyGrid}"
@@ -97,6 +123,14 @@
                         </MenuItem.Icon>
                     </MenuItem>
 
+                    <MenuItem Header="{x:Static resources:Strings.FindInTree}"
+                              Command="{Binding FindInTreeCommand}"
+                              CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}">
+                        <MenuItem.Icon>
+                            <Image Source="/Resources/find_in_tree_16.png" />
+                        </MenuItem.Icon>
+                    </MenuItem>
+
                     <MenuItem Header="{x:Static resources:Strings.JumpToCode}"
                               Command="{Binding JumpToCodeCommand}"
                               CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
@@ -123,6 +157,8 @@
                                                             Width="30" />-->
 
                 <DataGridTemplateColumn Header="{x:Static resources:Strings.Type_Label}"
+                                        SortMemberPath="Type"
+                                        CanUserSort="True"
                                         Width="Auto"
                                         IsReadOnly="True">
                     <DataGridTemplateColumn.CellTemplate>
@@ -147,7 +183,7 @@
         </DataGrid>
 
         <!-- Button Area -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="5">
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="5">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
@@ -156,7 +192,7 @@
 
                 <!-- Main Button -->
                 <Button Grid.Column="0"
-                        Content="{x:Static resources:Strings.AddSelectedToGraph_Label}"
+                        Content="{Binding AddSelectedButtonLabel}"
                         Command="{Binding AddSelectedToGraphCommand}"
                         FontWeight="Bold"
                         Padding="15,5" />
@@ -167,6 +203,7 @@
                         FontSize="8"
                         Width="20"
                         Padding="0"
+                        IsEnabled="{Binding HasSelection}"
                         x:Name="DropdownButton">
                     <Button.ContextMenu>
                         <ContextMenu>

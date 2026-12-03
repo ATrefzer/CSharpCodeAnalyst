@@ -1404,4 +1404,25 @@ Do you want to overwrite it?</value>
   <data name="TreeSearch_MatchesCount" xml:space="preserve">
     <value>{0} matches</value>
   </data>
+  <data name="AddSelectedToGraphCount_Label" xml:space="preserve">
+    <value>_Add selected to graph ({0})</value>
+  </data>
+  <data name="AdvancedSearch_NoMatches" xml:space="preserve">
+    <value>No matches</value>
+  </data>
+  <data name="AdvancedSearch_OneMatch" xml:space="preserve">
+    <value>1 match</value>
+  </data>
+  <data name="AdvancedSearch_MatchesCount" xml:space="preserve">
+    <value>{0} matches</value>
+  </data>
+  <data name="AdvancedSearch_SelectedCount" xml:space="preserve">
+    <value>{0} selected</value>
+  </data>
+  <data name="AdvancedSearch_SelectedWithHidden" xml:space="preserve">
+    <value>{0} selected ({1} hidden)</value>
+  </data>
+  <data name="AdvancedSearch_SelectedOnly" xml:space="preserve">
+    <value>Selected only</value>
+  </data>
 </root>

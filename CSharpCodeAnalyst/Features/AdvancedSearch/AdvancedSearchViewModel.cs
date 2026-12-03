@@ -8,29 +8,34 @@ using CSharpCodeAnalyst.AnalyzerSdk.Wpf;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.CodeGraph.Search;
 using CSharpCodeAnalyst.Features.Refactoring;
+using CSharpCodeAnalyst.Resources;
 using CSharpCodeAnalyst.Shared.Messages;
 using CSharpCodeAnalyst.Shared.Services;
 using CSharpCodeAnalyst.Shared.Wpf;
 
 namespace CSharpCodeAnalyst.Features.AdvancedSearch;
 
-public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
+public sealed class AdvancedSearchViewModel : INotifyPropertyChanged, IDraggableCodeElementsProvider
 {
     private readonly MessageBus _messaging;
     private readonly RefactoringService _refactoringService;
     private readonly DispatcherTimer _searchTimer;
-    private ObservableCollection<SearchItemViewModel> _allItems;
+    private IReadOnlyList<SearchItemViewModel> _allItems = [];
     private CodeGraph.Graph.CodeGraph? _codeGraph;
-    private ObservableCollection<SearchItemViewModel> _filteredItems;
-    private string _searchText;
+    private ObservableCollection<SearchItemViewModel> _filteredItems = [];
+    private HashSet<SearchItemViewModel> _filteredSet = [];
+    private CancellationTokenSource? _searchCts;
+    private long _searchGeneration;
+    private string _searchStatusText = string.Empty;
+    private string _searchText = string.Empty;
+    private int _selectedCount;
+    private bool _showSelectedOnly;
+    private int _visibleSelectedCount;
 
     public AdvancedSearchViewModel(MessageBus messaging, RefactoringService refactoringService)
     {
         _messaging = messaging;
         _refactoringService = refactoringService;
-        _searchText = string.Empty;
-        _allItems = [];
-        _filteredItems = [];
 
         // Initialize debounce timer for search
         _searchTimer = new DispatcherTimer
@@ -40,14 +45,20 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
         _searchTimer.Tick += (_, _) =>
         {
             _searchTimer.Stop();
-            ExecuteSearchInternal();
+            _ = ExecuteSearchAsync();
         };
 
-        ClearSearchCommand = new WpfCommand(ClearSearch);
-        AddSelectedToGraphCommand = new WpfCommand(AddSelectedToGraph);
-        AddSelectedToGraphCollapsedCommand = new WpfCommand(AddSelectedToGraphCollapsed);
+        SearchCommand = new WpfCommand(() =>
+        {
+            _searchTimer.Stop();
+            _ = ExecuteSearchAsync();
+        });
+        ClearSearchCommand = new WpfCommand(() => _ = ClearSearchAsync());
+        AddSelectedToGraphCommand = new WpfCommand(AddSelectedToGraph, HasAnySelection);
+        AddSelectedToGraphCollapsedCommand = new WpfCommand(AddSelectedToGraphCollapsed, HasAnySelection);
         CopyToClipboardCommand = new WpfCommand<SearchItemViewModel>(OnCopyToClipboard);
         JumpToCodeCommand = new WpfCommand<SearchItemViewModel>(JumpToCode, CanJumpToCode);
+        FindInTreeCommand = new WpfCommand<SearchItemViewModel>(FindInTree, CanFindInTree);
         SelectAllCommand = new WpfCommand(SelectAll);
         DeselectAllCommand = new WpfCommand(DeselectAll);
         DeselectAllEverywhereCommand = new WpfCommand(DeselectAllEverywhere);
@@ -56,21 +67,17 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
         MoveSelectedCommand = new WpfCommand(RefactoringMoveCodeElement, RefactoringCanMoveCodeElement);
     }
 
+    /// <summary>
+    ///     Optional test seam to override how search text is compiled into an <see cref="IExpression" />.
+    /// </summary>
+    internal Func<string, IExpression>? ExpressionFactory { get; set; }
 
-    public ObservableCollection<SearchItemViewModel> AllItems
-    {
-        get => _allItems;
-        set
-        {
-            _allItems = value;
-            OnPropertyChanged(nameof(AllItems));
-        }
-    }
+    public IReadOnlyList<SearchItemViewModel> AllItems => _allItems;
 
     public ObservableCollection<SearchItemViewModel> FilteredItems
     {
         get => _filteredItems;
-        set
+        private set
         {
             _filteredItems = value;
             OnPropertyChanged(nameof(FilteredItems));
@@ -82,6 +89,11 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
         get => _searchText;
         set
         {
+            if (_searchText == value)
+            {
+                return;
+            }
+
             _searchText = value;
             OnPropertyChanged(nameof(SearchText));
             // Execute search with debouncing
@@ -90,11 +102,63 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool ShowSelectedOnly
+    {
+        get => _showSelectedOnly;
+        set
+        {
+            if (_showSelectedOnly == value)
+            {
+                return;
+            }
+
+            _showSelectedOnly = value;
+            OnPropertyChanged(nameof(ShowSelectedOnly));
+            OnPropertyChanged(nameof(ShowSelectedOnlyToggle));
+            OnPropertyChanged(nameof(ShowStatusBar));
+            _searchTimer.Stop();
+            _ = ExecuteSearchAsync();
+        }
+    }
+
+    public int SelectedCount => _selectedCount;
+
+    public int HiddenSelectedCount => Math.Max(0, _selectedCount - _visibleSelectedCount);
+
+    public bool HasSelection => _selectedCount > 0;
+
+    public bool ShowSelectedOnlyToggle => _selectedCount > 0 || _showSelectedOnly;
+
+    public bool ShowStatusBar => !string.IsNullOrEmpty(_searchStatusText) || ShowSelectedOnlyToggle;
+
+    public string SearchStatusText
+    {
+        get => _searchStatusText;
+        private set
+        {
+            if (_searchStatusText == value)
+            {
+                return;
+            }
+
+            _searchStatusText = value;
+            OnPropertyChanged(nameof(SearchStatusText));
+            OnPropertyChanged(nameof(ShowStatusBar));
+        }
+    }
+
+    public string AddSelectedButtonLabel =>
+        _selectedCount > 0
+            ? string.Format(Strings.AddSelectedToGraphCount_Label, _selectedCount)
+            : Strings.AddSelectedToGraph_Label;
+
+    public ICommand SearchCommand { get; }
     public ICommand ClearSearchCommand { get; }
     public ICommand AddSelectedToGraphCommand { get; }
     public ICommand AddSelectedToGraphCollapsedCommand { get; }
     public ICommand CopyToClipboardCommand { get; }
     public ICommand JumpToCodeCommand { get; }
+    public ICommand FindInTreeCommand { get; }
     public ICommand SelectAllCommand { get; }
     public ICommand DeselectAllCommand { get; }
     public ICommand DeselectAllEverywhereCommand { get; }
@@ -103,6 +167,33 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    public IReadOnlyList<CodeElement> GetDraggableCodeElements(CodeElement draggedElement)
+    {
+        for (var i = 0; i < _allItems.Count; i++)
+        {
+            if (ReferenceEquals(_allItems[i].CodeElement, draggedElement))
+            {
+                if (_allItems[i].IsSelected)
+                {
+                    var selected = GetSelectedCodeElements();
+                    if (selected.Count > 0)
+                    {
+                        return selected;
+                    }
+                }
+
+                break;
+            }
+        }
+
+        return [draggedElement];
+    }
+
+    private bool HasAnySelection()
+    {
+        return _selectedCount > 0;
+    }
+
     private bool RefactoringCanSetMovementTarget(SearchItemViewModel vm)
     {
         return _refactoringService.CanSetMovementTarget(vm.CodeElement?.Id);
@@ -110,6 +201,11 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
 
     private bool RefactoringCanMoveCodeElement()
     {
+        if (_selectedCount == 0)
+        {
+            return false;
+        }
+
         var ids = GetSelectedCodeElements().Select(e => e.Id).ToHashSet();
         return _refactoringService.CanMoveCodeElements(ids);
     }
@@ -117,7 +213,7 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
     private void RefactoringMoveCodeElement()
     {
         var elementIds = GetSelectedCodeElements().Select(e => e.Id).ToHashSet();
-        if (elementIds.Any())
+        if (elementIds.Count > 0)
         {
             _refactoringService.MoveCodeElements(elementIds);
         }
@@ -129,13 +225,12 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
         return target?.Name != null ? target.Name : string.Empty;
     }
 
-
     private void RefactoringSetMovementTarget(SearchItemViewModel vm)
     {
         _refactoringService.SetMovementTarget(vm.CodeElement?.Id);
     }
 
-    private void OnCopyToClipboard(SearchItemViewModel item)
+    private static void OnCopyToClipboard(SearchItemViewModel item)
     {
         var text = item.CodeElement?.FullName;
         if (string.IsNullOrEmpty(text))
@@ -159,83 +254,263 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
         }
     }
 
-    public void HandleCodeGraphRefactored(CodeGraphRefactored message)
+    private static bool CanFindInTree(SearchItemViewModel? vm)
     {
-        // This operation is not that expensive
-        LoadCodeGraph(message.Graph);
+        return vm?.CodeElement != null;
     }
 
+    private void FindInTree(SearchItemViewModel? vm)
+    {
+        if (vm?.CodeElement is { } element)
+        {
+            _messaging.Publish(new LocateInTreeRequest(element.Id));
+        }
+    }
+
+    public void HandleCodeGraphRefactored(CodeGraphRefactored message)
+    {
+        if (message is RelationshipsDeleted)
+        {
+            // Edges changed, nodes did not — preserve selections and current filter untouched.
+            return;
+        }
+
+        CancelActiveSearch();
+        _codeGraph = message.Graph;
+
+        var preservedSelection = new HashSet<string>();
+        for (var i = 0; i < _allItems.Count; i++)
+        {
+            if (_allItems[i] is { IsSelected: true, CodeElement: { } element })
+            {
+                preservedSelection.Add(element.Id);
+            }
+        }
+
+        BuildFlatList(preservedSelection);
+        var filtered = ComputeFiltered(_allItems, _searchText, _showSelectedOnly, ExpressionFactory, CancellationToken.None);
+        CommitFilteredItems(filtered);
+    }
 
     public void LoadCodeGraph(CodeGraph.Graph.CodeGraph codeGraph)
     {
+        CancelActiveSearch();
         _codeGraph = codeGraph;
-        BuildFlatList();
-        ExecuteSearch(); // Initial filtering
+
+        if (_searchText.Length > 0)
+        {
+            _searchText = string.Empty;
+            OnPropertyChanged(nameof(SearchText));
+        }
+
+        if (_showSelectedOnly)
+        {
+            _showSelectedOnly = false;
+            OnPropertyChanged(nameof(ShowSelectedOnly));
+        }
+
+        BuildFlatList(preservedSelection: null);
+        CommitFilteredItems(_allItems);
     }
 
-    private void BuildFlatList()
+    private void BuildFlatList(HashSet<string>? preservedSelection)
     {
-        AllItems.Clear();
-
         if (_codeGraph == null)
+        {
+            _allItems = [];
+            _selectedCount = 0;
+            OnPropertyChanged(nameof(AllItems));
             return;
+        }
 
-        var items = new List<SearchItemViewModel>();
+        var items = new List<SearchItemViewModel>(_codeGraph.Nodes.Count);
+        var selectedCount = 0;
 
         foreach (var node in _codeGraph.Nodes.Values.OrderBy(n => n.FullName))
         {
-            items.Add(new SearchItemViewModel
+            var item = new SearchItemViewModel(OnItemSelectionChanged)
             {
                 Name = node.Name,
                 Type = node.ElementType.ToString(),
                 FullPath = node.FullName,
                 CodeElement = node
-            });
+            };
+
+            if (preservedSelection != null && preservedSelection.Contains(node.Id))
+            {
+                item.SetSelectedSilent(true);
+                selectedCount++;
+            }
+
+            items.Add(item);
         }
 
-        AllItems = new ObservableCollection<SearchItemViewModel>(items);
+        _allItems = items;
+        _selectedCount = selectedCount;
+        OnPropertyChanged(nameof(AllItems));
     }
 
-    private void ExecuteSearch()
+    private void OnItemSelectionChanged(SearchItemViewModel item, bool isSelected)
     {
-        // Stop debounce timer and execute immediately
-        _searchTimer.Stop();
-        ExecuteSearchInternal();
-    }
-
-    private void ExecuteSearchInternal()
-    {
-        if (string.IsNullOrWhiteSpace(SearchText))
+        _selectedCount += isSelected ? 1 : -1;
+        if (_filteredSet.Contains(item))
         {
-            FilteredItems = new ObservableCollection<SearchItemViewModel>(AllItems);
-            return;
+            _visibleSelectedCount += isSelected ? 1 : -1;
         }
 
-        var root = SearchExpressionFactory.CreateSearchExpression(SearchText);
-        var filtered = AllItems.Where(item => root.Evaluate(item.CodeElement!)).ToList();
-        FilteredItems = new ObservableCollection<SearchItemViewModel>(filtered);
+        NotifySelectionAndStatusChanged();
     }
 
-    private void ClearSearch()
+    private void CancelActiveSearch()
     {
-        SearchText = string.Empty;
-        ExecuteSearchInternal(); // Immediately show all items
+        _searchTimer.Stop();
+        _searchGeneration++;
+        _searchCts?.Cancel();
+        _searchCts = null;
+    }
+
+    public async Task ExecuteSearchAsync()
+    {
+        _searchTimer.Stop();
+        _searchCts?.Cancel();
+        var generation = ++_searchGeneration;
+
+        using var cts = new CancellationTokenSource();
+        _searchCts = cts;
+        var ct = cts.Token;
+
+        var itemsSnapshot = _allItems;
+        var searchText = _searchText;
+        var showSelectedOnly = _showSelectedOnly;
+        var expressionFactory = ExpressionFactory;
+
+        try
+        {
+            var filtered = await Task.Run(
+                () => ComputeFiltered(itemsSnapshot, searchText, showSelectedOnly, expressionFactory, ct),
+                ct);
+
+            if (ct.IsCancellationRequested || generation != _searchGeneration)
+            {
+                return;
+            }
+
+            CommitFilteredItems(filtered);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by newer input or graph load.
+        }
+        finally
+        {
+            if (ReferenceEquals(_searchCts, cts))
+            {
+                _searchCts = null;
+            }
+        }
+    }
+
+    private static IReadOnlyList<SearchItemViewModel> ComputeFiltered(
+        IReadOnlyList<SearchItemViewModel> items,
+        string searchText,
+        bool showSelectedOnly,
+        Func<string, IExpression>? expressionFactory,
+        CancellationToken ct)
+    {
+        var hasText = !string.IsNullOrWhiteSpace(searchText);
+        if (!hasText && !showSelectedOnly)
+        {
+            return items;
+        }
+
+        var expr = hasText
+            ? (expressionFactory != null ? expressionFactory(searchText) : SearchExpressionFactory.CreateSearchExpression(searchText))
+            : null;
+
+        var filtered = new List<SearchItemViewModel>();
+        for (var i = 0; i < items.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var item = items[i];
+            if (showSelectedOnly && !item.IsSelected)
+            {
+                continue;
+            }
+
+            if (expr != null && !expr.Evaluate(item.CodeElement))
+            {
+                continue;
+            }
+
+            filtered.Add(item);
+        }
+
+        return filtered;
+    }
+
+    private void CommitFilteredItems(IReadOnlyList<SearchItemViewModel> filtered)
+    {
+        var set = new HashSet<SearchItemViewModel>(filtered.Count);
+        var visibleSelected = 0;
+        for (var i = 0; i < filtered.Count; i++)
+        {
+            var item = filtered[i];
+            set.Add(item);
+            if (item.IsSelected)
+            {
+                visibleSelected++;
+            }
+        }
+
+        _filteredSet = set;
+        _visibleSelectedCount = visibleSelected;
+        FilteredItems = new ObservableCollection<SearchItemViewModel>(filtered);
+        NotifySelectionAndStatusChanged();
+    }
+
+    public Task ClearSearchAsync()
+    {
+        _searchTimer.Stop();
+        if (_searchText.Length > 0)
+        {
+            _searchText = string.Empty;
+            OnPropertyChanged(nameof(SearchText));
+        }
+
+        return ExecuteSearchAsync();
     }
 
     private void SelectAll()
     {
-        foreach (var item in FilteredItems)
+        for (var i = 0; i < _filteredItems.Count; i++)
         {
-            item.IsSelected = true;
+            var item = _filteredItems[i];
+            if (!item.IsSelected)
+            {
+                item.SetSelectedSilent(true);
+                _selectedCount++;
+                _visibleSelectedCount++;
+            }
         }
+
+        NotifySelectionAndStatusChanged();
     }
 
     private void DeselectAll()
     {
-        foreach (var item in FilteredItems)
+        for (var i = 0; i < _filteredItems.Count; i++)
         {
-            item.IsSelected = false;
+            var item = _filteredItems[i];
+            if (item.IsSelected)
+            {
+                item.SetSelectedSilent(false);
+                _selectedCount--;
+                _visibleSelectedCount--;
+            }
         }
+
+        NotifySelectionAndStatusChanged();
     }
 
     /// <summary>
@@ -244,10 +519,65 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
     /// </summary>
     private void DeselectAllEverywhere()
     {
-        foreach (var item in AllItems)
+        for (var i = 0; i < _allItems.Count; i++)
         {
-            item.IsSelected = false;
+            if (_allItems[i].IsSelected)
+            {
+                _allItems[i].SetSelectedSilent(false);
+            }
         }
+
+        _selectedCount = 0;
+        _visibleSelectedCount = 0;
+
+        if (_showSelectedOnly)
+        {
+            CommitFilteredItems([]);
+        }
+        else
+        {
+            NotifySelectionAndStatusChanged();
+        }
+    }
+
+    private void NotifySelectionAndStatusChanged()
+    {
+        OnPropertyChanged(nameof(SelectedCount));
+        OnPropertyChanged(nameof(HiddenSelectedCount));
+        OnPropertyChanged(nameof(HasSelection));
+        OnPropertyChanged(nameof(ShowSelectedOnlyToggle));
+        OnPropertyChanged(nameof(AddSelectedButtonLabel));
+        SearchStatusText = BuildSearchStatusText();
+        OnPropertyChanged(nameof(ShowStatusBar));
+        WpfCommand.RaiseCanExecuteChanged();
+    }
+
+    private string BuildSearchStatusText()
+    {
+        var hasTextFilter = !string.IsNullOrWhiteSpace(_searchText);
+        var parts = new List<string>(2);
+
+        if (hasTextFilter || (_showSelectedOnly && _filteredItems.Count == 0))
+        {
+            var matchPart = _filteredItems.Count switch
+            {
+                0 => Strings.AdvancedSearch_NoMatches,
+                1 => Strings.AdvancedSearch_OneMatch,
+                var count => string.Format(Strings.AdvancedSearch_MatchesCount, count)
+            };
+            parts.Add(matchPart);
+        }
+
+        if (_selectedCount > 0)
+        {
+            var hidden = HiddenSelectedCount;
+            var selectedPart = hidden > 0
+                ? string.Format(Strings.AdvancedSearch_SelectedWithHidden, _selectedCount, hidden)
+                : string.Format(Strings.AdvancedSearch_SelectedCount, _selectedCount);
+            parts.Add(selectedPart);
+        }
+
+        return string.Join(" · ", parts);
     }
 
     private void AddSelectedToGraph()
@@ -276,10 +606,16 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged
     /// </summary>
     private List<CodeElement> GetSelectedCodeElements()
     {
-        return AllItems
-            .Where(item => item is { IsSelected: true, CodeElement: not null })
-            .Select(item => item.CodeElement!)
-            .ToList();
+        var result = new List<CodeElement>(_selectedCount);
+        for (var i = 0; i < _allItems.Count; i++)
+        {
+            if (_allItems[i] is { IsSelected: true, CodeElement: { } element })
+            {
+                result.Add(element);
+            }
+        }
+
+        return result;
     }
 
     private void OnPropertyChanged(string propertyName)
