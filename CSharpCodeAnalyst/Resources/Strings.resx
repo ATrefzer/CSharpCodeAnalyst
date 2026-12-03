@@ -1392,4 +1392,7 @@ Do you want to overwrite it?</value>
   <data name="Import_Progress" xml:space="preserve">
     <value>Importing ...</value>
   </data>
+  <data name="TreeSearch_Searching" xml:space="preserve">
+    <value>Searching ...</value>
+  </data>
 </root>

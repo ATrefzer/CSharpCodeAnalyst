@@ -1,6 +1,9 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using System.Windows.Threading;
 using CSharpCodeAnalyst.Resources;
 using CSharpCodeAnalyst.Shared.Messages;
@@ -9,16 +12,11 @@ namespace CSharpCodeAnalyst.Features.Tree;
 
 public partial class TreeControl : UserControl
 {
-    private readonly Dictionary<string, TreeViewItem> _codeElementIdToTreeViewItem = new();
-
     public TreeControl()
     {
         InitializeComponent();
     }
 
-    /// <summary>
-    ///     Whenever a TreeViewItem is loaded into the visual tree we capture it in the Load event
-    /// </summary>
     public void HandleLocateInTreeRequest(LocateInTreeRequest request)
     {
         if (DataContext is not TreeViewModel treeViewModel)
@@ -26,65 +24,171 @@ public partial class TreeControl : UserControl
             return;
         }
 
-        // Causes TreeViewItem_Loaded
-        treeViewModel.ExpandParents(request.Id);
+        var target = treeViewModel.ExpandParents(request.Id);
+        if (target is null)
+        {
+            return;
+        }
 
-        // Use Dispatcher to ensure UI is updated before bringing item into view. _codeElementIdToTreeViewItem may be empty here.
         Dispatcher.InvokeAsync(() =>
         {
-            if (_codeElementIdToTreeViewItem.TryGetValue(request.Id, out var tvi))
+            CodeTree.ScrollIntoView(target);
+            CodeTree.UpdateLayout();
+            if (CodeTree.ItemContainerGenerator.ContainerFromItem(target) is ListBoxItem container)
             {
-                tvi.BringIntoView();
-                tvi.Focus();
+                container.Focus();
             }
         }, DispatcherPriority.Render);
     }
 
-    private void TreeViewItem_Loaded(object sender, RoutedEventArgs e)
+    private void TreeItem_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
-        // Called then the tree view item is loaded into the visual tree.
-        if (sender is TreeViewItem { DataContext: TreeItemViewModel { CodeElement: not null } viewModel } treeViewItem)
-        {
-            // Note: External code has no code element.
-            treeViewItem.Tag = viewModel.CodeElement.Id;
-            _codeElementIdToTreeViewItem[viewModel.CodeElement.Id] = treeViewItem;
-        }
-
-        //Debug.WriteLine($"TreeViewItem_Loaded: Number of elements: {_codeElementIdToTreeViewItem.Count.ToString()}");
-    }
-
-    private void TreeViewItem_Unloaded(object sender, RoutedEventArgs e)
-    {
-        // When unloaded we get a disconnected TreeViewItem without data context. So I use the tag to store the id.
-        if (sender is not TreeViewItem treeViewItem)
+        if (sender is not ListBoxItem listBoxItem)
         {
             return;
         }
 
-        var id = treeViewItem.Tag as string;
-        if (!string.IsNullOrEmpty(id))
-        {
-            _codeElementIdToTreeViewItem.Remove(id);
-        }
-
-        //Debug.WriteLine($"TreeViewItem_Unloaded: Number of elements: {_codeElementIdToTreeViewItem.Count.ToString()}");
-    }
-
-    private void TreeViewItem_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is not TreeViewItem treeViewItem)
-        {
-            return;
-        }
-
-        treeViewItem.Focus();
-        treeViewItem.IsSelected = true;
+        listBoxItem.Focus();
+        listBoxItem.IsSelected = true;
         e.Handled = true;
+    }
+
+    private void TreeItem_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left)
+        {
+            return;
+        }
+
+        // Ignore double-clicks on the expander toggle itself so it does not double-toggle.
+        if (IsInsideToggleButton(e.OriginalSource as DependencyObject))
+        {
+            return;
+        }
+
+        if (sender is ListBoxItem { DataContext: TreeItemViewModel { HasVisibleChildren: true } item })
+        {
+            item.IsExpanded = !item.IsExpanded;
+            e.Handled = true;
+        }
+    }
+
+    private void CodeTree_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (CodeTree.SelectedItem is not TreeItemViewModel selected)
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Right:
+                if (selected.HasVisibleChildren)
+                {
+                    if (!selected.IsExpanded)
+                    {
+                        selected.IsExpanded = true;
+                    }
+                    else
+                    {
+                        var firstVisibleChild = FindFirstVisibleChild(selected);
+                        if (firstVisibleChild != null)
+                        {
+                            SelectAndFocusItem(firstVisibleChild);
+                        }
+                    }
+
+                    e.Handled = true;
+                }
+
+                break;
+
+            case Key.Left:
+                if (selected.HasVisibleChildren && selected.IsExpanded)
+                {
+                    selected.IsExpanded = false;
+                    e.Handled = true;
+                }
+                else if (selected.Parent is { IsVisible: true } parent)
+                {
+                    SelectAndFocusItem(parent);
+                    e.Handled = true;
+                }
+
+                break;
+
+            case Key.Add:
+            case Key.OemPlus:
+                if (selected.HasVisibleChildren && !selected.IsExpanded)
+                {
+                    selected.IsExpanded = true;
+                    e.Handled = true;
+                }
+
+                break;
+
+            case Key.Subtract:
+            case Key.OemMinus:
+                if (selected.HasVisibleChildren && selected.IsExpanded)
+                {
+                    selected.IsExpanded = false;
+                    e.Handled = true;
+                }
+
+                break;
+        }
+    }
+
+    private void SelectAndFocusItem(TreeItemViewModel item)
+    {
+        CodeTree.SelectedItem = item;
+        CodeTree.ScrollIntoView(item);
+        if (CodeTree.ItemContainerGenerator.ContainerFromItem(item) is ListBoxItem container)
+        {
+            container.Focus();
+        }
+    }
+
+    private static TreeItemViewModel? FindFirstVisibleChild(TreeItemViewModel item)
+    {
+        var children = item.Children;
+        for (var i = 0; i < children.Count; i++)
+        {
+            if (children[i].IsVisible)
+            {
+                return children[i];
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsInsideToggleButton(DependencyObject? source)
+    {
+        var current = source;
+        while (current != null)
+        {
+            if (current is ToggleButton)
+            {
+                return true;
+            }
+
+            if (current is ListBoxItem)
+            {
+                return false;
+            }
+
+            current = current is Visual or Visual3D
+                ? VisualTreeHelper.GetParent(current)
+                : LogicalTreeHelper.GetParent(current);
+        }
+
+        return false;
     }
 
     private void TreeView_ContextMenuOpening(object sender, ContextMenuEventArgs e)
     {
-        if (sender is not TreeView treeView)
+        if (sender is not ListBox listBox)
         {
             return;
         }
@@ -96,41 +200,38 @@ public partial class TreeControl : UserControl
             return;
         }
 
-        // Check if we clicked on a TreeViewItem or empty space
-        if ((e.OriginalSource as FrameworkElement)?.DataContext is not TreeItemViewModel treeViewModel)
+        // Check if we clicked on a row or empty space
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is not TreeItemViewModel treeItemViewModel)
         {
             // Clicked on empty space - show root-level context menu
-            ShowRootContextMenu(treeView, e);
+            ShowRootContextMenu(listBox);
             e.Handled = true;
             return;
         }
 
         // Clicked on an item - use the normal context menu
-        if (!treeViewModel.CanShowContextMenuForItem())
+        if (!treeItemViewModel.CanShowContextMenuForItem())
         {
             e.Handled = true; // Cancel the context menu
         }
-        
+
         // Update the refactoring movement parent
-        if (treeView.DataContext is TreeViewModel tvm)
+        if (listBox.DataContext is TreeViewModel tvm)
         {
             var parent = tvm.GetRefactoringNewMoveParent();
-            MenuRefactoringMove.Header = string.IsNullOrEmpty(parent) ? 
-                Strings.Refactor_MoveCodeElement : 
-                string.Format(Strings.Refactor_MoveCodeElementTo, parent);
+            MenuRefactoringMove.Header = string.IsNullOrEmpty(parent)
+                ? Strings.Refactor_MoveCodeElement
+                : string.Format(Strings.Refactor_MoveCodeElementTo, parent);
         }
     }
 
-    private void ShowRootContextMenu(TreeView treeView, ContextMenuEventArgs e)
+    private static void ShowRootContextMenu(ListBox listBox)
     {
-        // Get the TreeViewModel from DataContext
-        if (treeView.DataContext is not TreeViewModel treeViewModel)
+        if (listBox.DataContext is not TreeViewModel treeViewModel)
         {
-            e.Handled = true;
             return;
         }
 
-        // Yes, we can create an own context menu on the fly
         var emptyContextMenu = new ContextMenu();
         var refactoringMenu = new MenuItem
         {
@@ -151,8 +252,7 @@ public partial class TreeControl : UserControl
         emptyContextMenu.Items.Add(refactoringMenu);
         refactoringMenu.Items.Add(createMenuItem);
 
-        // Position and show the context menu
-        emptyContextMenu.PlacementTarget = treeView;
+        emptyContextMenu.PlacementTarget = listBox;
         emptyContextMenu.IsOpen = true;
     }
 }

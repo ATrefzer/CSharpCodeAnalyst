@@ -3744,6 +3744,15 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Searching ....
+        /// </summary>
+        public static string TreeSearch_Searching {
+            get {
+                return ResourceManager.GetString("TreeSearch_Searching", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Type.
         /// </summary>
         public static string Type_Label {

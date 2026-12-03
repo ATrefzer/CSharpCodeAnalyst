@@ -212,7 +212,7 @@ public static class CodeElementDragDrop
                 return null;
             }
 
-            if (current is TreeViewItem or DataGridRow)
+            if (current is TreeViewItem or ListBoxItem or DataGridRow)
             {
                 return (current as FrameworkElement)?.DataContext is ICodeElementProvider provider
                     ? provider.CodeElement

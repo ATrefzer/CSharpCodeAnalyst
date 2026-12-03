@@ -1,4 +1,3 @@
-﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
@@ -10,30 +9,43 @@ using CSharpCodeAnalyst.CodeGraph.Search;
 using CSharpCodeAnalyst.Features.Refactoring;
 using CSharpCodeAnalyst.Shared.Messages;
 using CSharpCodeAnalyst.Shared.Services;
-using CSharpCodeAnalyst.Shared.Wpf;
 
 namespace CSharpCodeAnalyst.Features.Tree;
 
 public class TreeViewModel : INotifyPropertyChanged
 {
-    // For faster search
-    private static readonly Dictionary<string, TreeItemViewModel> CodeElementIdToViewModel = new();
+    private const int BulkSpliceThreshold = 64;
+    private static readonly TimeSpan DefaultOverlayDelay = TimeSpan.FromMilliseconds(150);
+
+    private readonly Dictionary<string, TreeItemViewModel> _codeElementIdToViewModel = new();
     private readonly MessageBus _messaging;
+    private readonly TimeSpan _overlayDelay;
     private readonly RefactoringService _refactoringService;
     private CodeGraph.Graph.CodeGraph? _codeGraph;
+    private bool _isSearching;
     private string? _lastSelectedCodeElement;
+    private IReadOnlyList<TreeItemViewModel> _rootItems = [];
+    private CancellationTokenSource? _searchCts;
+    private long _searchGeneration;
     private string _searchText;
-    private ObservableCollection<TreeItemViewModel> _treeItems;
+    private TreeItemViewModel? _selectedItem;
 
     public TreeViewModel(MessageBus messaging, RefactoringService refactoringService)
+        : this(messaging, refactoringService, DefaultOverlayDelay)
+    {
+    }
+
+    internal TreeViewModel(MessageBus messaging, RefactoringService refactoringService, TimeSpan overlayDelay)
     {
         _messaging = messaging;
         _refactoringService = refactoringService;
+        _overlayDelay = overlayDelay;
         _searchText = string.Empty;
 
-        SearchCommand = new WpfCommand(ExecuteSearch);
+        SearchCommand = new WpfCommand(() => _ = ExecuteSearchAsync());
+        CancelSearchCommand = new WpfCommand(CancelSearch);
         CollapseTreeCommand = new WpfCommand(CollapseTree);
-        ClearSearchCommand = new WpfCommand(ClearSearch);
+        ClearSearchCommand = new WpfCommand(() => _ = ClearSearchAsync());
         AddNodeToGraphCommand = new WpfCommand<TreeItemViewModel>(AddNodeToGraph);
         CopyToClipboardCommand = new WpfCommand<TreeItemViewModel>(OnCopyToClipboard);
         JumpToCodeCommand = new WpfCommand<TreeItemViewModel>(JumpToCode, CanJumpToCode);
@@ -45,23 +57,36 @@ public class TreeViewModel : INotifyPropertyChanged
         SetMovementTargetCommand = new WpfCommand<TreeItemViewModel>(RefactoringSetMovementTarget, RefactoringCanSetMovementTarget);
         MoveCommand = new WpfCommand<TreeItemViewModel>(RefactoringMoveCodeElement, RefactoringCanMoveCodeElement);
         ClearMovementTargetCommand = new WpfCommand(ClearMovementTarget);
-        SelectedItemChangedCommand = new WpfCommand<TreeItemViewModel>(OnSelectedItemChanged);
-
-        _treeItems = [];
     }
 
+    /// <summary>
+    ///     Optional test seam to override how search text is compiled into an <see cref="IExpression" />.
+    /// </summary>
+    internal Func<string, IExpression>? ExpressionFactory { get; set; }
+
     public ICommand CollapseTreeCommand { get; }
-
     public ICommand ClearSearchCommand { get; }
+    public ICommand CancelSearchCommand { get; }
 
+    public BulkObservableCollection<TreeItemViewModel> VisibleItems { get; } = [];
 
-    public ObservableCollection<TreeItemViewModel> TreeItems
+    public TreeItemViewModel? SelectedItem
     {
-        get => _treeItems;
+        get => _selectedItem;
         set
         {
-            _treeItems = value;
-            OnPropertyChanged(nameof(TreeItems));
+            if (ReferenceEquals(_selectedItem, value))
+            {
+                return;
+            }
+
+            _selectedItem = value;
+            if (value?.CodeElement != null)
+            {
+                _lastSelectedCodeElement = value.CodeElement.Id;
+            }
+
+            OnPropertyChanged(nameof(SelectedItem));
         }
     }
 
@@ -70,8 +95,28 @@ public class TreeViewModel : INotifyPropertyChanged
         get => _searchText;
         set
         {
+            if (_searchText == value)
+            {
+                return;
+            }
+
             _searchText = value;
             OnPropertyChanged(nameof(SearchText));
+        }
+    }
+
+    public bool IsSearching
+    {
+        get => _isSearching;
+        private set
+        {
+            if (_isSearching == value)
+            {
+                return;
+            }
+
+            _isSearching = value;
+            OnPropertyChanged(nameof(IsSearching));
         }
     }
 
@@ -89,17 +134,7 @@ public class TreeViewModel : INotifyPropertyChanged
     public bool HasMovementTarget => _refactoringService.GetMovementTarget() != null;
     public string MovementTargetName => _refactoringService.GetMovementTarget()?.Name ?? string.Empty;
 
-    public ICommand SelectedItemChangedCommand { get; }
-
     public event PropertyChangedEventHandler? PropertyChanged;
-
-    private void OnSelectedItemChanged(TreeItemViewModel item)
-    {
-        if (item.CodeElement != null)
-        {
-            _lastSelectedCodeElement = item.CodeElement.Id;
-        }
-    }
 
     private bool RefactoringCanMoveCodeElement(TreeItemViewModel tvm)
     {
@@ -166,15 +201,30 @@ public class TreeViewModel : INotifyPropertyChanged
         }
     }
 
-    private void ClearSearch()
+    public Task ClearSearchAsync()
     {
         SearchText = string.Empty;
-        ExecuteSearch();
+        return ExecuteSearchAsync();
+    }
+
+    public void CancelSearch()
+    {
+        CancelActiveSearch();
+    }
+
+    private void CancelActiveSearch()
+    {
+        _searchGeneration++;
+        _searchCts?.Cancel();
+        _searchCts = null;
+        IsSearching = false;
     }
 
     private void CollapseTree()
     {
-        CollapseTree(TreeItems);
+        CancelActiveSearch();
+        CollapseTree(_rootItems);
+        RebuildVisibleItems(preserveSelection: false);
     }
 
     private void AddNodeToGraph(TreeItemViewModel? item)
@@ -186,12 +236,9 @@ public class TreeViewModel : INotifyPropertyChanged
         }
     }
 
-
     public void HandleCodeGraphRefactored(CodeGraphRefactored message)
     {
         // Note: Graph is actually the same
-
-        // Tree updates are slow, so do the update manually.
         if (message is CodeElementCreated created)
         {
             RefactoringCodeElementAdded(created);
@@ -202,7 +249,6 @@ public class TreeViewModel : INotifyPropertyChanged
         }
         else if (message is CodeElementsMoved moved)
         {
-            // This may be slow but easy.
             LoadCodeGraph(moved.Graph);
             if (moved.SourceIds.Count == 1)
             {
@@ -222,61 +268,70 @@ public class TreeViewModel : INotifyPropertyChanged
 
     private void RefactoringCodeElementDeleted(string deletedElementId, string? parentId, HashSet<string> deletedIds)
     {
-        // Refresh the tree to show the new element
+        CancelActiveSearch();
 
-        // Delete from tree.
-        if (!CodeElementIdToViewModel.TryGetValue(deletedElementId, out _))
+        if (!_codeElementIdToViewModel.TryGetValue(deletedElementId, out var deletedVm))
         {
-            // Code element not found
             return;
         }
 
-        if (parentId != null && CodeElementIdToViewModel.TryGetValue(parentId, out var parentViewModel))
+        if (parentId != null && _codeElementIdToViewModel.TryGetValue(parentId, out var parentViewModel))
         {
-            var item = parentViewModel.Children.FirstOrDefault(x => x.CodeElement is not null && x.CodeElement.Id == deletedElementId);
-            if (item != null)
-            {
-                parentViewModel.Children.Remove(item);
-            }
+            parentViewModel.RemoveChild(deletedVm);
+        }
+        else if (deletedVm.Parent != null)
+        {
+            // External roots sit under the virtual "External" root node.
+            deletedVm.Parent.RemoveChild(deletedVm);
         }
         else
         {
-            // Delete root element
-            var item = TreeItems.FirstOrDefault(x => x.CodeElement is not null && x.CodeElement.Id == deletedElementId);
-            if (item != null)
-            {
-                TreeItems.Remove(item);
-            }
+            var updatedRoots = _rootItems.Where(r => !ReferenceEquals(r, deletedVm)).ToList();
+            _rootItems = updatedRoots;
         }
 
-        // Cleanup search index
         foreach (var id in deletedIds)
         {
-            CodeElementIdToViewModel.Remove(id);
+            _codeElementIdToViewModel.Remove(id);
         }
+
+        if (_selectedItem?.CodeElement != null && deletedIds.Contains(_selectedItem.CodeElement.Id))
+        {
+            SelectedItem = null;
+        }
+
+        if (_lastSelectedCodeElement != null && deletedIds.Contains(_lastSelectedCodeElement))
+        {
+            _lastSelectedCodeElement = null;
+        }
+
+        RebuildVisibleItems(preserveSelection: true);
     }
 
     private void RefactoringCodeElementAdded(CodeElementCreated created)
     {
-        // Update the tree to show the new element
+        CancelActiveSearch();
+
         var newElement = created.NewElement;
-        var newTreeItem = CreateTreeViewItem(newElement);
         var parent = newElement.Parent;
 
         if (parent == null)
         {
-            // Add to root
-            TreeItems.Add(newTreeItem);
+            var newTreeItem = CreateTreeViewItem(newElement, null, 0);
+            var updatedRoots = new List<TreeItemViewModel>(_rootItems.Count + 1);
+            updatedRoots.AddRange(_rootItems);
+            updatedRoots.Add(newTreeItem);
+            _rootItems = updatedRoots;
         }
-        else
+        else if (_codeElementIdToViewModel.TryGetValue(parent.Id, out var parentViewModel))
         {
-            // Find the parent in the tree and add as child
-            if (CodeElementIdToViewModel.TryGetValue(parent.Id, out var parentViewModel))
-            {
-                parentViewModel.Children.Add(newTreeItem);
-                parentViewModel.IsExpanded = true; // Expand to show the new item
-            }
+            var newTreeItem = CreateTreeViewItem(newElement, parentViewModel, parentViewModel.Depth + 1);
+            parentViewModel.AddChild(newTreeItem);
+            parentViewModel.SetExpandedSilent(true);
+            EnsureAncestorsVisibleAndExpanded(parentViewModel);
         }
+
+        RebuildVisibleItems(preserveSelection: true);
     }
 
     /// <summary>
@@ -295,7 +350,6 @@ public class TreeViewModel : INotifyPropertyChanged
         return _refactoringService.CanCreateCodeElement(tvm?.CodeElement?.Id);
     }
 
-
     private void RefactoringCreateCodeElement(TreeItemViewModel? item)
     {
         var parentId = item?.CodeElement?.Id; // null means root level
@@ -310,13 +364,14 @@ public class TreeViewModel : INotifyPropertyChanged
         _refactoringService.DeleteCodeElementAndAllChildren(id);
     }
 
-
     public void LoadCodeGraph(CodeGraph.Graph.CodeGraph codeGraph)
     {
-        _codeGraph = codeGraph;
-        TreeItems.Clear();
-        CodeElementIdToViewModel.Clear();
+        CancelActiveSearch();
 
+        _codeGraph = codeGraph;
+        _codeElementIdToViewModel.Clear();
+        SelectedItem = null;
+        _lastSelectedCodeElement = null;
         SearchText = string.Empty;
 
         var rootNodes = codeGraph.Nodes.Values
@@ -327,141 +382,449 @@ public class TreeViewModel : INotifyPropertyChanged
         var internalRoots = rootNodes.Where(n => !n.IsExternal).OrderBy(n => n.Name);
         var externalRoots = rootNodes.Where(n => n.IsExternal).OrderBy(n => n.Name).ToList();
 
+        var roots = new List<TreeItemViewModel>();
+
         // Add internal roots directly
         foreach (var rootNode in internalRoots)
         {
-            TreeItems.Add(CreateTreeViewItem(rootNode));
+            roots.Add(CreateTreeViewItem(rootNode, null, 0));
         }
 
         // If there are external elements, add them under an "External" virtual root
-        if (externalRoots.Any())
+        if (externalRoots.Count > 0)
         {
-            var externalRootItem = new TreeItemViewModel
+            var externalRootItem = new TreeItemViewModel(OnItemExpandedChanged)
             {
                 Name = "External",
                 Type = "Virtual Root",
                 CodeElement = null, // Virtual node - no actual CodeElement
-                IsExpanded = false
+                Parent = null,
+                Depth = 0
             };
 
+            var externalChildren = new List<TreeItemViewModel>(externalRoots.Count);
             foreach (var externalRoot in externalRoots)
             {
-                externalRootItem.Children.Add(CreateTreeViewItem(externalRoot));
+                externalChildren.Add(CreateTreeViewItem(externalRoot, externalRootItem, 1));
             }
 
-            TreeItems.Add(externalRootItem);
+            externalRootItem.SetChildren(externalChildren);
+            roots.Add(externalRootItem);
         }
+
+        _rootItems = roots;
+        VisibleItems.ReplaceAll(roots);
     }
 
-    private static TreeItemViewModel CreateTreeViewItem(CodeElement element)
+    private TreeItemViewModel CreateTreeViewItem(CodeElement element, TreeItemViewModel? parent, int depth)
     {
-        var item = new TreeItemViewModel
+        var item = new TreeItemViewModel(OnItemExpandedChanged)
         {
             Name = element.Name,
             Type = element.ElementType.ToString(),
-            CodeElement = element
+            CodeElement = element,
+            Parent = parent,
+            Depth = depth
         };
-        CodeElementIdToViewModel.Add(element.Id, item);
+        _codeElementIdToViewModel[element.Id] = item;
 
-
-        foreach (var child in element.Children.OrderBy(c => c.Name))
+        if (element.Children.Count > 0)
         {
-            item.Children.Add(CreateTreeViewItem(child));
+            var orderedChildren = element.Children.OrderBy(c => c.Name).ToList();
+            var childVms = new List<TreeItemViewModel>(orderedChildren.Count);
+            for (var i = 0; i < orderedChildren.Count; i++)
+            {
+                childVms.Add(CreateTreeViewItem(orderedChildren[i], item, depth + 1));
+            }
+
+            item.SetChildren(childVms);
         }
 
         return item;
     }
 
-    private void OnPropertyChanged(string propertyName)
+    private void OnItemExpandedChanged(TreeItemViewModel item)
     {
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
-    }
+        CancelActiveSearch();
 
-
-    public void ExecuteSearch()
-    {
-        if (string.IsNullOrWhiteSpace(SearchText))
+        var index = VisibleItems.IndexOf(item);
+        if (index < 0)
         {
-            ResetVisibility(TreeItems, false);
+            return;
         }
-        else if (SearchText.Trim() == "!")
+
+        if (item.IsExpanded)
         {
-            ResetVisibility(TreeItems, true);
-            if (!string.IsNullOrEmpty(_lastSelectedCodeElement))
+            var descendants = new List<TreeItemViewModel>();
+            CollectVisibleDescendants(item, descendants);
+            if (descendants.Count == 0)
             {
-                // Since I want to keep the highlighting, I likely want to keep the location.
-                if (_codeGraph != null && _codeGraph.Nodes.ContainsKey(_lastSelectedCodeElement))
+                return;
+            }
+
+            if (descendants.Count <= BulkSpliceThreshold)
+            {
+                for (var i = 0; i < descendants.Count; i++)
                 {
-                    _messaging.Publish(new LocateInTreeRequest(_lastSelectedCodeElement));
+                    VisibleItems.Insert(index + 1 + i, descendants[i]);
                 }
+            }
+            else
+            {
+                var previousSelection = _selectedItem;
+                VisibleItems.InsertRange(index + 1, descendants);
+                RestoreSelection(previousSelection);
             }
         }
         else
         {
-            // No negation here: SearchAndExpandNodes expands and highlights every ancestor of a match, so
-            // an excluding search would match nearly everything and unfold the whole tree at once.
-            var expr = SearchExpressionFactory.CreateSearchExpression(SearchText,
-                SearchExpressionFactory.TextSearchField.Name, false);
-            SearchAndExpandNodes(TreeItems, expr);
-        }
-    }
+            var start = index + 1;
+            var removeCount = 0;
+            var selectionInsideSubtree = false;
 
-    private static void ResetVisibility(IEnumerable<TreeItemViewModel> items, bool keepHighlighting)
-    {
-        foreach (var item in items)
-        {
-            item.IsVisible = true;
-            if (!keepHighlighting)
+            while (start + removeCount < VisibleItems.Count && VisibleItems[start + removeCount].Depth > item.Depth)
             {
-                item.IsHighlighted = false;
+                if (ReferenceEquals(VisibleItems[start + removeCount], _selectedItem))
+                {
+                    selectionInsideSubtree = true;
+                }
+
+                removeCount++;
             }
 
-            ResetVisibility(item.Children, keepHighlighting);
+            if (removeCount == 0)
+            {
+                return;
+            }
+
+            var targetSelection = selectionInsideSubtree ? item : _selectedItem;
+
+            if (removeCount <= BulkSpliceThreshold)
+            {
+                if (selectionInsideSubtree)
+                {
+                    SelectedItem = item;
+                }
+
+                for (var i = start + removeCount - 1; i >= start; i--)
+                {
+                    VisibleItems.RemoveAt(i);
+                }
+            }
+            else
+            {
+                VisibleItems.RemoveRange(start, removeCount);
+                RestoreSelection(targetSelection);
+            }
         }
     }
 
-    public void ExpandParents(string codeElementId)
+    private void RestoreSelection(TreeItemViewModel? target)
     {
-        var element = _codeGraph?.Nodes[codeElementId];
-        while (element != null)
+        if (target != null && !ReferenceEquals(_selectedItem, target))
         {
-            var vm = CodeElementIdToViewModel[element.Id];
-            vm.IsExpanded = true;
-            vm.IsVisible = true;
-            element = element.Parent;
+            SelectedItem = target;
         }
     }
 
-    private static void CollapseTree(IEnumerable<TreeItemViewModel> items)
+    public void ExecuteSearch()
     {
-        foreach (var item in items)
+        _ = ExecuteSearchAsync();
+    }
+
+    public async Task ExecuteSearchAsync()
+    {
+        _searchCts?.Cancel();
+        var generation = ++_searchGeneration;
+
+        using var cts = new CancellationTokenSource();
+        _searchCts = cts;
+        var ct = cts.Token;
+
+        var rootsSnapshot = _rootItems;
+        var searchText = SearchText;
+        var expressionFactory = ExpressionFactory;
+
+        try
         {
-            CollapseTree(item.Children);
-            item.IsExpanded = false;
+            var searchTask = Task.Run(
+                () => ComputeSearch(rootsSnapshot, searchText, expressionFactory, ct),
+                ct);
+
+            if (!searchTask.IsCompleted)
+            {
+                if (_overlayDelay > TimeSpan.Zero)
+                {
+                    using var delayCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    var delayTask = Task.Delay(_overlayDelay, delayCts.Token);
+                    var finished = await Task.WhenAny(searchTask, delayTask);
+                    if (finished == delayTask && !ct.IsCancellationRequested && generation == _searchGeneration)
+                    {
+                        IsSearching = true;
+                    }
+                    else
+                    {
+                        delayCts.Cancel();
+                    }
+                }
+                else
+                {
+                    IsSearching = true;
+                }
+            }
+
+            var result = await searchTask;
+            if (ct.IsCancellationRequested || generation != _searchGeneration)
+            {
+                return;
+            }
+
+            CommitSearchResult(result);
+        }
+        catch (OperationCanceledException)
+        {
+            // Cancelled by user or superseded by a newer search/tree change.
+            // Previous tree state and VisibleItems remain completely untouched.
+        }
+        finally
+        {
+            if (ReferenceEquals(_searchCts, cts))
+            {
+                _searchCts = null;
+            }
+
+            if (generation == _searchGeneration)
+            {
+                IsSearching = false;
+            }
         }
     }
 
-    private bool SearchAndExpandNodes(IEnumerable<TreeItemViewModel> items, IExpression expr)
+    private static SearchResult ComputeSearch(
+        IReadOnlyList<TreeItemViewModel> roots,
+        string searchText,
+        Func<string, IExpression>? expressionFactory,
+        CancellationToken ct)
+    {
+        var updates = new List<NodeStateUpdate>();
+        var visibleRows = new List<TreeItemViewModel>();
+
+        if (string.IsNullOrWhiteSpace(searchText))
+        {
+            ComputeReset(roots, keepHighlighting: false, includeInVisibleRows: true, updates, visibleRows, ct);
+            return new SearchResult(updates, visibleRows, LocateLastSelected: false);
+        }
+
+        if (searchText.Trim() == "!")
+        {
+            ComputeReset(roots, keepHighlighting: true, includeInVisibleRows: true, updates, visibleRows, ct);
+            return new SearchResult(updates, visibleRows, LocateLastSelected: true);
+        }
+
+        // No negation here: matching expands and highlights every ancestor of a match, so
+        // an excluding search would match nearly everything and unfold the whole tree at once.
+        var expr = expressionFactory != null
+            ? expressionFactory(searchText)
+            : SearchExpressionFactory.CreateSearchExpression(searchText, SearchExpressionFactory.TextSearchField.Name, false);
+
+        ComputeFilter(roots, expr, updates, visibleRows, ct);
+        return new SearchResult(updates, visibleRows, LocateLastSelected: false);
+    }
+
+    private static void ComputeReset(
+        IReadOnlyList<TreeItemViewModel> items,
+        bool keepHighlighting,
+        bool includeInVisibleRows,
+        List<NodeStateUpdate> updates,
+        List<TreeItemViewModel> visibleRows,
+        CancellationToken ct)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            ct.ThrowIfCancellationRequested();
+
+            var item = items[i];
+            var children = item.Children;
+            var hasVisibleChildren = children.Count > 0;
+            var isHighlighted = keepHighlighting && item.IsHighlighted;
+            var isExpanded = item.IsExpanded;
+
+            if (!item.IsVisible || item.IsHighlighted != isHighlighted || item.HasVisibleChildren != hasVisibleChildren)
+            {
+                updates.Add(new NodeStateUpdate(item, IsVisible: true, isHighlighted, isExpanded, hasVisibleChildren));
+            }
+
+            if (includeInVisibleRows)
+            {
+                visibleRows.Add(item);
+            }
+
+            if (children.Count > 0)
+            {
+                ComputeReset(children, keepHighlighting, includeInVisibleRows && isExpanded, updates, visibleRows, ct);
+            }
+        }
+    }
+
+    private static bool ComputeFilter(
+        IReadOnlyList<TreeItemViewModel> items,
+        IExpression expr,
+        List<NodeStateUpdate> updates,
+        List<TreeItemViewModel> visibleRows,
+        CancellationToken ct)
     {
         var anyMatch = false;
-        foreach (var item in items)
+
+        for (var i = 0; i < items.Count; i++)
         {
+            ct.ThrowIfCancellationRequested();
+
+            var item = items[i];
+            var insertIndex = visibleRows.Count;
+            visibleRows.Add(item);
+
             var matchesSearch = expr.Evaluate(item.CodeElement);
-            var childrenMatch = SearchAndExpandNodes(item.Children, expr);
+            var children = item.Children;
+            var childrenMatch = children.Count > 0 && ComputeFilter(children, expr, updates, visibleRows, ct);
 
-            item.IsVisible = matchesSearch || childrenMatch;
-            item.IsHighlighted = matchesSearch;
+            var isVisible = matchesSearch || childrenMatch;
+            var isExpanded = childrenMatch || item.IsExpanded;
+            var hasVisibleChildren = childrenMatch;
 
-            if (childrenMatch)
+            if (!isVisible)
             {
-                item.IsExpanded = true;
-                anyMatch = true;
+                visibleRows.RemoveAt(insertIndex);
             }
 
-            anyMatch |= matchesSearch;
+            if (item.IsVisible != isVisible ||
+                item.IsHighlighted != matchesSearch ||
+                item.IsExpanded != isExpanded ||
+                item.HasVisibleChildren != hasVisibleChildren)
+            {
+                updates.Add(new NodeStateUpdate(item, isVisible, matchesSearch, isExpanded, hasVisibleChildren));
+            }
+
+            if (isVisible)
+            {
+                anyMatch = true;
+            }
         }
 
         return anyMatch;
+    }
+
+    private void CommitSearchResult(SearchResult result)
+    {
+        for (var i = 0; i < result.Updates.Count; i++)
+        {
+            var update = result.Updates[i];
+            update.Item.ApplyState(update.IsVisible, update.IsHighlighted, update.IsExpanded, update.HasVisibleChildren);
+        }
+
+        VisibleItems.ReplaceAll(result.VisibleRows);
+
+        if (result.LocateLastSelected && !string.IsNullOrEmpty(_lastSelectedCodeElement))
+        {
+            // Since the user kept the highlighting with '!', keep the location as well.
+            if (_codeGraph != null && _codeGraph.Nodes.ContainsKey(_lastSelectedCodeElement))
+            {
+                _messaging.Publish(new LocateInTreeRequest(_lastSelectedCodeElement));
+            }
+        }
+    }
+
+    public TreeItemViewModel? ExpandParents(string codeElementId)
+    {
+        CancelActiveSearch();
+
+        if (!_codeElementIdToViewModel.TryGetValue(codeElementId, out var target))
+        {
+            return null;
+        }
+
+        target.SetVisibleSilent(true);
+        target.RefreshHasVisibleChildren();
+        EnsureAncestorsVisibleAndExpanded(target);
+
+        RebuildVisibleItems(preserveSelection: false);
+        SelectedItem = target;
+        return target;
+    }
+
+    private static void EnsureAncestorsVisibleAndExpanded(TreeItemViewModel item)
+    {
+        var current = item.Parent;
+        while (current != null)
+        {
+            current.SetVisibleSilent(true);
+            current.SetExpandedSilent(true);
+            current.SetHasVisibleChildrenSilent(true);
+            current = current.Parent;
+        }
+    }
+
+    private static void CollapseTree(IReadOnlyList<TreeItemViewModel> items)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (item.Children.Count > 0)
+            {
+                CollapseTree(item.Children);
+            }
+
+            item.SetExpandedSilent(false);
+        }
+    }
+
+    private void RebuildVisibleItems(bool preserveSelection)
+    {
+        var previousSelection = preserveSelection ? _selectedItem : null;
+        var rows = new List<TreeItemViewModel>();
+        CollectVisibleRows(_rootItems, rows);
+        VisibleItems.ReplaceAll(rows);
+
+        if (previousSelection != null && rows.Contains(previousSelection))
+        {
+            RestoreSelection(previousSelection);
+        }
+    }
+
+    private static void CollectVisibleRows(IReadOnlyList<TreeItemViewModel> items, List<TreeItemViewModel> rows)
+    {
+        for (var i = 0; i < items.Count; i++)
+        {
+            var item = items[i];
+            if (!item.IsVisible)
+            {
+                continue;
+            }
+
+            rows.Add(item);
+            if (item.IsExpanded && item.Children.Count > 0)
+            {
+                CollectVisibleRows(item.Children, rows);
+            }
+        }
+    }
+
+    private static void CollectVisibleDescendants(TreeItemViewModel parent, List<TreeItemViewModel> rows)
+    {
+        var children = parent.Children;
+        for (var i = 0; i < children.Count; i++)
+        {
+            var child = children[i];
+            if (!child.IsVisible)
+            {
+                continue;
+            }
+
+            rows.Add(child);
+            if (child.IsExpanded && child.Children.Count > 0)
+            {
+                CollectVisibleDescendants(child, rows);
+            }
+        }
     }
 
     public string GetRefactoringNewMoveParent()
@@ -469,4 +832,21 @@ public class TreeViewModel : INotifyPropertyChanged
         var target = _refactoringService.GetMovementTarget();
         return target?.Name != null ? target.Name : string.Empty;
     }
+
+    private void OnPropertyChanged(string propertyName)
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+    }
 }
+
+internal readonly record struct NodeStateUpdate(
+    TreeItemViewModel Item,
+    bool IsVisible,
+    bool IsHighlighted,
+    bool IsExpanded,
+    bool HasVisibleChildren);
+
+internal sealed record SearchResult(
+    List<NodeStateUpdate> Updates,
+    List<TreeItemViewModel> VisibleRows,
+    bool LocateLastSelected);
