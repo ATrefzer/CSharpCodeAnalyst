@@ -17,19 +17,88 @@
                 <ResourceDictionary Source="/CSharpCodeAnalyst.AnalyzerSdk;component/Styles/ImageStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
-
+            <wpf:BindingProxy x:Key="Proxy" Data="{Binding}" />
+            <CollectionViewSource x:Key="GroupedQueries" Source="{Binding Data.AvailableQueries, Source={StaticResource Proxy}}">
+                <CollectionViewSource.GroupDescriptions>
+                    <PropertyGroupDescription PropertyName="Category" />
+                </CollectionViewSource.GroupDescriptions>
+            </CollectionViewSource>
         </ResourceDictionary>
     </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <!-- Query Selector Area -->
+        <DockPanel Grid.Row="0" Margin="5,5,5,2">
+            <TextBlock DockPanel.Dock="Left"
+                       Text="{x:Static resources:Strings.AdvancedSearch_QueryLabel}"
+                       VerticalAlignment="Center"
+                       FontSize="12"
+                       Foreground="#444444"
+                       Margin="2,0,6,0" />
+
+            <Button DockPanel.Dock="Right"
+                    Command="{Binding ResetQueryCommand}"
+                    ToolTip="{x:Static resources:Strings.AdvancedSearch_ResetQuery_Tooltip}"
+                    Visibility="{Binding IsQueryActive, Converter={StaticResource BooleanToVisibilityConverter}}"
+                    Width="22" Height="22" Margin="2,0,0,0">
+                <Image Source="/Resources/clear_32.png" />
+            </Button>
+
+            <ComboBox ItemsSource="{Binding Source={StaticResource GroupedQueries}}"
+                      SelectedItem="{Binding SelectedQuery, Mode=TwoWay}"
+                      IsSynchronizedWithCurrentItem="False"
+                      ToolTip="{Binding SelectedQueryDescription}"
+                      Height="22"
+                      FontSize="12"
+                      VerticalContentAlignment="Center">
+                <ComboBox.ItemTemplate>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                    </DataTemplate>
+                </ComboBox.ItemTemplate>
+                <ComboBox.ItemContainerStyle>
+                    <Style TargetType="ComboBoxItem">
+                        <Setter Property="ToolTip" Value="{Binding Description}" />
+                    </Style>
+                </ComboBox.ItemContainerStyle>
+                <ComboBox.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.HeaderTemplate>
+                            <DataTemplate>
+                                <Border Padding="6,4,6,2"
+                                        Margin="0,2,0,1"
+                                        BorderBrush="#E0E0E0"
+                                        BorderThickness="0,1,0,0">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Name}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <TextBlock Text="{Binding Name}"
+                                               FontSize="10"
+                                               FontWeight="SemiBold"
+                                               Foreground="#666666" />
+                                </Border>
+                            </DataTemplate>
+                        </GroupStyle.HeaderTemplate>
+                    </GroupStyle>
+                </ComboBox.GroupStyle>
+            </ComboBox>
+        </DockPanel>
+
         <!-- Search Box Area -->
-        <DockPanel Grid.Row="0" Margin="5,5,5,4" Background="LightYellow">
+        <DockPanel Grid.Row="1" Margin="5,2,5,4" Background="LightYellow">
             <Button Command="{Binding ClearSearchCommand}"
                     ToolTip="{x:Static resources:Strings.ClearSearch_Tooltip}"
                     DockPanel.Dock="Right"
@@ -55,7 +124,7 @@
         </DockPanel>
 
         <!-- Compact match & selection status bar with "Selected only" toggle -->
-        <DockPanel Grid.Row="1"
+        <DockPanel Grid.Row="2"
                    Margin="7,0,5,4"
                    Visibility="{Binding ShowStatusBar, Converter={StaticResource BooleanToVisibilityConverter}}">
             <CheckBox DockPanel.Dock="Right"
@@ -74,7 +143,7 @@
         </DockPanel>
 
         <!-- Results List -->
-        <DataGrid Grid.Row="2"
+        <DataGrid Grid.Row="3"
                   wpf:CodeElementDragDrop.IsDragSource="True"
                   x:Name="SearchDataGrid"
                   Style="{StaticResource ReadOnlyGrid}"
@@ -178,6 +247,27 @@
                                     Width="Auto"
                                     IsReadOnly="True" />
 
+                <!-- Always defined, shown automatically when a query produces details/metrics -->
+                <DataGridTextColumn Header="{Binding Data.QueryDetailsHeader, Source={StaticResource Proxy}}"
+                                    Visibility="{Binding Data.HasQueryDetails, Source={StaticResource Proxy}, Converter={StaticResource BooleanToVisibilityConverter}}"
+                                    Binding="{Binding Details}"
+                                    SortMemberPath="SortValue"
+                                    CanUserSort="True"
+                                    Width="Auto"
+                                    IsReadOnly="True">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Foreground" Value="#2A5885" />
+                            <Setter Property="Margin" Value="4,0,6,0" />
+                            <Setter Property="VerticalAlignment" Value="Center" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                                    <Setter Property="Foreground" Value="{DynamicResource {x:Static SystemColors.HighlightTextBrushKey}}" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
 
                 <DataGridTextColumn Header="{x:Static resources:Strings.FullPath_Label}"
                                     Binding="{Binding FullPath}"
@@ -187,7 +277,7 @@
         </DataGrid>
 
         <!-- Button Area -->
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="5">
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="5">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />

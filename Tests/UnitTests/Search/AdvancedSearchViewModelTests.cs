@@ -1,5 +1,7 @@
 using CSharpCodeAnalyst.AnalyzerSdk.Messages;
 using CSharpCodeAnalyst.CodeGraph.Graph;
+using CSharpCodeAnalyst.CodeGraph.Metrics;
+using CSharpCodeAnalyst.CodeGraph.Queries;
 using CSharpCodeAnalyst.CodeGraph.Search;
 using CSharpCodeAnalyst.Features.AdvancedSearch;
 using CSharpCodeAnalyst.Features.Refactoring;
@@ -330,6 +332,177 @@ public class AdvancedSearchViewModelTests
         await firstTask;
 
         Assert.That(vm.FilteredItems.Select(i => i.Name).ToList(), Is.EqualTo(new[] { "ShippingWorker" }));
+    }
+
+    [Test]
+    public async Task Queries_ShowDetailsColumnPreserveSelectionAcrossSwitchesAndCombineWithSearch()
+    {
+        var bus = new MessageBus();
+        var refactoring = new RefactoringService(new RefactoringInteraction(), bus);
+        var metrics = new MetricStore();
+        var vm = new AdvancedSearchViewModel(bus, refactoring, metrics);
+
+        var graph = new CodeGraph();
+        var asm = AddElement(graph, "asm", CodeElementType.Assembly, "Shop", null);
+        var ns = AddElement(graph, "ns", CodeElementType.Namespace, "App", asm);
+        var prog = AddElement(graph, "clsProg", CodeElementType.Class, "Program", ns);
+        AddElement(graph, "mMain", CodeElementType.Method, "Main", prog);
+
+        var core = AddElement(graph, "clsCore", CodeElementType.Class, "CoreModel", ns);
+        var orderSvc = AddElement(graph, "clsOrder", CodeElementType.Class, "OrderService", ns);
+        var paySvc = AddElement(graph, "clsPay", CodeElementType.Class, "PaymentService", ns);
+        orderSvc.Relationships.Add(new Relationship(orderSvc.Id, core.Id, RelationshipType.Uses));
+        paySvc.Relationships.Add(new Relationship(paySvc.Id, core.Id, RelationshipType.Uses));
+
+        refactoring.LoadCodeGraph(graph);
+        vm.LoadCodeGraph(graph);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsQueryActive, Is.False);
+            Assert.That(vm.HasQueryDetails, Is.False);
+            Assert.That(vm.ResetQueryCommand.CanExecute(null), Is.False);
+        });
+
+        // Switch to Entry points query and check Main.
+        vm.SelectedQuery = vm.AvailableQueries.Single(q => q.Id == EntryPointsQuery.QueryId);
+        await vm.ExecuteSearchAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsQueryActive, Is.True);
+            Assert.That(vm.HasQueryDetails, Is.True);
+            Assert.That(vm.QueryDetailsHeader, Is.EqualTo("Kind"));
+            Assert.That(vm.ResetQueryCommand.CanExecute(null), Is.True);
+            Assert.That(vm.FilteredItems.Select(i => i.Name).ToList(), Is.EqualTo(new[] { "Main" }));
+            Assert.That(vm.FilteredItems[0].Details, Is.EqualTo("Main"));
+            Assert.That(vm.SearchStatusText, Is.EqualTo("1 match"));
+        });
+
+        vm.FilteredItems[0].IsSelected = true;
+
+        // Switch to Fan-In query -> Main stays checked as a hidden selection, CoreModel appears with Details.
+        vm.SelectedQuery = vm.AvailableQueries.Single(q => q.Id == HighFanInTypesQuery.QueryId);
+        await vm.ExecuteSearchAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.QueryDetailsHeader, Is.EqualTo("Fan-In"));
+            Assert.That(vm.FilteredItems.Select(i => i.Name).ToList(), Is.EqualTo(new[] { "CoreModel" }));
+            Assert.That(vm.FilteredItems[0].Details, Is.EqualTo("In 2 · Out 0"));
+            Assert.That(vm.FilteredItems[0].SortValue, Is.EqualTo(2));
+            Assert.That(vm.SelectedCount, Is.EqualTo(1));
+            Assert.That(vm.HiddenSelectedCount, Is.EqualTo(1));
+            Assert.That(vm.SearchStatusText, Is.EqualTo("1 match · 1 selected (1 hidden)"));
+        });
+
+        // Check CoreModel too -> both Main and CoreModel are published when adding to graph.
+        vm.FilteredItems[0].IsSelected = true;
+        AddNodeToGraphRequest? published = null;
+        bus.Subscribe<AddNodeToGraphRequest>(req => published = req);
+        vm.AddSelectedToGraphCommand.Execute(null);
+
+        Assert.That(published, Is.Not.Null);
+        Assert.That(published!.Nodes.Select(n => n.Name).OrderBy(n => n).ToList(),
+            Is.EqualTo(new[] { "CoreModel", "Main" }));
+
+        // Combine active query with SearchText that excludes CoreModel.
+        vm.SearchText = "Order";
+        await vm.ExecuteSearchAsync();
+        Assert.That(vm.FilteredItems, Is.Empty);
+
+        // Reset query returns to All elements and hides Details column.
+        vm.ResetQueryCommand.Execute(null);
+        await vm.ExecuteSearchAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.IsQueryActive, Is.False);
+            Assert.That(vm.HasQueryDetails, Is.False);
+            Assert.That(vm.SelectedCount, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public async Task Queries_CacheExecutionAcrossTextFilterChangesAndInvalidateOnRefactoring()
+    {
+        var bus = new MessageBus();
+        var refactoring = new RefactoringService(new RefactoringInteraction(), bus);
+        var countingQuery = new CountingQuery();
+        var queries = new ICodeGraphQuery[] { new AllElementsQuery(), countingQuery };
+        var vm = new AdvancedSearchViewModel(bus, refactoring, queries: queries);
+
+        var graph = new CodeGraph();
+        var asm = AddElement(graph, "asm", CodeElementType.Assembly, "Shop", null);
+        var a = AddElement(graph, "clsA", CodeElementType.Class, "AlphaService", asm);
+        var b = AddElement(graph, "clsB", CodeElementType.Class, "BetaService", asm);
+        a.Relationships.Add(new Relationship(a.Id, b.Id, RelationshipType.Uses));
+
+        refactoring.LoadCodeGraph(graph);
+        vm.LoadCodeGraph(graph);
+
+        vm.SelectedQuery = countingQuery;
+        await vm.ExecuteSearchAsync();
+        Assert.That(countingQuery.ExecutionCount, Is.EqualTo(1));
+
+        // Typing search text reuses cached query results without re-executing the query.
+        vm.SearchText = "Alpha";
+        await vm.ExecuteSearchAsync();
+        Assert.Multiple(() =>
+        {
+            Assert.That(countingQuery.ExecutionCount, Is.EqualTo(1));
+            Assert.That(vm.FilteredItems.Select(i => i.Name).ToList(), Is.EqualTo(new[] { "AlphaService" }));
+        });
+
+        // Relationship deletion invalidates cache and recomputes active query.
+        vm.HandleCodeGraphRefactored(new RelationshipsDeleted(graph, []));
+        Assert.That(countingQuery.ExecutionCount, Is.EqualTo(2));
+
+        // Loading a new graph resets active query back to default.
+        vm.LoadCodeGraph(graph);
+        Assert.That(vm.IsQueryActive, Is.False);
+    }
+
+    [Test]
+    public async Task Queries_NoticeIsShownInStatusBarWhenMetricsMissing()
+    {
+        var bus = new MessageBus();
+        var refactoring = new RefactoringService(new RefactoringInteraction(), bus);
+        var vm = new AdvancedSearchViewModel(bus, refactoring, new MetricStore());
+
+        var graph = new CodeGraph();
+        AddElement(graph, "asm", CodeElementType.Assembly, "Shop", null);
+        vm.LoadCodeGraph(graph);
+
+        vm.SelectedQuery = vm.AvailableQueries.Single(q => q.Id == ComplexMethodsQuery.QueryId);
+        await vm.ExecuteSearchAsync();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.FilteredItems, Is.Empty);
+            Assert.That(vm.ShowStatusBar, Is.True);
+            Assert.That(vm.SearchStatusText, Does.Contain("No source metrics available"));
+        });
+    }
+
+    private sealed class CountingQuery : ICodeGraphQuery
+    {
+        public int ExecutionCount { get; private set; }
+        public string Id => "counting";
+        public string Name => "Counting";
+        public string Category => "Test";
+        public string Description => "Test query";
+        public string? DetailsHeader => "Rank";
+
+        public CodeQueryResult Execute(CodeQueryContext context, CancellationToken cancellationToken = default)
+        {
+            ExecutionCount++;
+            var matches = context.Graph.Nodes.Values
+                .Where(n => n.ElementType == CodeElementType.Class)
+                .OrderBy(n => n.Name)
+                .Select((n, idx) => new CodeQueryMatch(n, $"#{idx + 1}", idx + 1))
+                .ToList();
+            return new CodeQueryResult(matches);
+        }
     }
 
     private sealed class BlockingExpression(ManualResetEventSlim entered, ManualResetEventSlim release) : IExpression

@@ -171,6 +171,24 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Query:.
+        /// </summary>
+        public static string AdvancedSearch_QueryLabel {
+            get {
+                return ResourceManager.GetString("AdvancedSearch_QueryLabel", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Reset query to All elements.
+        /// </summary>
+        public static string AdvancedSearch_ResetQuery_Tooltip {
+            get {
+                return ResourceManager.GetString("AdvancedSearch_ResetQuery_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Add selected to graph (_collapsed).
         /// </summary>
         public static string AddSelectedToGraphCollapsed_Label {

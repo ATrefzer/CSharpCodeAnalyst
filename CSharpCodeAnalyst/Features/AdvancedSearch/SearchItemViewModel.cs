@@ -11,7 +11,9 @@ namespace CSharpCodeAnalyst.Features.AdvancedSearch;
 public sealed class SearchItemViewModel : INotifyPropertyChanged, ICodeElementProvider
 {
     private readonly Action<SearchItemViewModel, bool>? _onSelectionChanged;
+    private string _details = string.Empty;
     private bool _isSelected;
+    private double _sortValue;
 
     public SearchItemViewModel(Action<SearchItemViewModel, bool>? onSelectionChanged = null)
     {
@@ -22,6 +24,33 @@ public sealed class SearchItemViewModel : INotifyPropertyChanged, ICodeElementPr
     public string Type { get; set; } = string.Empty;
     public string FullPath { get; set; } = string.Empty;
     public CodeElement? CodeElement { get; set; }
+
+    public string Details
+    {
+        get => _details;
+        set
+        {
+            if (_details == value)
+            {
+                return;
+            }
+
+            _details = value;
+            OnPropertyChanged(nameof(Details));
+        }
+    }
+
+    public double SortValue
+    {
+        get => _sortValue;
+        set => _sortValue = value;
+    }
+
+    internal void SetQueryInfo(string details, double sortValue)
+    {
+        _sortValue = sortValue;
+        Details = details;
+    }
 
     public bool IsSelected
     {

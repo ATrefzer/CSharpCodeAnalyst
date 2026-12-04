@@ -1425,6 +1425,12 @@ Do you want to overwrite it?</value>
   <data name="AdvancedSearch_SelectedOnly" xml:space="preserve">
     <value>Selected only</value>
   </data>
+  <data name="AdvancedSearch_QueryLabel" xml:space="preserve">
+    <value>Query:</value>
+  </data>
+  <data name="AdvancedSearch_ResetQuery_Tooltip" xml:space="preserve">
+    <value>Reset query to All elements</value>
+  </data>
   <data name="PreviewCode" xml:space="preserve">
     <value>_Preview code</value>
   </data>
