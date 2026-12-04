@@ -150,7 +150,7 @@ public partial class App
         var viewModel = new MainViewModel(messaging, applicationSettings, userSettings, analyzerManager, refactoringService, projectService, metricStore, externalContractStore, mcpSnapshotProvider, mcpServerService);
         var graphViewModel = new GraphViewModel(graphViewState, explorer, messaging, applicationSettings, refactoringService);
         var treeViewModel = new TreeViewModel(messaging, refactoringService);
-        var searchViewModel = new AdvancedSearchViewModel(messaging, refactoringService);
+        var searchViewModel = new AdvancedSearchViewModel(messaging, refactoringService, metricStore);
         var infoPanelViewModel = new InfoPanelViewModel(messaging);
         var codePreviewService = new CodePreviewService(mainWindow);
 
