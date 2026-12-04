@@ -2051,6 +2051,123 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to _Preview code.
+        /// </summary>
+        public static string PreviewCode {
+            get {
+                return ResourceManager.GetString("PreviewCode", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Code Preview.
+        /// </summary>
+        public static string CodePreview_Title {
+            get {
+                return ResourceManager.GetString("CodePreview_Title", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pin window (keeps preview open and follows graph selection).
+        /// </summary>
+        public static string CodePreview_Pin_Tooltip {
+            get {
+                return ResourceManager.GetString("CodePreview_Pin_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Open in external editor.
+        /// </summary>
+        public static string CodePreview_OpenInEditor_Tooltip {
+            get {
+                return ResourceManager.GetString("CodePreview_OpenInEditor_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Open in editor.
+        /// </summary>
+        public static string CodePreview_OpenInEditor_Label {
+            get {
+                return ResourceManager.GetString("CodePreview_OpenInEditor_Label", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Previous location.
+        /// </summary>
+        public static string CodePreview_PreviousLocation_Tooltip {
+            get {
+                return ResourceManager.GetString("CodePreview_PreviousLocation_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Next location.
+        /// </summary>
+        public static string CodePreview_NextLocation_Tooltip {
+            get {
+                return ResourceManager.GetString("CodePreview_NextLocation_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Close (Esc).
+        /// </summary>
+        public static string CodePreview_Close_Tooltip {
+            get {
+                return ResourceManager.GetString("CodePreview_Close_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No source location available for this element..
+        /// </summary>
+        public static string CodePreview_NoLocations {
+            get {
+                return ResourceManager.GetString("CodePreview_NoLocations", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Source file not found: {0}.
+        /// </summary>
+        public static string CodePreview_FileNotFound {
+            get {
+                return ResourceManager.GetString("CodePreview_FileNotFound", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Could not read source file: {0}.
+        /// </summary>
+        public static string CodePreview_ReadError {
+            get {
+                return ResourceManager.GetString("CodePreview_ReadError", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Showing lines {0}–{1} around line {2} (large file)..
+        /// </summary>
+        public static string CodePreview_TruncatedNotice {
+            get {
+                return ResourceManager.GetString("CodePreview_TruncatedNotice", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preview code.
+        /// </summary>
+        public static string CodePreview_PreviewButton_Tooltip {
+            get {
+                return ResourceManager.GetString("CodePreview_PreviewButton_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Commits.
         /// </summary>
         public static string Knowledge_AreaSemantic {

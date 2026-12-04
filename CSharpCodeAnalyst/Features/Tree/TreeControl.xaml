@@ -189,6 +189,9 @@
                         </MenuItem.Icon>
                     </MenuItem>
 
+                    <MenuItem Header="{x:Static resources:Strings.PreviewCode}"
+                              Command="{Binding PreviewCodeCommand}" />
+
                     <MenuItem Header="{x:Static resources:Strings.JumpToCode}"
                               Command="{Binding JumpToCodeCommand}" />
                 </ContextMenu>

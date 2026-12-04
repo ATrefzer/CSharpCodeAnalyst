@@ -131,6 +131,10 @@
                         </MenuItem.Icon>
                     </MenuItem>
 
+                    <MenuItem Header="{x:Static resources:Strings.PreviewCode}"
+                              Command="{Binding PreviewCodeCommand}"
+                              CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />
+
                     <MenuItem Header="{x:Static resources:Strings.JumpToCode}"
                               Command="{Binding JumpToCodeCommand}"
                               CommandParameter="{Binding PlacementTarget.SelectedItem, RelativeSource={RelativeSource AncestorType=ContextMenu}}" />

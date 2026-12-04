@@ -69,18 +69,32 @@
                                           Background="Transparent">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Background="Transparent">
-                                            <Border.InputBindings>
-                                                <MouseBinding MouseAction="LeftClick"
-                                                              Command="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=DataContext.OpenSourceLocationCommand}"
-                                                              CommandParameter="{Binding}" />
-                                            </Border.InputBindings>
-                                            <TextBlock Margin="0 0 0 3" Text="{Binding}" 
-                                                       TextWrapping="Wrap"
-                                                       Cursor="Hand"
-                                                       TextDecorations="Underline"
-                                                       Foreground="Blue" />
-                                        </Border>
+                                        <DockPanel Margin="0,0,0,3">
+                                            <Button DockPanel.Dock="Left"
+                                                    Command="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=DataContext.PreviewSourceLocationCommand}"
+                                                    CommandParameter="{Binding}"
+                                                    ToolTip="{x:Static resources:Strings.CodePreview_PreviewButton_Tooltip}"
+                                                    Padding="3,1"
+                                                    Margin="0,0,5,0"
+                                                    VerticalAlignment="Top"
+                                                    Cursor="Hand"
+                                                    Background="Transparent"
+                                                    BorderThickness="0">
+                                                <Image Source="/Resources/search_32.png" Width="13" Height="13" />
+                                            </Button>
+                                            <Border Background="Transparent">
+                                                <Border.InputBindings>
+                                                    <MouseBinding MouseAction="LeftClick"
+                                                                  Command="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=DataContext.OpenSourceLocationCommand}"
+                                                                  CommandParameter="{Binding}" />
+                                                </Border.InputBindings>
+                                                <TextBlock Text="{Binding}"
+                                                           TextWrapping="Wrap"
+                                                           Cursor="Hand"
+                                                           TextDecorations="Underline"
+                                                           Foreground="Blue" />
+                                            </Border>
+                                        </DockPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

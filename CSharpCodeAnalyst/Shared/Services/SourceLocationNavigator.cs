@@ -91,6 +91,24 @@ public static class SourceLocationNavigator
         return relationships is [{ SourceLocations.Count: 1 }];
     }
 
+    /// <summary>
+    ///     A code element can be previewed whenever it has at least one source location (including
+    ///     partial types with several locations; the preview window provides a location switcher).
+    /// </summary>
+    public static bool CanPreview(CodeElement? element)
+    {
+        return element is { ElementType: not CodeElementType.Namespace and not CodeElementType.Assembly, SourceLocations.Count: > 0 };
+    }
+
+    /// <summary>
+    ///     An edge (single or bundled) can be previewed whenever any of its relationships carries
+    ///     at least one source location.
+    /// </summary>
+    public static bool CanPreview(IReadOnlyList<Relationship> relationships)
+    {
+        return relationships.Any(r => r.SourceLocations.Count > 0);
+    }
+
     public static void JumpTo(CodeElement element)
     {
         if (CanJump(element))

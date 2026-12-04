@@ -51,6 +51,7 @@ public class TreeViewModel : INotifyPropertyChanged
         ClearSearchCommand = new WpfCommand(() => _ = ClearSearchAsync());
         AddNodeToGraphCommand = new WpfCommand(AddNodesToGraph, CanAddNodesToGraph);
         CopyToClipboardCommand = new WpfCommand(OnCopyToClipboard, CanCopyToClipboard);
+        PreviewCodeCommand = new WpfCommand(PreviewCode, CanPreviewCode);
         JumpToCodeCommand = new WpfCommand(JumpToCode, CanJumpToCode);
 
         // Refactoring
@@ -169,6 +170,7 @@ public class TreeViewModel : INotifyPropertyChanged
     public ICommand AddNodeToGraphCommand { get; private set; }
     public ICommand DeleteFromModelCommand { get; }
     public ICommand CopyToClipboardCommand { get; private set; }
+    public ICommand PreviewCodeCommand { get; }
     public ICommand JumpToCodeCommand { get; }
     public ICommand CreateCodeElementCommand { get; private set; }
 
@@ -315,6 +317,20 @@ public class TreeViewModel : INotifyPropertyChanged
         }
 
         Clipboard.SetText(text);
+    }
+
+    private bool CanPreviewCode()
+    {
+        return GetSingleSelectedItem() is { CodeElement: { } element }
+               && SourceLocationNavigator.CanPreview(element);
+    }
+
+    private void PreviewCode()
+    {
+        if (GetSingleSelectedItem() is { CodeElement: { } element } && SourceLocationNavigator.CanPreview(element))
+        {
+            _messaging.Publish(new PreviewCodeRequest($"{element.ElementType}: {element.Name}", element.SourceLocations));
+        }
     }
 
     private bool CanJumpToCode()
