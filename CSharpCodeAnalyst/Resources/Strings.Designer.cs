@@ -423,11 +423,29 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Analysis.
+        /// </summary>
+        public static string Analysis_Header {
+            get {
+                return ResourceManager.GetString("Analysis_Header", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Analyzers.
         /// </summary>
         public static string Analyzers_Label {
             get {
                 return ResourceManager.GetString("Analyzers_Label", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Code Analysis.
+        /// </summary>
+        public static string CodeAnalysis_Header {
+            get {
+                return ResourceManager.GetString("CodeAnalysis_Header", resourceCulture);
             }
         }
         

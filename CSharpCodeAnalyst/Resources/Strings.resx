@@ -1470,4 +1470,10 @@ Do you want to overwrite it?</value>
   <data name="CodePreview_PreviewButton_Tooltip" xml:space="preserve">
     <value>Preview code</value>
   </data>
+  <data name="Analysis_Header" xml:space="preserve">
+    <value>Analysis</value>
+  </data>
+  <data name="CodeAnalysis_Header" xml:space="preserve">
+    <value>Code Analysis</value>
+  </data>
 </root>

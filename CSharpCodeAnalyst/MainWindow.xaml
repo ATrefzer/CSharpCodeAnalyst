@@ -83,6 +83,7 @@
 
                 </RibbonApplicationMenu>
             </Ribbon.ApplicationMenu>
+            <!-- Home: File I/O, Graph Exploration & Rendering -->
             <RibbonTab Header="{x:Static resources:Strings.Home_Header}" KeyTip="H">
                 <RibbonGroup Header="{x:Static resources:Strings.File_Header}"
                              LargeImageSource="/Resources/save_project.png">
@@ -138,52 +139,6 @@
                     <RibbonButton Label="{x:Static resources:Strings.SaveProject_Label}"
                                   LargeImageSource="/Resources/save_project.png"
                                   Command="{Binding SaveProjectCommand}" KeyTip="SA" />
-
-                    <!-- Sits with File rather than Tools because it shows the whole graph, not a
-                         selection. Opens a dynamic tab, see MainViewModel.OnShowDsm. -->
-                    <RibbonButton Label="{x:Static resources:Strings.Dsm_Label}"
-                                  LargeImageSource="/Resources/unstructured-data_32.png"
-                                  Command="{Binding ShowDsmCommand}" KeyTip="DS">
-                        <RibbonButton.ToolTip>
-                            <ToolTip Content="{x:Static resources:Strings.Dsm_Tooltip}" />
-                        </RibbonButton.ToolTip>
-                    </RibbonButton>
-
-                </RibbonGroup>
-
-                <RibbonGroup Header="{x:Static resources:Strings.Tools_Header}"
-                             LargeImageSource="/Resources/cycle_32.png">
-                    <RibbonButton Label="{x:Static resources:Strings.Find_Cycles_Label}"
-                                  LargeImageSource="/Resources/cycle_32.png"
-                                  Command="{Binding FindCyclesCommand}" KeyTip="CY" />
-
-                    <RibbonButton Label="{x:Static resources:Strings.AiAdvise_Label}"
-                                  LargeImageSource="/Resources/advisor.png"
-                                  Command="{Binding AiAdviseCommand}" KeyTip="AI">
-                        <RibbonButton.ToolTip>
-                            <ToolTip Content="{x:Static resources:Strings.AiAdvise_Tooltip}" />
-                        </RibbonButton.ToolTip>
-                    </RibbonButton>
-
-                    <RibbonSplitButton Label="{x:Static resources:Strings.Analyzers_Label}"
-                                       LargeImageSource="/Resources/analysis_32.png"
-                                       Command="{Binding ExecuteAnalyzerCommand}"
-                                       CommandParameter="{Binding Analyzers[0].Id}"
-                                       ItemsSource="{Binding Analyzers}" KeyTip="AN">
-
-                        <!-- Integrate analyzers -->
-                        <RibbonSplitButton.ItemContainerStyle>
-                            <Style TargetType="RibbonMenuItem">
-                                <Setter Property="Header" Value="{Binding Name}" />
-                                <Setter Property="ToolTip" Value="{Binding Description}" />
-                                <Setter Property="ImageSource" Value="/Resources/analysis_32.png" />
-                                <Setter Property="Command"
-                                        Value="{Binding DataContext.ExecuteAnalyzerCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
-                                <Setter Property="CommandParameter" Value="{Binding Id}" />
-                            </Style>
-                        </RibbonSplitButton.ItemContainerStyle>
-                    </RibbonSplitButton>
-
                 </RibbonGroup>
 
                 <RibbonGroup Header="{x:Static resources:Strings.CodeExplorer_Header}"
@@ -283,8 +238,6 @@
                             <ToolTip Content="{x:Static resources:Strings.Gallery_Tooltip}" />
                         </RibbonButton.ToolTip>
                     </RibbonButton>
-
-
                 </RibbonGroup>
 
                 <!-- Rendering -->
@@ -347,6 +300,67 @@
                     </Grid>
                 </RibbonGroup>
 
+                <!-- Help Ribbon Group -->
+                <RibbonGroup Header="{x:Static resources:Strings.Help_Header}"
+                             LargeImageSource="/Resources/help_32.png">
+                    <RibbonToggleButton Label="{x:Static resources:Strings.Legend_Label}"
+                                        LargeImageSource="/Resources/legend_32.png"
+                                        IsChecked="{Binding IsLegendOpen, Mode=TwoWay}" KeyTip="LE">
+                        <RibbonToggleButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Legend_Tooltip}" />
+                        </RibbonToggleButton.ToolTip>
+                    </RibbonToggleButton>
+                </RibbonGroup>
+            </RibbonTab>
+
+            <!-- Analysis: Static Code Analysis & Git History -->
+            <RibbonTab Header="{x:Static resources:Strings.Analysis_Header}" KeyTip="A">
+                <RibbonGroup Header="{x:Static resources:Strings.CodeAnalysis_Header}"
+                             LargeImageSource="/Resources/analysis_32.png">
+                    <RibbonButton Label="{x:Static resources:Strings.Find_Cycles_Label}"
+                                  LargeImageSource="/Resources/cycle_32.png"
+                                  Command="{Binding FindCyclesCommand}" KeyTip="CY">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Find_Cycles_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonSplitButton Label="{x:Static resources:Strings.Analyzers_Label}"
+                                       LargeImageSource="/Resources/analysis_32.png"
+                                       Command="{Binding ExecuteAnalyzerCommand}"
+                                       CommandParameter="{Binding Analyzers[0].Id}"
+                                       ItemsSource="{Binding Analyzers}" KeyTip="AN">
+
+                        <!-- Integrate analyzers -->
+                        <RibbonSplitButton.ItemContainerStyle>
+                            <Style TargetType="RibbonMenuItem">
+                                <Setter Property="Header" Value="{Binding Name}" />
+                                <Setter Property="ToolTip" Value="{Binding Description}" />
+                                <Setter Property="ImageSource" Value="/Resources/analysis_32.png" />
+                                <Setter Property="Command"
+                                        Value="{Binding DataContext.ExecuteAnalyzerCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                <Setter Property="CommandParameter" Value="{Binding Id}" />
+                            </Style>
+                        </RibbonSplitButton.ItemContainerStyle>
+                    </RibbonSplitButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.Dsm_Label}"
+                                  LargeImageSource="/Resources/unstructured-data_32.png"
+                                  Command="{Binding ShowDsmCommand}" KeyTip="DS">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Dsm_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.AiAdvise_Label}"
+                                  LargeImageSource="/Resources/advisor.png"
+                                  Command="{Binding AiAdviseCommand}" KeyTip="AI">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.AiAdvise_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+                </RibbonGroup>
+
                 <!-- Git History -->
                 <RibbonGroup Header="{x:Static resources:Strings.History}"
                              LargeImageSource="/Resources/inbox_32.png">
@@ -368,8 +382,6 @@
                         </RibbonButton.ToolTip>
                     </RibbonButton>
 
-                 
-
                     <RibbonButton Label="{x:Static resources:Strings.Hotspots_Label}"
                                   LargeImageSource="/Resources/hotspot_32.png"
                                   Command="{Binding History.HotspotsCommand}"
@@ -387,16 +399,16 @@
                             <ToolTip Content="{x:Static resources:Strings.ChangeCoupling_Tooltip}" />
                         </RibbonButton.ToolTip>
                     </RibbonButton>
-                    
+
                     <RibbonButton Label="{x:Static resources:Strings.Knowledge_Label}"
                                   LargeImageSource="/Resources/knowledge_32.png"
                                   Command="{Binding History.KnowledgeCommand}"
-                                  KeyTip="CC">
+                                  KeyTip="KN">
                         <RibbonButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.Knowledge_Tooltip}" />
                         </RibbonButton.ToolTip>
                     </RibbonButton>
-                    
+
                     <RibbonButton Label="{x:Static resources:Strings.EditAlias_Label}"
                                   LargeImageSource="/Resources/alias_32.png"
                                   Command="{Binding History.EditAliasCommand}"
@@ -406,19 +418,10 @@
                         </RibbonButton.ToolTip>
                     </RibbonButton>
                 </RibbonGroup>
+            </RibbonTab>
 
-                <!-- Help Ribbon Group -->
-                <RibbonGroup Header="{x:Static resources:Strings.Help_Header}"
-                             LargeImageSource="/Resources/help_32.png">
-                    <RibbonToggleButton Label="{x:Static resources:Strings.Legend_Label}"
-                                        LargeImageSource="/Resources/legend_32.png"
-                                        IsChecked="{Binding IsLegendOpen, Mode=TwoWay}" KeyTip="LE">
-                        <RibbonToggleButton.ToolTip>
-                            <ToolTip Content="{x:Static resources:Strings.Legend_Tooltip}" />
-                        </RibbonToggleButton.ToolTip>
-                    </RibbonToggleButton>
-                </RibbonGroup>
-
+            <!-- Tools: Snapshots & MCP Server -->
+            <RibbonTab Header="{x:Static resources:Strings.Tools_Header}" KeyTip="T">
                 <!-- Helpers Ribbon Group -->
                 <RibbonGroup Header="{x:Static resources:Strings.Helpers_Header}"
                              LargeImageSource="/Resources/snapshot_32.png">
@@ -450,7 +453,7 @@
                     </RibbonButton>
 
                     <RibbonButton Label="{x:Static resources:Strings.Mcp_CopySetup_Label}"
-                                  SmallImageSource="/Resources/clipboard_32.png"
+                                  LargeImageSource="/Resources/clipboard_32.png"
                                   Command="{Binding CopyMcpSetupCommand}" KeyTip="MS">
                         <RibbonButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.Mcp_CopySetup_Tooltip}" />
