@@ -391,6 +391,9 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         }
     }
 
+    private const RelationshipAttribute EventSubscriptionMask =
+        RelationshipAttribute.EventRegistration | RelationshipAttribute.EventUnregistration;
+
     public SearchResult FindIncomingCalls(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -400,10 +403,70 @@ public class CodeGraphExplorer : ICodeGraphExplorer
             return new SearchResult([], []);
         }
 
-        var calls = GetRelationships(d => d.Type == RelationshipType.Calls && d.TargetId == method.Id);
+        var includeDeferredUses = method.ElementType is CodeElementType.Method or CodeElementType.Property or CodeElementType.PropertyAccessor;
+        var handledEventIds = includeDeferredUses
+            ? method.Relationships
+                .Where(r => r.Type == RelationshipType.Handles)
+                .Select(r => r.TargetId)
+                .ToHashSet()
+            : [];
+
+        var calls = GetRelationships(d =>
+        {
+            if (d.TargetId != method.Id)
+            {
+                return false;
+            }
+
+            if (d.Type == RelationshipType.Calls)
+            {
+                return true;
+            }
+
+            if (!includeDeferredUses || d.Type != RelationshipType.Uses)
+            {
+                return false;
+            }
+
+            return !IsEventRegistrationMethodGroupUse(d, handledEventIds, _codeGraph);
+        });
         var callers = calls.Select(d => _codeGraph.Nodes[d.SourceId]);
 
         return new SearchResult(callers, calls);
+    }
+
+    /// <summary>
+    ///     Returns true when a <c>Uses [IsMethodGroup]</c> edge exists solely because the source
+    ///     subscribes/unsubscribes the target method to an internal event (<c>ev += Handler</c>).
+    ///     For such an assignment the parser records three static facts:
+    ///     1. <c>Handler -(Handles)-> Event</c>,
+    ///     2. <c>Source -(Uses [EventRegistration|EventUnregistration])-> Event</c>, and
+    ///     3. <c>Source -(Uses [IsMethodGroup])-> Handler</c> (the method group on the RHS of <c>+=</c>).
+    ///     The registration site does not invoke the handler - the real call chain runs through
+    ///     <c>Handles -> Event &lt;- Invokes</c>. Checking whether <c>Source</c> subscribes to any
+    ///     event that <c>Handler</c> handles filters out that wiring noise while keeping lambdas
+    ///     (<c>() => Foo()</c>), commands/delegates (<c>new WpfCommand(Foo)</c>), and handlers
+    ///     attached to external events (where no internal <c>Handles</c> edge exists).
+    /// </summary>
+    private static bool IsEventRegistrationMethodGroupUse(
+        Relationship use,
+        HashSet<string> targetHandledEventIds,
+        Graph.CodeGraph graph)
+    {
+        if (!use.HasAttribute(RelationshipAttribute.IsMethodGroup) || targetHandledEventIds.Count == 0)
+        {
+            return false;
+        }
+
+        if (!graph.Nodes.TryGetValue(use.SourceId, out var source))
+        {
+            return false;
+        }
+
+        return source.Relationships.Any(r =>
+            r.Type == RelationshipType.Uses &&
+            (r.Attributes & EventSubscriptionMask) != 0 &&
+            targetHandledEventIds.Contains(r.TargetId));
     }
 
 
@@ -482,8 +545,16 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         var specializationsByTarget = implementsAndOverrides.ToLookup(d => d.TargetId);
         var callsByTarget = allRelationships
             .Where(d => d.Type == RelationshipType.Calls).ToLookup(d => d.TargetId);
+        var usesByTarget = allRelationships
+            .Where(d => d.Type == RelationshipType.Uses).ToLookup(d => d.TargetId);
         var handledEventsBySource = allRelationships
             .Where(d => d.Type == RelationshipType.Handles).ToLookup(d => d.SourceId);
+        // Pre-indexed static lookup for event subscription sites (Source -(Uses [EventRegistration|Unregistration])-> Event),
+        // used to distinguish pure event-handler wiring (ev += Handler) from genuine delegate/lambda references.
+        var eventSubscriptionsBySource = allRelationships
+            .Where(d => d.Type == RelationshipType.Uses && (d.Attributes & EventSubscriptionMask) != 0)
+            .GroupBy(d => d.SourceId)
+            .ToDictionary(g => g.Key, g => g.Select(d => d.TargetId).ToHashSet());
         var invokersByTarget = allRelationships
             .Where(d => d.Type == RelationshipType.Invokes).ToLookup(d => d.TargetId);
 
@@ -561,6 +632,26 @@ public class CodeGraphExplorer : ICodeGraphExplorer
                     AddToProcessingQueue([caller], CreateContextForCaller(call, caller, context));
                 }
 
+                // Deferred references (lambda invocations, method groups / delegates, XAML
+                // handlers) are modeled as "Uses" rather than "Calls". Include the edge and its
+                // source as a terminal endpoint so callback/lambda wiring sites are visible,
+                // without falsely continuing the call chain past the wiring site.
+                //
+                // Pure internal event registrations (ev += Handler) are excluded here: the parser
+                // records both Handler -(Handles)-> Event and Source -(Uses [IsMethodGroup])-> Handler,
+                // and the registration site itself is not a caller - the real call chain is already
+                // followed via Handles -> Event <- Invokes below. For external events (no Handles edge
+                // in the graph), the Uses edge stays so the handler does not appear unreachable.
+                var handledEventIds = handledEventsBySource[element.Id].Select(d => d.TargetId).ToHashSet();
+                var uses = usesByTarget[element.Id].Where(use =>
+                    context.IsCallAllowed(use) &&
+                    !IsEventRegistrationUse(use, handledEventIds));
+                foreach (var use in uses)
+                {
+                    foundRelationships.Add(use);
+                    foundElements.Add(graph.Nodes[use.SourceId]);
+                }
+
                 // The abstractions (interface or base declarations) may be called instead of
                 // the concrete element. Follow them with the current restrictions.
                 var abstractions = Collect(abstractionsBySource[element.Id], d => d.TargetId);
@@ -574,6 +665,19 @@ public class CodeGraphExplorer : ICodeGraphExplorer
 
         return new SearchResult(foundElements, foundRelationships);
 
+
+        // Static check against the pre-indexed graph: true iff this IsMethodGroup edge comes from a
+        // source that subscribes/unsubscribes to an internal event handled by the target method.
+        bool IsEventRegistrationUse(Relationship use, HashSet<string> targetHandledEventIds)
+        {
+            if (!use.HasAttribute(RelationshipAttribute.IsMethodGroup) || targetHandledEventIds.Count == 0)
+            {
+                return false;
+            }
+
+            return eventSubscriptionsBySource.TryGetValue(use.SourceId, out var subscribedEvents) &&
+                   subscribedEvents.Overlaps(targetHandledEventIds);
+        }
 
         // Adds the relationships and their adjacent elements (selected by id) to the result.
         HashSet<CodeElement> Collect(IEnumerable<Relationship> relationships, Func<Relationship, string> selectId)
