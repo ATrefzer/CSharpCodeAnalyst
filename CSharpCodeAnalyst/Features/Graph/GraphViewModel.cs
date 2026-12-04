@@ -224,7 +224,13 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         // Selection changes come from the web view, not WPF input events, so WpfCommand's
         // CommandManager.RequerySuggested would not otherwise re-evaluate CanExecute predicates that
         // depend on the selection - FindPathsBetweenSelectedCommand does.
-        _state.SelectionChanged += () => WpfCommand.RaiseCanExecuteChanged();
+        _state.SelectionChanged += () =>
+        {
+            WpfCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(CanvasStatusText));
+        };
+
+        _state.Changed += NotifyStatusChanged;
 
         // Global commands, moved to toolbar
         // _state.AddGlobalCommand(new GlobalCommand(Strings.CompleteRelationships, CompleteRelationships));
@@ -320,7 +326,75 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
 
     public ICommand AddParentsCommand { get; }
 
+    public bool IsHideFilterActive => _state.HideFilter.IsActive();
+
+    public int ActiveHideFilterCount =>
+        _state.HideFilter.HiddenElementTypes.Count + _state.HideFilter.HiddenRelationshipTypes.Count;
+
+    public string HideFilterStatusText =>
+        IsHideFilterActive
+            ? string.Format(Strings.StatusBar_HideFilter_Active, ActiveHideFilterCount)
+            : Strings.StatusBar_HideFilter_Off;
+
+    public string HideFilterStatusTooltip => BuildHideFilterTooltip();
+
+    public string CanvasStatusText => BuildCanvasStatusText();
+
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void NotifyStatusChanged()
+    {
+        OnPropertyChanged(nameof(IsHideFilterActive));
+        OnPropertyChanged(nameof(ActiveHideFilterCount));
+        OnPropertyChanged(nameof(HideFilterStatusText));
+        OnPropertyChanged(nameof(HideFilterStatusTooltip));
+        OnPropertyChanged(nameof(CanvasStatusText));
+    }
+
+    private string BuildHideFilterTooltip()
+    {
+        var filter = _state.HideFilter;
+        if (!filter.IsActive())
+        {
+            return Strings.StatusBar_HideFilter_OffTooltip;
+        }
+
+        var lines = new List<string>(3);
+        if (filter.HiddenElementTypes.Count > 0)
+        {
+            var elements = string.Join(", ", filter.HiddenElementTypes.Select(t => t.ToString()).OrderBy(s => s));
+            lines.Add(string.Format(Strings.StatusBar_HideFilter_HiddenElements, elements));
+        }
+
+        if (filter.HiddenRelationshipTypes.Count > 0)
+        {
+            var rels = string.Join(", ", filter.HiddenRelationshipTypes.Select(t => t.ToString()).OrderBy(s => s));
+            lines.Add(string.Format(Strings.StatusBar_HideFilter_HiddenRelationships, rels));
+        }
+
+        lines.Add(Strings.StatusBar_HideFilter_ClickHint);
+        return string.Join(Environment.NewLine, lines);
+    }
+
+    private string BuildCanvasStatusText()
+    {
+        var nodeCount = _state.CodeGraph.Nodes.Count;
+        if (nodeCount == 0)
+        {
+            return Strings.StatusBar_CanvasEmpty;
+        }
+
+        var edgeCount = 0;
+        foreach (var node in _state.CodeGraph.Nodes.Values)
+        {
+            edgeCount += node.Relationships.Count;
+        }
+
+        var selectedCount = _state.SelectedIds.Count;
+        return selectedCount > 0
+            ? string.Format(Strings.StatusBar_CanvasSummaryWithSelection, nodeCount.ToString("N0"), edgeCount.ToString("N0"), selectedCount.ToString("N0"))
+            : string.Format(Strings.StatusBar_CanvasSummary, nodeCount.ToString("N0"), edgeCount.ToString("N0"));
+    }
 
 
 

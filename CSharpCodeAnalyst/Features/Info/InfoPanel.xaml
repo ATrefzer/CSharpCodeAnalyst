@@ -15,10 +15,10 @@
     </UserControl.Resources>
 
     <Border
-        IsHitTestVisible="true"
-        Background="LightYellow"
-        BorderBrush="Black" BorderThickness="1"
-        Padding="5" Opacity="0.8">
+        IsHitTestVisible="True"
+        Background="#FAFAFA"
+        BorderBrush="#DCDCDC" BorderThickness="1,0,0,0"
+        Padding="8">
 
         <ListView ItemsSource="{Binding QuickInfo}"
                   VirtualizingPanel.IsVirtualizing="True"
@@ -34,8 +34,11 @@
             </ListView.ItemsPanel>
             <ListView.ItemTemplate>
                 <DataTemplate>
-                    <StackPanel Margin="0 0 0 10">
-                        <TextBlock Text="{Binding Title}" FontWeight="Bold" />
+                    <StackPanel Margin="0,0,0,10">
+                        <TextBlock Text="{Binding Title}"
+                                   FontWeight="SemiBold"
+                                   Foreground="#1E293B"
+                                   Margin="0,0,0,4" />
 
                         <!-- Inner list for the describing lines -->
                         <ItemsControl ItemsSource="{Binding Lines}"
@@ -45,14 +48,18 @@
                                       Background="Transparent">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Grid>
+                                    <Grid Margin="0,1">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" SharedSizeGroup="label" />
                                             <ColumnDefinition />
                                         </Grid.ColumnDefinitions>
-                                        <TextBlock Grid.Column="0" Text="{Binding Label}" FontWeight="Bold"
-                                                   Margin="0,0,5,0" />
-                                        <TextBlock Grid.Column="1" Text="{Binding Value}" TextWrapping="Wrap" />
+                                        <TextBlock Grid.Column="0" Text="{Binding Label}"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#555555"
+                                                   Margin="0,0,6,0" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Value}"
+                                                   Foreground="#222222"
+                                                   TextWrapping="Wrap" />
                                     </Grid>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -61,7 +68,10 @@
                         <!-- Another list for the source code -->
                         <StackPanel Orientation="Vertical"
                                     Visibility="{Binding SourceLocations.Count, Converter={StaticResource NumberToVisibilityConverter}}">
-                            <TextBlock Text="{x:Static resources:Strings.Locations_Label}" FontWeight="Bold" Margin="0 10 0 0" />
+                            <TextBlock Text="{x:Static resources:Strings.Locations_Label}"
+                                       FontWeight="SemiBold"
+                                       Foreground="#555555"
+                                       Margin="0,8,0,3" />
                             <ItemsControl ItemsSource="{Binding SourceLocations}"
                                           ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                           ScrollViewer.VerticalScrollBarVisibility="Disabled"
@@ -92,7 +102,7 @@
                                                            TextWrapping="Wrap"
                                                            Cursor="Hand"
                                                            TextDecorations="Underline"
-                                                           Foreground="Blue" />
+                                                           Foreground="#0066CC" />
                                             </Border>
                                         </DockPanel>
                                     </DataTemplate>

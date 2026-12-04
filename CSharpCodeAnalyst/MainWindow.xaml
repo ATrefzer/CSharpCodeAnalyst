@@ -66,6 +66,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Ribbon>
@@ -83,7 +84,7 @@
 
                 </RibbonApplicationMenu>
             </Ribbon.ApplicationMenu>
-            <!-- Home: File I/O, Graph Exploration & Rendering -->
+            <!-- Home: File I/O, Code Analysis, Graph Exploration & Rendering -->
             <RibbonTab Header="{x:Static resources:Strings.Home_Header}" KeyTip="H">
                 <RibbonGroup Header="{x:Static resources:Strings.File_Header}"
                              LargeImageSource="/Resources/save_project.png">
@@ -139,6 +140,52 @@
                     <RibbonButton Label="{x:Static resources:Strings.SaveProject_Label}"
                                   LargeImageSource="/Resources/save_project.png"
                                   Command="{Binding SaveProjectCommand}" KeyTip="SA" />
+                </RibbonGroup>
+
+                <RibbonGroup Header="{x:Static resources:Strings.CodeAnalysis_Header}"
+                             LargeImageSource="/Resources/analysis_32.png">
+                    <RibbonButton Label="{x:Static resources:Strings.Find_Cycles_Label}"
+                                  LargeImageSource="/Resources/cycle_32.png"
+                                  Command="{Binding FindCyclesCommand}" KeyTip="CY">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Find_Cycles_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonSplitButton Label="{x:Static resources:Strings.Analyzers_Label}"
+                                       LargeImageSource="/Resources/analysis_32.png"
+                                       Command="{Binding ExecuteAnalyzerCommand}"
+                                       CommandParameter="{Binding Analyzers[0].Id}"
+                                       ItemsSource="{Binding Analyzers}" KeyTip="AN">
+
+                        <!-- Integrate analyzers -->
+                        <RibbonSplitButton.ItemContainerStyle>
+                            <Style TargetType="RibbonMenuItem">
+                                <Setter Property="Header" Value="{Binding Name}" />
+                                <Setter Property="ToolTip" Value="{Binding Description}" />
+                                <Setter Property="ImageSource" Value="/Resources/analysis_32.png" />
+                                <Setter Property="Command"
+                                        Value="{Binding DataContext.ExecuteAnalyzerCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                <Setter Property="CommandParameter" Value="{Binding Id}" />
+                            </Style>
+                        </RibbonSplitButton.ItemContainerStyle>
+                    </RibbonSplitButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.Dsm_Label}"
+                                  LargeImageSource="/Resources/unstructured-data_32.png"
+                                  Command="{Binding ShowDsmCommand}" KeyTip="DS">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Dsm_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.AiAdvise_Label}"
+                                  LargeImageSource="/Resources/advisor.png"
+                                  Command="{Binding AiAdviseCommand}" KeyTip="AI">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.AiAdvise_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
                 </RibbonGroup>
 
                 <RibbonGroup Header="{x:Static resources:Strings.CodeExplorer_Header}"
@@ -313,56 +360,9 @@
                 </RibbonGroup>
             </RibbonTab>
 
-            <!-- Analysis: Static Code Analysis & Git History -->
-            <RibbonTab Header="{x:Static resources:Strings.Analysis_Header}" KeyTip="A">
-                <RibbonGroup Header="{x:Static resources:Strings.CodeAnalysis_Header}"
-                             LargeImageSource="/Resources/analysis_32.png">
-                    <RibbonButton Label="{x:Static resources:Strings.Find_Cycles_Label}"
-                                  LargeImageSource="/Resources/cycle_32.png"
-                                  Command="{Binding FindCyclesCommand}" KeyTip="CY">
-                        <RibbonButton.ToolTip>
-                            <ToolTip Content="{x:Static resources:Strings.Find_Cycles_Tooltip}" />
-                        </RibbonButton.ToolTip>
-                    </RibbonButton>
-
-                    <RibbonSplitButton Label="{x:Static resources:Strings.Analyzers_Label}"
-                                       LargeImageSource="/Resources/analysis_32.png"
-                                       Command="{Binding ExecuteAnalyzerCommand}"
-                                       CommandParameter="{Binding Analyzers[0].Id}"
-                                       ItemsSource="{Binding Analyzers}" KeyTip="AN">
-
-                        <!-- Integrate analyzers -->
-                        <RibbonSplitButton.ItemContainerStyle>
-                            <Style TargetType="RibbonMenuItem">
-                                <Setter Property="Header" Value="{Binding Name}" />
-                                <Setter Property="ToolTip" Value="{Binding Description}" />
-                                <Setter Property="ImageSource" Value="/Resources/analysis_32.png" />
-                                <Setter Property="Command"
-                                        Value="{Binding DataContext.ExecuteAnalyzerCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
-                                <Setter Property="CommandParameter" Value="{Binding Id}" />
-                            </Style>
-                        </RibbonSplitButton.ItemContainerStyle>
-                    </RibbonSplitButton>
-
-                    <RibbonButton Label="{x:Static resources:Strings.Dsm_Label}"
-                                  LargeImageSource="/Resources/unstructured-data_32.png"
-                                  Command="{Binding ShowDsmCommand}" KeyTip="DS">
-                        <RibbonButton.ToolTip>
-                            <ToolTip Content="{x:Static resources:Strings.Dsm_Tooltip}" />
-                        </RibbonButton.ToolTip>
-                    </RibbonButton>
-
-                    <RibbonButton Label="{x:Static resources:Strings.AiAdvise_Label}"
-                                  LargeImageSource="/Resources/advisor.png"
-                                  Command="{Binding AiAdviseCommand}" KeyTip="AI">
-                        <RibbonButton.ToolTip>
-                            <ToolTip Content="{x:Static resources:Strings.AiAdvise_Tooltip}" />
-                        </RibbonButton.ToolTip>
-                    </RibbonButton>
-                </RibbonGroup>
-
-                <!-- Git History -->
-                <RibbonGroup Header="{x:Static resources:Strings.History}"
+            <!-- Source History: Git / Source Control History Analysis -->
+            <RibbonTab Header="{x:Static resources:Strings.SourceHistory_Header}" KeyTip="S">
+                <RibbonGroup Header="{x:Static resources:Strings.History_Data_Header}"
                              LargeImageSource="/Resources/inbox_32.png">
                     <RibbonButton Label="{x:Static resources:Strings.Collect}"
                                   LargeImageSource="/Resources/inbox_32.png"
@@ -382,6 +382,18 @@
                         </RibbonButton.ToolTip>
                     </RibbonButton>
 
+                    <RibbonButton Label="{x:Static resources:Strings.EditAlias_Label}"
+                                  LargeImageSource="/Resources/alias_32.png"
+                                  Command="{Binding History.EditAliasCommand}"
+                                  KeyTip="EA">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.EditAlias_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+                </RibbonGroup>
+
+                <RibbonGroup Header="{x:Static resources:Strings.Analysis_Header}"
+                             LargeImageSource="/Resources/hotspot_32.png">
                     <RibbonButton Label="{x:Static resources:Strings.Hotspots_Label}"
                                   LargeImageSource="/Resources/hotspot_32.png"
                                   Command="{Binding History.HotspotsCommand}"
@@ -406,15 +418,6 @@
                                   KeyTip="KN">
                         <RibbonButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.Knowledge_Tooltip}" />
-                        </RibbonButton.ToolTip>
-                    </RibbonButton>
-
-                    <RibbonButton Label="{x:Static resources:Strings.EditAlias_Label}"
-                                  LargeImageSource="/Resources/alias_32.png"
-                                  Command="{Binding History.EditAliasCommand}"
-                                  KeyTip="EA">
-                        <RibbonButton.ToolTip>
-                            <ToolTip Content="{x:Static resources:Strings.EditAlias_Tooltip}" />
                         </RibbonButton.ToolTip>
                     </RibbonButton>
                 </RibbonGroup>
@@ -467,7 +470,9 @@
             <Grid.ColumnDefinitions>
                 <ColumnDefinition x:Name="SplitterColumn" Width="Auto" />
                 <ColumnDefinition Width="5" />
-                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" MinWidth="250" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="RightSplitterColumn" Width="Auto" />
             </Grid.ColumnDefinitions>
 
             <!-- Navigation area -->
@@ -506,11 +511,6 @@
                     <!-- Search Tab -->
                     <TabItem Header="Advanced Search">
                         <advancedSearch:AdvancedSearchControl DataContext="{Binding SearchViewModel}" />
-                    </TabItem>
-
-                    <!-- Info Panel -->
-                    <TabItem Header="{x:Static resources:Strings.InfoPanel_TabHeader}">
-                        <info:InfoPanel DataContext="{Binding InfoPanelViewModel}" />
                     </TabItem>
 
                 </TabControl>
@@ -605,11 +605,187 @@
                      MainViewModel.DynamicTabs changes. Templates above define how such a tab's header
                      and content look. -->
             </TabControl>
+
+            <!-- Right splitter (only visible when the Info inspector is expanded) -->
+            <GridSplitter Grid.Column="3"
+                          Width="5"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Stretch"
+                          ShowsPreview="False"
+                          DragDelta="RightGridSplitter_DragDelta"
+                          Visibility="{Binding IsExpanded, ElementName=RightExpander, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+            <!-- Right collapsible Info inspector -->
+            <Expander Grid.Column="4" ExpandDirection="Left" IsExpanded="{Binding IsRightPanelExpanded, Mode=TwoWay}"
+                      x:Name="RightExpander"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                      Collapsed="RightExpander_Collapsed">
+                <Expander.Header>
+                    <TextBlock Text="{x:Static resources:Strings.InfoPanel_TabHeader}" FontWeight="Bold">
+                        <TextBlock.LayoutTransform>
+                            <RotateTransform Angle="90" />
+                        </TextBlock.LayoutTransform>
+                    </TextBlock>
+                </Expander.Header>
+
+                <Expander.Style>
+                    <Style TargetType="Expander">
+                        <Setter Property="MinWidth" Value="{x:Static analyst:MainWindow.InfoMinWidthCollapsed}" />
+                        <Style.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter Property="MinWidth" Value="{x:Static analyst:MainWindow.InfoMinWidthExpanded}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Expander.Style>
+
+                <info:InfoPanel DataContext="{Binding InfoPanelViewModel}"
+                                Visibility="{Binding IsRightPanelExpanded, Converter={StaticResource BooleanToVisibilityConverter}}" />
+            </Expander>
         </Grid>
+
+        <!-- Global Status Bar -->
+        <Border Grid.Row="2"
+                Background="#F3F4F6"
+                BorderBrush="#D5D9DF"
+                BorderThickness="0,1,0,0"
+                Padding="8,2">
+            <Border.Resources>
+                <Style x:Key="StatusBarActionButtonStyle" TargetType="Button">
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="BorderBrush" Value="Transparent" />
+                    <Setter Property="BorderThickness" Value="1" />
+                    <Setter Property="Foreground" Value="#4B5563" />
+                    <Setter Property="FontSize" Value="11" />
+                    <Setter Property="Padding" Value="6,1" />
+                    <Setter Property="Cursor" Value="Hand" />
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="Button">
+                                <Border x:Name="PillBorder"
+                                        Background="{TemplateBinding Background}"
+                                        BorderBrush="{TemplateBinding BorderBrush}"
+                                        BorderThickness="{TemplateBinding BorderThickness}"
+                                        CornerRadius="3"
+                                        Padding="{TemplateBinding Padding}">
+                                    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="PillBorder" Property="Opacity" Value="0.88" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </Border.Resources>
+
+            <DockPanel LastChildFill="True">
+                <!-- Right-aligned actionable status badges -->
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <!-- Hide Filter Indicator (clickable to open Hide Filter dialog) -->
+                    <Button Command="{Binding GraphViewModel.OpenGraphHideDialogCommand}"
+                            ToolTip="{Binding GraphViewModel.HideFilterStatusTooltip}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource StatusBarActionButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding GraphViewModel.IsHideFilterActive}" Value="True">
+                                        <Setter Property="Background" Value="#FEF3C7" />
+                                        <Setter Property="BorderBrush" Value="#F59E0B" />
+                                        <Setter Property="Foreground" Value="#92400E" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding GraphViewModel.IsHideFilterActive}" Value="False" />
+                                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Background" Value="#E5E7EB" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#9CA3AF" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding GraphViewModel.IsHideFilterActive}" Value="True">
+                                                <Setter Property="Fill" Value="#D97706" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding GraphViewModel.HideFilterStatusText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
+                    <Rectangle Width="1" Height="12" Fill="#D1D5DB" Margin="6,0" VerticalAlignment="Center" />
+
+                    <!-- MCP Server Indicator (clickable to start/stop MCP server) -->
+                    <Button Command="{Binding ToggleMcpServerCommand}"
+                            ToolTip="{Binding McpServerTooltip}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource StatusBarActionButtonStyle}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMcpServerRunning}" Value="True">
+                                        <Setter Property="Background" Value="#DCFCE7" />
+                                        <Setter Property="BorderBrush" Value="#4ADE80" />
+                                        <Setter Property="Foreground" Value="#166534" />
+                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                    </DataTrigger>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsMcpServerRunning}" Value="False" />
+                                            <Condition Binding="{Binding IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Background" Value="#E5E7EB" />
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#9CA3AF" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsMcpServerRunning}" Value="True">
+                                                <Setter Property="Fill" Value="#16A34A" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding McpStatusText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <!-- Left-aligned model & canvas counters -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ModelStatusText}"
+                               FontSize="11"
+                               Foreground="#4B5563"
+                               VerticalAlignment="Center" />
+
+                    <Rectangle Width="1" Height="12" Fill="#D1D5DB" Margin="8,0" VerticalAlignment="Center" />
+
+                    <TextBlock Text="{Binding GraphViewModel.CanvasStatusText}"
+                               FontSize="11"
+                               Foreground="#4B5563"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
 
 
         <!-- Loading Overlay -->
-        <Grid Grid.Row="0" Grid.RowSpan="2"
+        <Grid Grid.Row="0" Grid.RowSpan="3"
               Background="#80000000"
               Visibility="{Binding IsLoading, Converter={StaticResource BooleanToVisibilityConverter}}">
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">

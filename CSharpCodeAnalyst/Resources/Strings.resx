@@ -1476,4 +1476,49 @@ Do you want to overwrite it?</value>
   <data name="CodeAnalysis_Header" xml:space="preserve">
     <value>Code Analysis</value>
   </data>
+  <data name="SourceHistory_Header" xml:space="preserve">
+    <value>Source History</value>
+  </data>
+  <data name="History_Data_Header" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="StatusBar_NoModel" xml:space="preserve">
+    <value>No solution loaded</value>
+  </data>
+  <data name="StatusBar_ModelSummary" xml:space="preserve">
+    <value>Model: {0} elements · {1} relationships</value>
+  </data>
+  <data name="StatusBar_CanvasEmpty" xml:space="preserve">
+    <value>Canvas: empty</value>
+  </data>
+  <data name="StatusBar_CanvasSummary" xml:space="preserve">
+    <value>Canvas: {0} nodes · {1} edges</value>
+  </data>
+  <data name="StatusBar_CanvasSummaryWithSelection" xml:space="preserve">
+    <value>Canvas: {0} nodes · {1} edges ({2} selected)</value>
+  </data>
+  <data name="StatusBar_HideFilter_Off" xml:space="preserve">
+    <value>Hide filter: Off</value>
+  </data>
+  <data name="StatusBar_HideFilter_Active" xml:space="preserve">
+    <value>Hide filter: {0} active</value>
+  </data>
+  <data name="StatusBar_HideFilter_OffTooltip" xml:space="preserve">
+    <value>No hide filters active. Click to configure.</value>
+  </data>
+  <data name="StatusBar_HideFilter_HiddenElements" xml:space="preserve">
+    <value>Hidden elements: {0}</value>
+  </data>
+  <data name="StatusBar_HideFilter_HiddenRelationships" xml:space="preserve">
+    <value>Hidden relationships: {0}</value>
+  </data>
+  <data name="StatusBar_HideFilter_ClickHint" xml:space="preserve">
+    <value>Click to configure hide filters.</value>
+  </data>
+  <data name="StatusBar_McpRunning" xml:space="preserve">
+    <value>MCP: Running (:{0})</value>
+  </data>
+  <data name="StatusBar_McpStopped" xml:space="preserve">
+    <value>MCP: Off</value>
+  </data>
 </root>

@@ -228,6 +228,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             }
 
             _infoPanelViewModel = value;
+            _infoPanelViewModel?.Hide(!IsRightPanelExpanded);
             OnPropertyChanged();
         }
     }
@@ -256,6 +257,22 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             }
 
             field = value;
+            OnPropertyChanged();
+        }
+    } = true;
+
+    public bool IsRightPanelExpanded
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            InfoPanelViewModel?.Hide(!value);
             OnPropertyChanged();
         }
     } = true;
@@ -346,6 +363,27 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         IsMcpServerRunning
             ? string.Format(Strings.Mcp_Tooltip_Running, _mcpServerService.Endpoint)
             : Strings.Mcp_Tooltip_Stopped;
+
+    public string McpStatusText =>
+        IsMcpServerRunning
+            ? string.Format(Strings.StatusBar_McpRunning, _mcpServerService.Endpoint?.Port ?? _applicationSettings.McpServerPort)
+            : Strings.StatusBar_McpStopped;
+
+    public string ModelStatusText
+    {
+        get;
+        private set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            OnPropertyChanged();
+        }
+    } = Strings.StatusBar_NoModel;
+
     public ICommand RestoreCommand { get; }
 
 
@@ -435,7 +473,6 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             }
 
             field = value;
-            InfoPanelViewModel?.Hide(value != TabIndices.Left.InfoPanel);
             OnPropertyChanged();
         }
     }
@@ -1035,6 +1072,10 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         outputs.Add(new StatisticsOutput(Strings.Statistics_CodeElements, codeGraph.Nodes.Count.ToString(CultureInfo.InvariantCulture)));
         outputs.Add(new StatisticsOutput(Strings.Statistics_Relationships, numberOfRelationships.ToString(CultureInfo.InvariantCulture)));
         Statistics = outputs;
+        ModelStatusText = string.Format(
+            Strings.StatusBar_ModelSummary,
+            codeGraph.Nodes.Count.ToString("N0"),
+            numberOfRelationships.ToString("N0"));
     }
 
     private async void OnImportSolution()
@@ -1359,6 +1400,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(IsMcpServerRunning));
         OnPropertyChanged(nameof(McpServerLabel));
         OnPropertyChanged(nameof(McpServerTooltip));
+        OnPropertyChanged(nameof(McpStatusText));
 
         // The copy command is only available while the server runs.
         WpfCommand.RaiseCanExecuteChanged();

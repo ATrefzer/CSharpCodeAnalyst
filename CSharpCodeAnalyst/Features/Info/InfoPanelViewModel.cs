@@ -19,13 +19,13 @@ internal sealed class InfoPanelViewModel : INotifyPropertyChanged
 {
     private readonly IPublisher? _publisher;
     private bool _hide;
+    private List<QuickInfo>? _pendingQuickInfo;
 
     public InfoPanelViewModel(IPublisher? publisher = null)
     {
         _publisher = publisher;
         OpenSourceLocationCommand = new WpfCommand<SourceLocation>(OpenSourceLocation);
         PreviewSourceLocationCommand = new WpfCommand<SourceLocation>(PreviewSourceLocation);
-        Hide(true);
     }
 
     public ICommand OpenSourceLocationCommand { get; }
@@ -81,13 +81,15 @@ internal sealed class InfoPanelViewModel : INotifyPropertyChanged
 
     public void HandleUpdateQuickInfo(QuickInfoUpdateRequest quickInfoUpdateRequest)
     {
-        // May come from any view
+        // May come from any view. Defer UI updates while collapsed, but keep the latest
+        // payload so expanding the inspector immediately reflects the current selection.
         if (_hide)
         {
-            // This can be very slow if updated even the help is not visible.
+            _pendingQuickInfo = quickInfoUpdateRequest.QuickInfo;
             return;
         }
 
+        _pendingQuickInfo = null;
         QuickInfo = quickInfoUpdateRequest.QuickInfo;
     }
 
@@ -98,6 +100,7 @@ internal sealed class InfoPanelViewModel : INotifyPropertyChanged
 
     public void ClearQuickInfo()
     {
+        _pendingQuickInfo = null;
         QuickInfo = QuickInfoFactory.DefaultInfo;
         OnPropertyChanged(nameof(QuickInfo));
     }
@@ -109,5 +112,10 @@ internal sealed class InfoPanelViewModel : INotifyPropertyChanged
     public void Hide(bool hide)
     {
         _hide = hide;
+        if (!hide && _pendingQuickInfo is not null)
+        {
+            QuickInfo = _pendingQuickInfo;
+            _pendingQuickInfo = null;
+        }
     }
 }

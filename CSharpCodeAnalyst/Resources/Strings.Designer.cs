@@ -450,6 +450,141 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Data.
+        /// </summary>
+        public static string History_Data_Header {
+            get {
+                return ResourceManager.GetString("History_Data_Header", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Source History.
+        /// </summary>
+        public static string SourceHistory_Header {
+            get {
+                return ResourceManager.GetString("SourceHistory_Header", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Canvas: empty.
+        /// </summary>
+        public static string StatusBar_CanvasEmpty {
+            get {
+                return ResourceManager.GetString("StatusBar_CanvasEmpty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Canvas: {0} nodes · {1} edges.
+        /// </summary>
+        public static string StatusBar_CanvasSummary {
+            get {
+                return ResourceManager.GetString("StatusBar_CanvasSummary", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Canvas: {0} nodes · {1} edges ({2} selected).
+        /// </summary>
+        public static string StatusBar_CanvasSummaryWithSelection {
+            get {
+                return ResourceManager.GetString("StatusBar_CanvasSummaryWithSelection", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Hide filter: {0} active.
+        /// </summary>
+        public static string StatusBar_HideFilter_Active {
+            get {
+                return ResourceManager.GetString("StatusBar_HideFilter_Active", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Click to configure hide filters..
+        /// </summary>
+        public static string StatusBar_HideFilter_ClickHint {
+            get {
+                return ResourceManager.GetString("StatusBar_HideFilter_ClickHint", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Hidden elements: {0}.
+        /// </summary>
+        public static string StatusBar_HideFilter_HiddenElements {
+            get {
+                return ResourceManager.GetString("StatusBar_HideFilter_HiddenElements", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Hidden relationships: {0}.
+        /// </summary>
+        public static string StatusBar_HideFilter_HiddenRelationships {
+            get {
+                return ResourceManager.GetString("StatusBar_HideFilter_HiddenRelationships", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Hide filter: Off.
+        /// </summary>
+        public static string StatusBar_HideFilter_Off {
+            get {
+                return ResourceManager.GetString("StatusBar_HideFilter_Off", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No hide filters active. Click to configure..
+        /// </summary>
+        public static string StatusBar_HideFilter_OffTooltip {
+            get {
+                return ResourceManager.GetString("StatusBar_HideFilter_OffTooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to MCP: Running (:{0}).
+        /// </summary>
+        public static string StatusBar_McpRunning {
+            get {
+                return ResourceManager.GetString("StatusBar_McpRunning", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to MCP: Off.
+        /// </summary>
+        public static string StatusBar_McpStopped {
+            get {
+                return ResourceManager.GetString("StatusBar_McpStopped", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Model: {0} elements · {1} relationships.
+        /// </summary>
+        public static string StatusBar_ModelSummary {
+            get {
+                return ResourceManager.GetString("StatusBar_ModelSummary", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No solution loaded.
+        /// </summary>
+        public static string StatusBar_NoModel {
+            get {
+                return ResourceManager.GetString("StatusBar_NoModel", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to _Apply.
         /// </summary>
         public static string Apply {

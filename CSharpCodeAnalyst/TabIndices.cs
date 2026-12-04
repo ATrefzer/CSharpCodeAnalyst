@@ -12,7 +12,6 @@ internal static class TabIndices
     {
         public const int TreeView = 0;
         public const int AdvancedSearch = 1;
-        public const int InfoPanel = 2;
     }
 
     /// <summary>

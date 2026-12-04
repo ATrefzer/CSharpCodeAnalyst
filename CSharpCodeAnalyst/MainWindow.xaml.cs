@@ -21,18 +21,27 @@ public partial class MainWindow
 {
     public const double TreeMinWidthCollapsed = 24;
     public const double TreeMinWidthExpanded = 400;
+    public const double InfoMinWidthCollapsed = 24;
+    public const double InfoMinWidthExpanded = 220;
+    private const double InfoDefaultWidthExpanded = 280;
+    private double _lastRightPanelWidth = InfoDefaultWidthExpanded;
 
     public MainWindow()
     {
         InitializeComponent();
         Loaded += MainWindow_Loaded;
         LeftExpander.Expanded += LeftExpander_Expanded;
+        RightExpander.Expanded += RightExpander_Expanded;
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        // Set a fixed width for the left column on first load to prevent jumping
+        // Set a fixed width for the side columns on first load to prevent jumping
         EnsureLeftColumnWidth();
+        if (RightExpander.IsExpanded)
+        {
+            EnsureRightColumnWidth();
+        }
 
         if (DataContext is MainViewModel mainVm)
         {
@@ -133,6 +142,33 @@ public partial class MainWindow
         EnsureLeftColumnWidth();
     }
 
+    private void EnsureRightColumnWidth()
+    {
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (RightExpander.IsExpanded &&
+                (RightSplitterColumn.Width.IsAuto || RightSplitterColumn.Width.Value < InfoMinWidthExpanded))
+            {
+                RightSplitterColumn.Width = new GridLength(Math.Max(_lastRightPanelWidth, InfoMinWidthExpanded));
+            }
+        }), DispatcherPriority.Loaded);
+    }
+
+    private void RightExpander_Collapsed(object sender, RoutedEventArgs e)
+    {
+        if (RightSplitterColumn.ActualWidth >= InfoMinWidthExpanded)
+        {
+            _lastRightPanelWidth = RightSplitterColumn.ActualWidth;
+        }
+
+        RightSplitterColumn.Width = GridLength.Auto;
+    }
+
+    private void RightExpander_Expanded(object sender, RoutedEventArgs e)
+    {
+        EnsureRightColumnWidth();
+    }
+
     private void GridSplitter_DragDelta(object sender, DragDeltaEventArgs e)
     {
         var expander = LeftExpander;
@@ -152,6 +188,28 @@ public partial class MainWindow
         {
             SplitterColumn.Width = new GridLength(newWidth);
         }
+    }
+
+    private void RightGridSplitter_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        var expander = RightExpander;
+        var minWidth = expander.IsExpanded ? InfoMinWidthExpanded : InfoMinWidthCollapsed;
+        var maxWidth = Math.Max(minWidth, SplitterGrid.ActualWidth - SplitterColumn.ActualWidth - 260);
+        var newWidth = RightSplitterColumn.ActualWidth - e.HorizontalChange;
+
+        if (newWidth < minWidth)
+        {
+            e.Handled = true;
+            newWidth = minWidth;
+        }
+        else if (newWidth > maxWidth)
+        {
+            e.Handled = true;
+            newWidth = maxWidth;
+        }
+
+        _lastRightPanelWidth = newWidth;
+        RightSplitterColumn.Width = new GridLength(newWidth);
     }
 
     public void HandleLocateInTreeRequest(LocateInTreeRequest request)
