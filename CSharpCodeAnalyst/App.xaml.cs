@@ -10,6 +10,7 @@ using CSharpCodeAnalyst.Features.AdvancedSearch;
 using CSharpCodeAnalyst.Persistence.Json;
 using CSharpCodeAnalyst.Resources;
 using CSharpCodeAnalyst.Features.Analyzers;
+using CSharpCodeAnalyst.Features.CodePreview;
 using CSharpCodeAnalyst.Features.Graph;
 using CSharpCodeAnalyst.Features.Info;
 using CSharpCodeAnalyst.Features.Mcp;
@@ -150,7 +151,8 @@ public partial class App
         var graphViewModel = new GraphViewModel(graphViewState, explorer, messaging, applicationSettings, refactoringService);
         var treeViewModel = new TreeViewModel(messaging, refactoringService);
         var searchViewModel = new AdvancedSearchViewModel(messaging, refactoringService);
-        var infoPanelViewModel = new InfoPanelViewModel();
+        var infoPanelViewModel = new InfoPanelViewModel(messaging);
+        var codePreviewService = new CodePreviewService(mainWindow);
 
         viewModel.InfoPanelViewModel = infoPanelViewModel;
         viewModel.GraphViewModel = graphViewModel;
@@ -166,6 +168,8 @@ public partial class App
         messaging.Subscribe<ExploreSelectedRequest>(graphViewModel.HandleExploreSelectedRequest);
         messaging.Subscribe<RemoveSelectedElementsRequest>(graphViewModel.HandleRemoveSelectedRequest);
         messaging.Subscribe<QuickInfoUpdateRequest>(infoPanelViewModel.HandleUpdateQuickInfo);
+        messaging.Subscribe<QuickInfoUpdateRequest>(codePreviewService.HandleQuickInfoUpdate);
+        messaging.Subscribe<PreviewCodeRequest>(codePreviewService.HandlePreviewCodeRequest);
         messaging.Subscribe<CycleCalculationComplete>(viewModel.HandleCycleCalculationComplete);
         messaging.Subscribe<ShowPartitionsRequest>(viewModel.HandleShowPartitionsRequest);
         messaging.Subscribe<ShowCycleGroupRequest>(viewModel.HandleShowCycleGroupRequest);

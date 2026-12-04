@@ -1,0 +1,290 @@
+<Window x:Class="CSharpCodeAnalyst.Features.CodePreview.CodePreviewWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:resources="clr-namespace:CSharpCodeAnalyst.Resources"
+        xmlns:codePreview="clr-namespace:CSharpCodeAnalyst.Features.CodePreview"
+        mc:Ignorable="d"
+        d:DataContext="{d:DesignInstance codePreview:CodePreviewViewModel}"
+        Title="{Binding Title}"
+        Width="780"
+        Height="480"
+        MinWidth="420"
+        MinHeight="220"
+        WindowStyle="None"
+        ResizeMode="CanResizeWithGrip"
+        ShowInTaskbar="False"
+        Background="White">
+
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0"
+                      ResizeBorderThickness="6"
+                      GlassFrameThickness="0"
+                      CornerRadius="0" />
+    </WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Styles/ButtonStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+
+            <!-- Compact flat button for the floating preview header -->
+            <Style x:Key="PreviewHeaderButtonStyle" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="6,3" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FontSize" Value="11" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Border"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="3"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Border" Property="Background" Value="#E2E2E2" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Border" Property="Background" Value="#D0D0D0" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.35" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="PinToggleStyle" TargetType="ToggleButton">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="Padding" Value="5,3" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Border x:Name="Border"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="3"
+                                    Padding="{TemplateBinding Padding}">
+                                <!-- Pin vector glyph: tilted when unpinned, upright & accent-colored when pinned -->
+                                <Path x:Name="PinGlyph"
+                                      Data="M 6,1 L 10,1 L 10,6 L 12,8 L 12,9 L 8.6,9 L 8.6,14 L 7.4,14 L 7.4,9 L 4,9 L 4,8 L 6,6 Z"
+                                      Width="14"
+                                      Height="14"
+                                      Stretch="Uniform"
+                                      Fill="#555555"
+                                      RenderTransformOrigin="0.5,0.5">
+                                    <Path.RenderTransform>
+                                        <RotateTransform Angle="35" />
+                                    </Path.RenderTransform>
+                                </Path>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Border" Property="Background" Value="#E2E2E2" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Border" Property="Background" Value="#D6E9FA" />
+                                    <Setter TargetName="Border" Property="BorderBrush" Value="#5B9BD5" />
+                                    <Setter TargetName="PinGlyph" Property="Fill" Value="#005A9E" />
+                                    <Setter TargetName="PinGlyph" Property="RenderTransform">
+                                        <Setter.Value>
+                                            <RotateTransform Angle="0" />
+                                        </Setter.Value>
+                                    </Setter>
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Window.InputBindings>
+        <KeyBinding Key="Escape" Command="{Binding CloseCommand}" />
+    </Window.InputBindings>
+
+    <Border BorderBrush="#9A9A9A" BorderThickness="1" Background="White">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- Draggable Header -->
+            <Border Grid.Row="0"
+                    Background="#F3F3F3"
+                    BorderBrush="#D8D8D8"
+                    BorderThickness="0,0,0,1"
+                    Padding="10,6,6,6"
+                    MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <!-- Multi-location switcher (visible for partial classes / bundled edges) -->
+                        <StackPanel Orientation="Horizontal"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,6,0"
+                                    Visibility="{Binding HasMultipleLocations, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <Button Style="{StaticResource PreviewHeaderButtonStyle}"
+                                    Command="{Binding PreviousLocationCommand}"
+                                    ToolTip="{x:Static resources:Strings.CodePreview_PreviousLocation_Tooltip}"
+                                    Content="◀" />
+                            <TextBlock Text="{Binding LocationCounterText}"
+                                       FontSize="11"
+                                       Foreground="#444444"
+                                       VerticalAlignment="Center"
+                                       Margin="4,0" />
+                            <Button Style="{StaticResource PreviewHeaderButtonStyle}"
+                                    Command="{Binding NextLocationCommand}"
+                                    ToolTip="{x:Static resources:Strings.CodePreview_NextLocation_Tooltip}"
+                                    Content="▶" />
+                        </StackPanel>
+
+                        <Button Style="{StaticResource PreviewHeaderButtonStyle}"
+                                Command="{Binding OpenInEditorCommand}"
+                                Content="{x:Static resources:Strings.CodePreview_OpenInEditor_Label}"
+                                ToolTip="{x:Static resources:Strings.CodePreview_OpenInEditor_Tooltip}"
+                                Margin="0,0,4,0" />
+
+                        <ToggleButton Style="{StaticResource PinToggleStyle}"
+                                      IsChecked="{Binding IsPinned, Mode=TwoWay}"
+                                      ToolTip="{x:Static resources:Strings.CodePreview_Pin_Tooltip}"
+                                      Margin="0,0,4,0" />
+
+                        <Button Style="{StaticResource PreviewHeaderButtonStyle}"
+                                Command="{Binding CloseCommand}"
+                                ToolTip="{x:Static resources:Strings.CodePreview_Close_Tooltip}"
+                                Padding="5,3">
+                            <Image Source="/Resources/close_16.png" Width="10" Height="10" />
+                        </Button>
+                    </StackPanel>
+
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Title}"
+                                   FontSize="12.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="#222222"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding FileHeader}"
+                                   ToolTip="{Binding FullFilePath}"
+                                   FontSize="11"
+                                   Foreground="#666666"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <!-- Optional notice banner (e.g. truncated window for gigantic files) -->
+            <Border Grid.Row="1"
+                    Background="#FFF8E1"
+                    BorderBrush="#FFE082"
+                    BorderThickness="0,0,0,1"
+                    Padding="10,4"
+                    Visibility="{Binding HasNotice, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <TextBlock Text="{Binding NoticeMessage}"
+                           FontSize="11"
+                           Foreground="#6D4C00"
+                           TextTrimming="CharacterEllipsis" />
+            </Border>
+
+            <!-- Virtualized Code Viewer -->
+            <ListBox Grid.Row="2"
+                     x:Name="CodeList"
+                     ItemsSource="{Binding Lines}"
+                     SelectionMode="Extended"
+                     FontFamily="Consolas, Courier New"
+                     FontSize="12"
+                     BorderThickness="0"
+                     Background="White"
+                     Padding="0"
+                     VirtualizingPanel.IsVirtualizing="True"
+                     VirtualizingPanel.VirtualizationMode="Recycling"
+                     VirtualizingPanel.ScrollUnit="Item"
+                     ScrollViewer.CanContentScroll="True"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                     PreviewKeyDown="CodeList_PreviewKeyDown"
+                     Visibility="{Binding HasCode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="{x:Type ListBoxItem}">
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0" />
+                        <Setter Property="BorderThickness" Value="0" />
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsTarget}" Value="True">
+                                <Setter Property="Background" Value="#FFF3B0" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type codePreview:SourceCodeLine}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="54" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+
+                            <Border Grid.Column="0"
+                                    Background="#F7F7F7"
+                                    BorderBrush="#E5E5E5"
+                                    BorderThickness="0,0,1,0"
+                                    Padding="4,1,8,1">
+                                <TextBlock Text="{Binding LineNumber}"
+                                           HorizontalAlignment="Right"
+                                           Foreground="#888888">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsTarget}" Value="True">
+                                                    <Setter Property="FontWeight" Value="Bold" />
+                                                    <Setter Property="Foreground" Value="#333333" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+
+                            <TextBlock Grid.Column="1"
+                                       Text="{Binding Text}"
+                                       Padding="10,1,16,1"
+                                       Foreground="#1E1E1E" />
+                        </Grid>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <!-- Missing file / no location fallback -->
+            <TextBlock Grid.Row="2"
+                       Text="{Binding ErrorMessage}"
+                       Foreground="#666666"
+                       FontSize="12"
+                       TextWrapping="Wrap"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center"
+                       Margin="24"
+                       Visibility="{Binding HasError, Converter={StaticResource BooleanToVisibilityConverter}}" />
+        </Grid>
+    </Border>
+</Window>

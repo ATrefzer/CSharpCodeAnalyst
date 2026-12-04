@@ -1425,4 +1425,43 @@ Do you want to overwrite it?</value>
   <data name="AdvancedSearch_SelectedOnly" xml:space="preserve">
     <value>Selected only</value>
   </data>
+  <data name="PreviewCode" xml:space="preserve">
+    <value>_Preview code</value>
+  </data>
+  <data name="CodePreview_Title" xml:space="preserve">
+    <value>Code Preview</value>
+  </data>
+  <data name="CodePreview_Pin_Tooltip" xml:space="preserve">
+    <value>Pin window (keeps preview open and follows graph selection)</value>
+  </data>
+  <data name="CodePreview_OpenInEditor_Tooltip" xml:space="preserve">
+    <value>Open in external editor</value>
+  </data>
+  <data name="CodePreview_OpenInEditor_Label" xml:space="preserve">
+    <value>Open in editor</value>
+  </data>
+  <data name="CodePreview_PreviousLocation_Tooltip" xml:space="preserve">
+    <value>Previous location</value>
+  </data>
+  <data name="CodePreview_NextLocation_Tooltip" xml:space="preserve">
+    <value>Next location</value>
+  </data>
+  <data name="CodePreview_Close_Tooltip" xml:space="preserve">
+    <value>Close (Esc)</value>
+  </data>
+  <data name="CodePreview_NoLocations" xml:space="preserve">
+    <value>No source location available for this element.</value>
+  </data>
+  <data name="CodePreview_FileNotFound" xml:space="preserve">
+    <value>Source file not found: {0}</value>
+  </data>
+  <data name="CodePreview_ReadError" xml:space="preserve">
+    <value>Could not read source file: {0}</value>
+  </data>
+  <data name="CodePreview_TruncatedNotice" xml:space="preserve">
+    <value>Showing lines {0}–{1} around line {2} (large file).</value>
+  </data>
+  <data name="CodePreview_PreviewButton_Tooltip" xml:space="preserve">
+    <value>Preview code</value>
+  </data>
 </root>

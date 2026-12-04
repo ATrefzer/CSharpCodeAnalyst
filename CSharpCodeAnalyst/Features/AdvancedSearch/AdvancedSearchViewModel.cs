@@ -57,6 +57,7 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged, IDraggable
         AddSelectedToGraphCommand = new WpfCommand(AddSelectedToGraph, HasAnySelection);
         AddSelectedToGraphCollapsedCommand = new WpfCommand(AddSelectedToGraphCollapsed, HasAnySelection);
         CopyToClipboardCommand = new WpfCommand<SearchItemViewModel>(OnCopyToClipboard);
+        PreviewCodeCommand = new WpfCommand<SearchItemViewModel>(PreviewCode, CanPreviewCode);
         JumpToCodeCommand = new WpfCommand<SearchItemViewModel>(JumpToCode, CanJumpToCode);
         FindInTreeCommand = new WpfCommand<SearchItemViewModel>(FindInTree, CanFindInTree);
         SelectAllCommand = new WpfCommand(SelectAll);
@@ -157,6 +158,7 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged, IDraggable
     public ICommand AddSelectedToGraphCommand { get; }
     public ICommand AddSelectedToGraphCollapsedCommand { get; }
     public ICommand CopyToClipboardCommand { get; }
+    public ICommand PreviewCodeCommand { get; }
     public ICommand JumpToCodeCommand { get; }
     public ICommand FindInTreeCommand { get; }
     public ICommand SelectAllCommand { get; }
@@ -239,6 +241,19 @@ public sealed class AdvancedSearchViewModel : INotifyPropertyChanged, IDraggable
         }
 
         Clipboard.SetText(text);
+    }
+
+    private static bool CanPreviewCode(SearchItemViewModel? vm)
+    {
+        return SourceLocationNavigator.CanPreview(vm?.CodeElement);
+    }
+
+    private void PreviewCode(SearchItemViewModel? vm)
+    {
+        if (vm?.CodeElement is { } element && SourceLocationNavigator.CanPreview(element))
+        {
+            _messaging.Publish(new PreviewCodeRequest($"{element.ElementType}: {element.Name}", element.SourceLocations));
+        }
     }
 
     private static bool CanJumpToCode(SearchItemViewModel? vm)

@@ -78,7 +78,9 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         _state.AddCommand(new RelationshipContextCommand(string.Empty, Strings.ToggleFlag, ToggleEdgeFlag, icon: flag));
         _state.AddCommand(new RelationshipContextCommand(string.Empty, Strings.RemoveWithoutChildren, RemoveEdges, icon: removeWithoutChildren));
         _state.AddCommand(new RelationshipContextCommand(Strings.Refactor, Strings.Refactor_DeleteEdgeFromModel, DeleteEdgeFromModel));
-        // Last: jump to code (always shown, grayed out unless the edge is a single relationship with a single source location).
+        // Preview & jump to code: preview works even for bundled edges with multiple call sites,
+        // while jump to code requires a single relationship with a single source location.
+        _state.AddCommand(new RelationshipContextCommand(string.Empty, Strings.PreviewCode, PreviewCodeEdge, canEnable: CanPreviewCodeEdge));
         _state.AddCommand(new RelationshipContextCommand(string.Empty, Strings.JumpToCode, JumpToCodeEdge, canEnable: CanJumpToCodeEdge));
 
 
@@ -191,8 +193,9 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         _state.AddCommand(new SeparatorCommand());
         _state.AddCommand(new CodeElementContextCommand(Strings.FindInTree, FindInTreeRequest, icon: findInTree));
 
-        // Last entry, consistent across all menus: jump to code (always shown, grayed out
-        // unless the element has exactly one source location).
+        // Preview & jump to code: preview works for any element with at least one source location,
+        // jump to code requires exactly one source location.
+        _state.AddCommand(new CodeElementContextCommand(Strings.PreviewCode, PreviewCode, canEnable: CanPreviewCode));
         _state.AddCommand(new CodeElementContextCommand(Strings.JumpToCode, JumpToCode, canEnable: CanJumpToCode));
 
         var copyIcon = IconLoader.LoadIcon("Resources/copy_full_path_16.png");
@@ -489,6 +492,37 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
 
     // Jump to code: only offered when there is exactly one source location (so it is hidden
     // on namespaces, multi-location elements and bundled edges).
+    private static bool CanPreviewCode(CodeElement element)
+    {
+        return SourceLocationNavigator.CanPreview(element);
+    }
+
+    private void PreviewCode(CodeElement element)
+    {
+        if (SourceLocationNavigator.CanPreview(element))
+        {
+            _publisher.Publish(new PreviewCodeRequest($"{element.ElementType}: {element.Name}", element.SourceLocations));
+        }
+    }
+
+    private static bool CanPreviewCodeEdge(List<Relationship> relationships)
+    {
+        return SourceLocationNavigator.CanPreview(relationships);
+    }
+
+    private void PreviewCodeEdge(string sourceId, string targetId, List<Relationship> relationships)
+    {
+        var locations = relationships.SelectMany(r => r.SourceLocations).ToList();
+        if (locations.Count == 0)
+        {
+            return;
+        }
+
+        var sourceName = _state.CodeGraph.TryGetCodeElement(sourceId)?.Name ?? sourceId;
+        var targetName = _state.CodeGraph.TryGetCodeElement(targetId)?.Name ?? targetId;
+        _publisher.Publish(new PreviewCodeRequest($"{sourceName} → {targetName}", locations));
+    }
+
     private static bool CanJumpToCode(CodeElement element)
     {
         return SourceLocationNavigator.CanJump(element);

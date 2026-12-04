@@ -2,8 +2,10 @@
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Input;
+using CSharpCodeAnalyst.AnalyzerSdk.Contracts;
 using CSharpCodeAnalyst.AnalyzerSdk.Wpf;
 using CSharpCodeAnalyst.CodeGraph.Graph;
+using CSharpCodeAnalyst.Features.CodePreview;
 using CSharpCodeAnalyst.Features.Help;
 using CSharpCodeAnalyst.Resources;
 using CSharpCodeAnalyst.Shared;
@@ -15,15 +17,19 @@ namespace CSharpCodeAnalyst.Features.Info;
 
 internal sealed class InfoPanelViewModel : INotifyPropertyChanged
 {
+    private readonly IPublisher? _publisher;
     private bool _hide;
 
-    public InfoPanelViewModel()
+    public InfoPanelViewModel(IPublisher? publisher = null)
     {
+        _publisher = publisher;
         OpenSourceLocationCommand = new WpfCommand<SourceLocation>(OpenSourceLocation);
+        PreviewSourceLocationCommand = new WpfCommand<SourceLocation>(PreviewSourceLocation);
         Hide(true);
     }
 
     public ICommand OpenSourceLocationCommand { get; }
+    public ICommand PreviewSourceLocationCommand { get; }
 
 
     public List<QuickInfo> QuickInfo
@@ -50,6 +56,27 @@ internal sealed class InfoPanelViewModel : INotifyPropertyChanged
         {
             SourceLocationNavigator.Open(location);
         }
+    }
+
+    private void PreviewSourceLocation(SourceLocation? location)
+    {
+        if (location is null || _publisher is null)
+        {
+            return;
+        }
+
+        // Collect all locations of the owning QuickInfo entry so the preview window lets the user
+        // step through sibling locations, starting at the exact location clicked.
+        var owner = QuickInfo.FirstOrDefault(q => q.SourceLocations.Contains(location));
+        if (owner != null)
+        {
+            var (title, locations) = CodePreviewService.ExtractFromQuickInfo([owner]);
+            var initialIndex = locations.IndexOf(location);
+            _publisher.Publish(new PreviewCodeRequest(title, locations, Math.Max(0, initialIndex)));
+            return;
+        }
+
+        _publisher.Publish(new PreviewCodeRequest(Strings.CodePreview_Title, [location]));
     }
 
     public void HandleUpdateQuickInfo(QuickInfoUpdateRequest quickInfoUpdateRequest)
