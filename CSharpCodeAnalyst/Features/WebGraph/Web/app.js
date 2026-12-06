@@ -1341,13 +1341,30 @@ const EXPLORE_KEYS = {
 };
 
 document.addEventListener("keydown", evt => {
-    // M toggles the minimap; independent of the selection.
-    if ((evt.key === "m" || evt.key === "M") && !evt.ctrlKey && !evt.altKey && !evt.metaKey) {
-        if (cy.nodes().length > 0) {
-            evt.preventDefault();
-            setNavCollapsed(!navCollapsed);
+    // Single-letter view shortcuts (independent of selection).
+    if (!evt.ctrlKey && !evt.altKey && !evt.metaKey) {
+        const key = evt.key.toLowerCase();
+        if (key === "m") {
+            if (!evt.repeat && cy.nodes().length > 0) {
+                evt.preventDefault();
+                setNavCollapsed(!navCollapsed);
+            }
+            return;
         }
-        return;
+        if (key === "l") {
+            if (!evt.repeat && cy.nodes().length > 0) {
+                evt.preventDefault();
+                relayoutGraph();
+            }
+            return;
+        }
+        if (key === "f") {
+            if (!evt.repeat && cy.nodes().length > 0) {
+                evt.preventDefault();
+                refitGraph();
+            }
+            return;
+        }
     }
 
     const action = EXPLORE_KEYS[evt.key];
