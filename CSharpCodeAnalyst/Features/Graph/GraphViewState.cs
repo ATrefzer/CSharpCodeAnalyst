@@ -206,12 +206,14 @@ public class GraphViewState
     // ---- Collapse / expand --------------------------------------------------
     public void Collapse(string id)
     {
+        _focusHint ??= id;
         PresentationState.SetCollapsedState(id, true);
         RaiseChanged();
     }
 
     public void Expand(string id)
     {
+        _focusHint ??= id;
         PresentationState.SetCollapsedState(id, false);
         RaiseChanged();
     }

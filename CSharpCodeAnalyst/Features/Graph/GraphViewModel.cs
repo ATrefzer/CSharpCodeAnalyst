@@ -771,7 +771,8 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
 
         // Avoid flickering if parent is already part of the canvas.
         var newParents = result.Elements.Where(e => !_state.CodeGraph.Nodes.ContainsKey(e.Id));
-        AddToGraph(newParents, []);
+        var focusId = ids.Count == 1 ? ids[0] : null;
+        AddToGraph(newParents, [], focusId: focusId);
     }
 
     private void FindInTreeRequest(CodeElement codeElement)

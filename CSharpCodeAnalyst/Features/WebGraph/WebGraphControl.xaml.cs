@@ -820,11 +820,9 @@ public partial class WebGraphControl : UserControl
         _renderDebounce.Stop();
         _pendingRender = false;
 
-        // A re-render rebuilds all elements, so any selection in the web view is gone.
-        _state.SetSelection([]);
-
-        // The node a render should re-center on after the layout settles (anchor of an
-        // explore action). Consume it now so it applies to exactly this render.
+        // The node a render should anchor / focus on once the layout settles (e.g. the element
+        // an explore or expand/collapse action was invoked on). Consume it now so it applies to
+        // exactly this render.
         var focusJson = JsonSerializer.Serialize(_state.ConsumeFocusHint());
 
         var data = WebGraphBuilder.Build(
@@ -838,9 +836,17 @@ public partial class WebGraphControl : UserControl
         if (_settings is not null && data.NodeCount > _settings.WarningCodeElementLimit
             && !ConfirmLargeGraph(data.NodeCount))
         {
+            _state.SetSelection([]);
             _edgeInfos = new Dictionary<string, WebEdgeInfo>();
             _ = core.ExecuteScriptAsync("renderGraph({\"nodes\":[],\"edges\":[]});");
             return;
+        }
+
+        // Incremental rendering preserves surviving nodes and their selection in JS; only clear
+        // immediately when the graph became empty (JS also syncs any pruned selection back).
+        if (data.NodeCount == 0)
+        {
+            _state.SetSelection([]);
         }
 
         _edgeInfos = data.Edges;
