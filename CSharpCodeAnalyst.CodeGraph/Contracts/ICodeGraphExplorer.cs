@@ -70,6 +70,25 @@ public interface ICodeGraphExplorer
     SearchResult FindOutgoingRelationships(string id);
     SearchResult FindIncomingRelationships(string id);
     void LoadCodeGraph(CodeGraph.Graph.CodeGraph graph);
+
+    /// <summary>
+    ///     Drops any cached reverse-adjacency index so the next query rebuilds it from the current
+    ///     graph. Call after mutating the loaded graph in place (e.g. virtual refactoring).
+    /// </summary>
+    void InvalidateIndex();
+
+    /// <summary>
+    ///     Counts direct dependency neighbors (incoming and outgoing separately) in the full graph
+    ///     that are not yet present in <paramref name="presentNodeIds" />, for each eligible node in
+    ///     <paramref name="targetNodeIds" />. Only real dependencies
+    ///     (<see cref="RelationshipTypeExtensions.IsDependency" />) to non-external, visible neighbors
+    ///     are counted. Entries where both counts are zero are omitted.
+    /// </summary>
+    Dictionary<string, MissingNeighborCount> CountMissingNeighbors(
+        IReadOnlySet<string> presentNodeIds,
+        IEnumerable<string> targetNodeIds,
+        Func<CodeElement, bool>? isElementVisible = null,
+        Func<Relationship, bool>? isRelationshipVisible = null);
     List<CodeElement> GetElements(List<string> ids);
     SearchResult FindParents(List<string> ids);
 

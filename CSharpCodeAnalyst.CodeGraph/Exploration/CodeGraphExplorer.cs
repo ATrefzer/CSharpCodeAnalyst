@@ -8,9 +8,163 @@ public class CodeGraphExplorer : ICodeGraphExplorer
 {
     private Graph.CodeGraph? _codeGraph;
 
+    // Lazy reverse-adjacency index (targetId -> incoming relationships). Built once on first
+    // read and discarded on LoadCodeGraph / InvalidateIndex so unused sessions pay zero cost.
+    private Dictionary<string, List<Relationship>>? _incomingByTarget;
+
     public void LoadCodeGraph(Graph.CodeGraph graph)
     {
         _codeGraph = graph;
+        _incomingByTarget = null;
+    }
+
+    public void InvalidateIndex()
+    {
+        _incomingByTarget = null;
+    }
+
+    public Dictionary<string, MissingNeighborCount> CountMissingNeighbors(
+        IReadOnlySet<string> presentNodeIds,
+        IEnumerable<string> targetNodeIds,
+        Func<CodeElement, bool>? isElementVisible = null,
+        Func<Relationship, bool>? isRelationshipVisible = null)
+    {
+        ArgumentNullException.ThrowIfNull(presentNodeIds);
+        ArgumentNullException.ThrowIfNull(targetNodeIds);
+
+        var result = new Dictionary<string, MissingNeighborCount>();
+        if (_codeGraph is null)
+        {
+            return result;
+        }
+
+        Dictionary<string, List<Relationship>>? incomingIndex = null;
+        var missingIn = new HashSet<string>();
+        var missingOut = new HashSet<string>();
+
+        foreach (var id in targetNodeIds)
+        {
+            if (!_codeGraph.Nodes.TryGetValue(id, out var element) || !SupportsMissingNeighborIndicator(element))
+            {
+                continue;
+            }
+
+            incomingIndex ??= EnsureIncomingIndex();
+            missingIn.Clear();
+            missingOut.Clear();
+
+            foreach (var rel in element.Relationships)
+            {
+                if (!IsCountedDependency(rel, isRelationshipVisible))
+                {
+                    continue;
+                }
+
+                if (IsMissingNeighbor(rel.TargetId, id, presentNodeIds, isElementVisible))
+                {
+                    missingOut.Add(rel.TargetId);
+                }
+            }
+
+            if (incomingIndex.TryGetValue(id, out var incoming))
+            {
+                foreach (var rel in incoming)
+                {
+                    if (!IsCountedDependency(rel, isRelationshipVisible))
+                    {
+                        continue;
+                    }
+
+                    if (IsMissingNeighbor(rel.SourceId, id, presentNodeIds, isElementVisible))
+                    {
+                        missingIn.Add(rel.SourceId);
+                    }
+                }
+            }
+
+            if (missingIn.Count > 0 || missingOut.Count > 0)
+            {
+                result[id] = new MissingNeighborCount(missingIn.Count, missingOut.Count);
+            }
+        }
+
+        return result;
+    }
+
+    private static bool SupportsMissingNeighborIndicator(CodeElement element)
+    {
+        if (element.IsExternal)
+        {
+            return false;
+        }
+
+        // Exclude coarse containers (Assembly, Namespace) and untyped fallback elements.
+        return element.ElementType is not (CodeElementType.Assembly or CodeElementType.Namespace or CodeElementType.Other);
+    }
+
+    private static bool IsCountedDependency(Relationship relationship, Func<Relationship, bool>? isRelationshipVisible)
+    {
+        return relationship.Type.IsDependency() &&
+               (isRelationshipVisible is null || isRelationshipVisible(relationship));
+    }
+
+    private bool IsMissingNeighbor(
+        string neighborId,
+        string selfId,
+        IReadOnlySet<string> presentNodeIds,
+        Func<CodeElement, bool>? isElementVisible)
+    {
+        if (neighborId == selfId || presentNodeIds.Contains(neighborId))
+        {
+            return false;
+        }
+
+        if (_codeGraph is null || !_codeGraph.Nodes.TryGetValue(neighborId, out var neighbor))
+        {
+            return false;
+        }
+
+        if (neighbor.IsExternal)
+        {
+            return false;
+        }
+
+        return isElementVisible is null || isElementVisible(neighbor);
+    }
+
+    private Dictionary<string, List<Relationship>> EnsureIncomingIndex()
+    {
+        if (_incomingByTarget is not null)
+        {
+            return _incomingByTarget;
+        }
+
+        var index = new Dictionary<string, List<Relationship>>();
+        if (_codeGraph is not null)
+        {
+            foreach (var node in _codeGraph.Nodes.Values)
+            {
+                foreach (var relationship in node.Relationships)
+                {
+                    if (!index.TryGetValue(relationship.TargetId, out var list))
+                    {
+                        list = [];
+                        index[relationship.TargetId] = list;
+                    }
+
+                    list.Add(relationship);
+                }
+            }
+        }
+
+        _incomingByTarget = index;
+        return index;
+    }
+
+    private IReadOnlyList<Relationship> GetIncomingRelationships(string targetId)
+    {
+        var index = EnsureIncomingIndex();
+        return index.TryGetValue(targetId, out var relationships) ? relationships : [];
     }
 
     public List<CodeElement> GetElements(List<string> ids)
@@ -96,8 +250,11 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         }
 
         var subtree = element.GetChildrenIncludingSelf();
-        var relationships = _codeGraph.GetAllRelationships()
-            .Where(r => subtree.Contains(r.SourceId) && !subtree.Contains(r.TargetId)).ToList();
+        var relationships = subtree
+            .Where(_codeGraph.Nodes.ContainsKey)
+            .SelectMany(nodeId => _codeGraph.Nodes[nodeId].Relationships)
+            .Where(r => !subtree.Contains(r.TargetId))
+            .ToList();
 
         return CollectDeepResult(element, relationships);
     }
@@ -122,8 +279,10 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         }
 
         var subtree = element.GetChildrenIncludingSelf();
-        var relationships = _codeGraph.GetAllRelationships()
-            .Where(r => subtree.Contains(r.TargetId) && !subtree.Contains(r.SourceId)).ToList();
+        var relationships = subtree
+            .SelectMany(GetIncomingRelationships)
+            .Where(r => !subtree.Contains(r.SourceId))
+            .ToList();
 
         return CollectDeepResult(element, relationships);
     }
@@ -162,7 +321,11 @@ public class CodeGraphExplorer : ICodeGraphExplorer
             return [];
         }
 
-        return GetRelationships(d => ids.Contains(d.SourceId) && ids.Contains(d.TargetId));
+        return ids
+            .Where(_codeGraph.Nodes.ContainsKey)
+            .SelectMany(id => _codeGraph.Nodes[id].Relationships)
+            .Where(d => ids.Contains(d.TargetId))
+            .ToList();
     }
 
     /// <summary>
@@ -207,7 +370,11 @@ public class CodeGraphExplorer : ICodeGraphExplorer
                    sourceRoots.Any(s => targetRoots.Any(t => s != t));
         }
 
-        var relationships = _codeGraph.GetAllRelationships().Where(CrossesRoots).ToHashSet();
+        var relationships = rootsByElement.Keys
+            .Where(_codeGraph.Nodes.ContainsKey)
+            .SelectMany(id => _codeGraph.Nodes[id].Relationships)
+            .Where(CrossesRoots)
+            .ToHashSet();
 
         // We collected all edges.
         var relationshipElementIds = relationships
@@ -411,25 +578,22 @@ public class CodeGraphExplorer : ICodeGraphExplorer
                 .ToHashSet()
             : [];
 
-        var calls = GetRelationships(d =>
-        {
-            if (d.TargetId != method.Id)
+        var calls = GetIncomingRelationships(method.Id)
+            .Where(d =>
             {
-                return false;
-            }
+                if (d.Type == RelationshipType.Calls)
+                {
+                    return true;
+                }
 
-            if (d.Type == RelationshipType.Calls)
-            {
-                return true;
-            }
+                if (!includeDeferredUses || d.Type != RelationshipType.Uses)
+                {
+                    return false;
+                }
 
-            if (!includeDeferredUses || d.Type != RelationshipType.Uses)
-            {
-                return false;
-            }
-
-            return !IsEventRegistrationMethodGroupUse(d, handledEventIds, _codeGraph);
-        });
+                return !IsEventRegistrationMethodGroupUse(d, handledEventIds, _codeGraph);
+            })
+            .ToList();
         var callers = calls.Select(d => _codeGraph.Nodes[d.SourceId]);
 
         return new SearchResult(callers, calls);
@@ -491,9 +655,6 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         var foundCalls = new HashSet<Relationship>();
         var foundMethods = new HashSet<CodeElement>();
 
-        var callsByTarget = GetRelationships(d => d.Type == RelationshipType.Calls)
-            .ToLookup(call => call.TargetId);
-
         var processed = new HashSet<string>();
         while (processingQueue.Count > 0)
         {
@@ -503,7 +664,9 @@ public class CodeGraphExplorer : ICodeGraphExplorer
                 continue;
             }
 
-            var calls = callsByTarget[element.Id].ToArray();
+            var calls = GetIncomingRelationships(element.Id)
+                .Where(d => d.Type == RelationshipType.Calls)
+                .ToArray();
             foundCalls.UnionWith(calls);
 
             var methods = calls.Select(d => _codeGraph.Nodes[d.SourceId]).ToArray();
@@ -536,32 +699,9 @@ public class CodeGraphExplorer : ICodeGraphExplorer
 
         var graph = _codeGraph;
 
-        // One scan over the graph, then O(1) lookups: the loop below queries these sets once
-        // per visited element, and a linear search each time made the whole walk quadratic.
-        var allRelationships = graph.GetAllRelationships().ToList();
-        var implementsAndOverrides = allRelationships
-            .Where(d => d.Type is RelationshipType.Implements or RelationshipType.Overrides).ToList();
-        var abstractionsBySource = implementsAndOverrides.ToLookup(d => d.SourceId);
-        var specializationsByTarget = implementsAndOverrides.ToLookup(d => d.TargetId);
-        var callsByTarget = allRelationships
-            .Where(d => d.Type == RelationshipType.Calls).ToLookup(d => d.TargetId);
-        var usesByTarget = allRelationships
-            .Where(d => d.Type == RelationshipType.Uses).ToLookup(d => d.TargetId);
-        var handledEventsBySource = allRelationships
-            .Where(d => d.Type == RelationshipType.Handles).ToLookup(d => d.SourceId);
-        // Pre-indexed static lookup for event subscription sites (Source -(Uses [EventRegistration|Unregistration])-> Event),
-        // used to distinguish pure event-handler wiring (ev += Handler) from genuine delegate/lambda references.
-        var eventSubscriptionsBySource = allRelationships
-            .Where(d => d.Type == RelationshipType.Uses && (d.Attributes & EventSubscriptionMask) != 0)
-            .GroupBy(d => d.SourceId)
-            .ToDictionary(g => g.Key, g => g.Select(d => d.TargetId).ToHashSet());
-        var invokersByTarget = allRelationships
-            .Where(d => d.Type == RelationshipType.Invokes).ToLookup(d => d.TargetId);
-
         // The forbidden set depends only on the method's container, and computing it walks the
         // whole inheritance structure - so it is cached per container for this search. The cached
         // set is shared read-only between contexts; CreateContextForCaller clones before it unions.
-        var inheritanceByTarget = FindInheritsAndImplementsRelationships().ToLookup(r => r.TargetId);
         var forbiddenByContainer = new Dictionary<string, HashSet<CodeElement>>();
 
         var processingQueue = new Queue<(CodeElement Element, Context Context)>();
@@ -600,16 +740,20 @@ public class CodeGraphExplorer : ICodeGraphExplorer
 
             if (element.ElementType == CodeElementType.Event)
             {
+                var incoming = GetIncomingRelationships(element.Id);
+
                 // The event may be declared on a base type or an interface.
                 // The specialized events are the ones the publishers actually raise.
-                var specializedEvents = Collect(specializationsByTarget[element.Id], d => d.SourceId);
+                var specializedEvents = Collect(
+                    incoming.Where(d => d.Type is RelationshipType.Implements or RelationshipType.Overrides),
+                    d => d.SourceId);
                 AddToProcessingQueue(specializedEvents, context);
 
                 // The publisher side is unrelated to
                 // the subscriber's hierarchy, so continue as if the search started at the invoker.
                 // Raising the event does not use virtual dispatch on "this": the handlers were
                 // bound at registration time and are reached through the delegate's invocation list.
-                var invokers = Collect(invokersByTarget[element.Id], d => d.SourceId);
+                var invokers = Collect(incoming.Where(d => d.Type == RelationshipType.Invokes), d => d.SourceId);
                 foreach (var invoker in invokers)
                 {
                     AddToProcessingQueue([invoker], CreateContextForMethod(invoker));
@@ -621,9 +765,11 @@ public class CodeGraphExplorer : ICodeGraphExplorer
             // When property accessors are split, the get_/set_ elements carry those calls instead.
             if (element.ElementType is CodeElementType.Method or CodeElementType.Property or CodeElementType.PropertyAccessor)
             {
+                var incoming = GetIncomingRelationships(element.Id);
+
                 // Follow the callers whose calls can dispatch to this element under the
                 // current restrictions. Each caller gets the context for its kind of call.
-                var calls = callsByTarget[element.Id].Where(context.IsCallAllowed);
+                var calls = incoming.Where(d => d.Type == RelationshipType.Calls && context.IsCallAllowed(d));
                 foreach (var call in calls)
                 {
                     foundRelationships.Add(call);
@@ -642,10 +788,12 @@ public class CodeGraphExplorer : ICodeGraphExplorer
                 // and the registration site itself is not a caller - the real call chain is already
                 // followed via Handles -> Event <- Invokes below. For external events (no Handles edge
                 // in the graph), the Uses edge stays so the handler does not appear unreachable.
-                var handledEventIds = handledEventsBySource[element.Id].Select(d => d.TargetId).ToHashSet();
-                var uses = usesByTarget[element.Id].Where(use =>
+                var handledEventEdges = element.Relationships.Where(d => d.Type == RelationshipType.Handles).ToArray();
+                var handledEventIds = handledEventEdges.Select(d => d.TargetId).ToHashSet();
+                var uses = incoming.Where(use =>
+                    use.Type == RelationshipType.Uses &&
                     context.IsCallAllowed(use) &&
-                    !IsEventRegistrationUse(use, handledEventIds));
+                    !IsEventRegistrationMethodGroupUse(use, handledEventIds, graph));
                 foreach (var use in uses)
                 {
                     foundRelationships.Add(use);
@@ -654,30 +802,19 @@ public class CodeGraphExplorer : ICodeGraphExplorer
 
                 // The abstractions (interface or base declarations) may be called instead of
                 // the concrete element. Follow them with the current restrictions.
-                var abstractions = Collect(abstractionsBySource[element.Id], d => d.TargetId);
+                var abstractions = Collect(
+                    element.Relationships.Where(d => d.Type is RelationshipType.Implements or RelationshipType.Overrides),
+                    d => d.TargetId);
                 AddToProcessingQueue(abstractions, context);
 
                 // If this element handles an event, the chain continues at the event.
-                var handledEvents = Collect(handledEventsBySource[element.Id], d => d.TargetId);
+                var handledEvents = Collect(handledEventEdges, d => d.TargetId);
                 AddToProcessingQueue(handledEvents, context);
             }
         }
 
         return new SearchResult(foundElements, foundRelationships);
 
-
-        // Static check against the pre-indexed graph: true iff this IsMethodGroup edge comes from a
-        // source that subscribes/unsubscribes to an internal event handled by the target method.
-        bool IsEventRegistrationUse(Relationship use, HashSet<string> targetHandledEventIds)
-        {
-            if (!use.HasAttribute(RelationshipAttribute.IsMethodGroup) || targetHandledEventIds.Count == 0)
-            {
-                return false;
-            }
-
-            return eventSubscriptionsBySource.TryGetValue(use.SourceId, out var subscribedEvents) &&
-                   subscribedEvents.Overlaps(targetHandledEventIds);
-        }
 
         // Adds the relationships and their adjacent elements (selected by id) to the result.
         HashSet<CodeElement> Collect(IEnumerable<Relationship> relationships, Func<Relationship, string> selectId)
@@ -735,7 +872,7 @@ public class CodeGraphExplorer : ICodeGraphExplorer
 
             if (!forbiddenByContainer.TryGetValue(container.Id, out var forbidden))
             {
-                forbidden = GetForbiddenCallSourcesInHierarchy(container, inheritanceByTarget);
+                forbidden = GetForbiddenCallSourcesInHierarchy(container);
                 forbiddenByContainer[container.Id] = forbidden;
             }
 
@@ -789,8 +926,7 @@ public class CodeGraphExplorer : ICodeGraphExplorer
             return new SearchResult([], []);
         }
 
-        var inheritanceByTarget = FindInheritsAndImplementsRelationships().ToLookup(r => r.TargetId);
-        var (types, relationships) = CollectFullInheritanceTree(type, inheritanceByTarget);
+        var (types, relationships) = CollectFullInheritanceTree(type);
 
         return new SearchResult(types, relationships);
     }
@@ -807,10 +943,9 @@ public class CodeGraphExplorer : ICodeGraphExplorer
             return new SearchResult([], []);
         }
 
-        var relationships = _codeGraph.GetAllRelationships()
-            .Where(d =>
-                d.Type is RelationshipType.Overrides or RelationshipType.Inherits or RelationshipType.Implements &&
-                d.TargetId == element.Id).ToList();
+        var relationships = GetIncomingRelationships(element.Id)
+            .Where(d => d.Type is RelationshipType.Overrides or RelationshipType.Inherits or RelationshipType.Implements)
+            .ToList();
         var specializations = relationships.Select(m => _codeGraph.Nodes[m.SourceId]).ToList();
         return new SearchResult(specializations, relationships);
     }
@@ -874,8 +1009,7 @@ public class CodeGraphExplorer : ICodeGraphExplorer
             return new SearchResult([], []);
         }
 
-        var relationships = _codeGraph.GetAllRelationships()
-            .Where(d => d.TargetId == element.Id).ToList();
+        var relationships = GetIncomingRelationships(element.Id).ToList();
 
         var elements = relationships.Select(d => _codeGraph.Nodes[d.SourceId]);
 
@@ -952,25 +1086,24 @@ public class CodeGraphExplorer : ICodeGraphExplorer
     }
 
     /// <summary>
-    ///     The traversal behind <see cref="FindFullInheritanceTree" />. Callers that need the tree
-    ///     of many types (the forbidden-set calculation) pass the inheritance lookup in, so the
-    ///     graph is scanned once instead of once per type.
+    ///     The traversal behind <see cref="FindFullInheritanceTree" />.
     ///     Interfaces are included.
     /// </summary>
-    private (HashSet<CodeElement> Types, HashSet<Relationship> Relationships) CollectFullInheritanceTree(CodeElement type, ILookup<string, Relationship> inheritanceByTarget)
+    private (HashSet<CodeElement> Types, HashSet<Relationship> Relationships) CollectFullInheritanceTree(CodeElement type)
     {
         // Include the interfaces.
         var baseTypes = GetBaseTypesRecursive(type, true);
-        var derivedTypes = GetDerivedTypesRecursive(type, inheritanceByTarget, true);
+        var derivedTypes = GetDerivedTypesRecursive(type, true);
 
         var types = baseTypes.Union(derivedTypes).Union([type]).ToHashSet();
         var typeIds = types.Select(t => t.Id).ToHashSet();
 
-        // Get the relationships
-        var relationships = _codeGraph!.GetAllRelationships()
+        // Get the relationships between the discovered types.
+        var relationships = types
+            .SelectMany(t => t.Relationships)
             .Where(r => r.Type is RelationshipType.Inherits or RelationshipType.Implements &&
-                        typeIds.Contains(r.SourceId) &&
-                        typeIds.Contains(r.TargetId)).ToHashSet();
+                        typeIds.Contains(r.TargetId))
+            .ToHashSet();
 
         return (types, relationships);
     }
@@ -1048,8 +1181,7 @@ public class CodeGraphExplorer : ICodeGraphExplorer
     ///     Returns the classes that cannot be the source of an implicit, "this" or "base" call
     ///     reaching a method of the given container: the side branches of its class hierarchy.
     /// </summary>
-    private HashSet<CodeElement> GetForbiddenCallSourcesInHierarchy(
-        CodeElement container, ILookup<string, Relationship> inheritanceByTarget)
+    private HashSet<CodeElement> GetForbiddenCallSourcesInHierarchy(CodeElement container)
     {
         if (_codeGraph is null)
         {
@@ -1060,7 +1192,7 @@ public class CodeGraphExplorer : ICodeGraphExplorer
 
         // Non instance calls may originate from these classes.
         var allowedHierarchy = baseClasses
-            .Union(GetDerivedTypesRecursive(container, inheritanceByTarget))
+            .Union(GetDerivedTypesRecursive(container))
             .Union([container])
             .ToHashSet();
 
@@ -1068,7 +1200,7 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         var expandedBaseClasses = new HashSet<CodeElement>();
         foreach (var baseClass in baseClasses)
         {
-            expandedBaseClasses.UnionWith(CollectFullInheritanceTree(baseClass, inheritanceByTarget).Types);
+            expandedBaseClasses.UnionWith(CollectFullInheritanceTree(baseClass).Types);
         }
 
         // The inheritance tree also contains the interfaces of the base classes.
@@ -1081,7 +1213,7 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         return forbiddenHierarchy;
     }
 
-    private HashSet<CodeElement> GetDerivedTypesRecursive(CodeElement? element, ILookup<string, Relationship> inheritanceByTarget, bool includeInterfaces = false)
+    private HashSet<CodeElement> GetDerivedTypesRecursive(CodeElement? element, bool includeInterfaces = false)
     {
         if (_codeGraph is null || element is null)
         {
@@ -1096,9 +1228,11 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         {
             var current = queue.Dequeue();
 
-
-            var specializations = inheritanceByTarget[current.Id]
-                .Where(r => r.Type == RelationshipType.Inherits || includeInterfaces && r.Type == RelationshipType.Implements);
+            var specializations = GetIncomingRelationships(current.Id)
+                .Where(r =>
+                    (r.Type == RelationshipType.Inherits || includeInterfaces && r.Type == RelationshipType.Implements) &&
+                    _codeGraph.Nodes.TryGetValue(r.SourceId, out var src) &&
+                    src.ElementType is CodeElementType.Class or CodeElementType.Interface or CodeElementType.Struct or CodeElementType.Record);
 
             foreach (var relation in specializations)
             {
@@ -1168,48 +1302,9 @@ public class CodeGraphExplorer : ICodeGraphExplorer
 
         return element;
     }
-
-
-
-
-    private List<Relationship> GetRelationships(Func<Relationship, bool> filter)
-    {
-        if (_codeGraph is null)
-        {
-            return [];
-        }
-
-        return _codeGraph.GetAllRelationships().Where(filter).ToList();
-    }
-
-    private HashSet<Relationship> FindInheritsAndImplementsRelationships()
-    {
-        if (_codeGraph is null)
-        {
-            return [];
-        }
-
-        var inheritsAndImplements = new HashSet<Relationship>();
-        _codeGraph.ForEachNode(Collect);
-        return inheritsAndImplements;
-
-        void Collect(CodeElement c)
-        {
-            if (c.ElementType is not (CodeElementType.Class or CodeElementType.Interface or CodeElementType.Struct or CodeElementType.Record))
-            {
-                return;
-            }
-
-            foreach (var relationship in c.Relationships)
-            {
-                if (relationship.Type is RelationshipType.Inherits or RelationshipType.Implements)
-                {
-                    inheritsAndImplements.Add(relationship);
-                }
-            }
-        }
-    }
 }
+
+public readonly record struct MissingNeighborCount(int Incoming, int Outgoing);
 
 public sealed class SearchResult
 {

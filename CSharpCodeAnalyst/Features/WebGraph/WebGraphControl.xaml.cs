@@ -10,6 +10,7 @@ using System.Windows.Threading;
 using CSharpCodeAnalyst.AnalyzerSdk.Contracts;
 using CSharpCodeAnalyst.AnalyzerSdk.Messages;
 using CSharpCodeAnalyst.AnalyzerSdk.Notifications;
+using CSharpCodeAnalyst.CodeGraph.Contracts;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Configuration;
 using CSharpCodeAnalyst.Features.Graph;
@@ -58,6 +59,9 @@ public partial class WebGraphControl : UserControl
     private bool _pendingRender;
     private IPublisher? _publisher;
 
+    // Full-model explorer, queried only when the missing-neighbor badge option is enabled.
+    private ICodeGraphExplorer? _explorer;
+
     // Used for the large-graph warning limit (read live so Settings changes take effect).
     private AppSettings? _settings;
 
@@ -84,12 +88,13 @@ public partial class WebGraphControl : UserControl
     /// <summary>
     ///     Wires the web view to the shared model both views use. Called once at start-up.
     /// </summary>
-    public void Initialize(GraphViewState state, IPublisher publisher, ISubscriber subscriber, AppSettings settings, IUserNotification userNotification)
+    public void Initialize(GraphViewState state, IPublisher publisher, ISubscriber subscriber, AppSettings settings, IUserNotification userNotification, ICodeGraphExplorer? explorer = null)
     {
         _state = state;
         _publisher = publisher;
         _settings = settings;
         _userNotification = userNotification;
+        _explorer = explorer;
         _state.Changed += OnStateChanged;
 
         // The hover-highlight mode is chosen in the ribbon; forward changes to JS,
@@ -102,6 +107,9 @@ public partial class WebGraphControl : UserControl
 
         // Flags / search highlights restyle existing elements without a re-layout.
         _state.DecorationsChanged += OnDecorationsChanged;
+
+        // Missing-neighbor badges toggle live without a re-layout.
+        _state.MissingNeighborsVisibilityChanged += OnMissingNeighborsVisibilityChanged;
 
         // The ribbon's Layout split button drives render-only operations. The model is
         // unchanged, so these come over the bus rather than through GraphViewState.Changed.
@@ -289,6 +297,35 @@ public partial class WebGraphControl : UserControl
 
         var payload = JsonSerializer.Serialize(new { flaggedNodes, searchNodes, flaggedEdges });
         _ = WebView.CoreWebView2?.ExecuteScriptAsync($"setDecorations({payload});");
+    }
+
+    private void OnMissingNeighborsVisibilityChanged(bool show)
+    {
+        Dispatcher.Invoke(() => PushMissingNeighbors(show));
+    }
+
+    /// <summary>
+    ///     Toggles missing-neighbor badges on the existing nodes without triggering a re-layout.
+    ///     When disabled, sends an empty map directly without touching the reverse index.
+    /// </summary>
+    private void PushMissingNeighbors(bool show)
+    {
+        if (!_isWebReady || _state is null)
+        {
+            return;
+        }
+
+        if (!show || _explorer is null)
+        {
+            _ = WebView.CoreWebView2?.ExecuteScriptAsync("setMissingNeighbors({});");
+            return;
+        }
+
+        var counts = WebGraphBuilder.ComputeMissingNeighbors(
+            _state.CodeGraph, _state.IsCollapsed, _state.ShowFlat, _state.HideFilter, _explorer);
+        var payload = JsonSerializer.Serialize(
+            counts.ToDictionary(kv => kv.Key, kv => new { incoming = kv.Value.Incoming, outgoing = kv.Value.Outgoing }));
+        _ = WebView.CoreWebView2?.ExecuteScriptAsync($"setMissingNeighbors({payload});");
     }
 
     /// <summary>
@@ -790,7 +827,10 @@ public partial class WebGraphControl : UserControl
         // explore action). Consume it now so it applies to exactly this render.
         var focusJson = JsonSerializer.Serialize(_state.ConsumeFocusHint());
 
-        var data = WebGraphBuilder.Build(_state.CodeGraph, _state.IsCollapsed, _state.ShowFlat, _state.ShowInformationFlow, _state.HideFilter, _state.PresentationState);
+        var data = WebGraphBuilder.Build(
+            _state.CodeGraph, _state.IsCollapsed, _state.ShowFlat, _state.ShowInformationFlow,
+            _state.HideFilter, _state.PresentationState,
+            _state.ShowMissingNeighbors ? _explorer : null);
 
         // Large-graph guard (restored from the old MSAGL GraphViewer): if too many nodes
         // would be drawn, ask first. On "No" we draw nothing and leave the model untouched,
