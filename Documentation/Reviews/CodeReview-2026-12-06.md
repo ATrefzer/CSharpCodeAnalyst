@@ -352,3 +352,47 @@ Das ist der Teil, der dafür sorgt, dass sich auch **Dagre** und **ELK** (die in
 ### Bewusste Grenzen dieses ersten Schnitts
 * Bei **Dagre** und **ELK** können sich bei größeren strukturellen Änderungen (z. B. neuer Zyklus oder neue Ebene) weiterhin die *relativen* Positionen der Nachbarn um den Anker herum umordnen – der Anker selbst bleibt aber fest unter deiner Maus und das Morphing macht die Umordnung verfolgbar.
 * **Manuell verschobene Knoten** bleiben bei *Löschen/Einklappen* stehen und werden bei inkrementellem `fcose` nur leicht verschoben; bei Dagre/ELK ordnet das hierarchische Layout sie bei neuen Knoten wieder ins Raster ein. (Falls das irgendwann stört, wäre der nächste Schritt optionales Pinning / „Auto-Layout“-Toggle.)
+
+
+
+## Code Details
+
+Guter Punkt – ~530 neue Zeilen in [app.js](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst/Features/WebGraph/Web/app.js) wirken erst mal wie eine Wand. Schaut man genau hin, steckt dahinter keine komplizierte Magie, sondern vor allem **viel kleinteiliger „Klempner-Code“** (Mapping, Cytoscape-Eigenheiten bei Compound-Nodes und Sonderfälle).
+
+Hier die komplette Aufschlüsselung, wo die Zeilen stecken:
+
+### Die Landkarte der neuen Zeilen in `app.js`
+
+| Bereich                                       | Zeilen                                                       | Umfang        | Was es macht                                                 |
+| :-------------------------------------------- | :----------------------------------------------------------- | :------------ | :----------------------------------------------------------- |
+| **1. Layout-Config & Race-Schutz**            | [L110–L185](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst/Features/WebGraph/Web/app.js#L110-L185) | ~55 Z.        | `getIncrementalLayout()` (stellt `fcose` auf `randomize: false` und alle Layouts auf `fit: false`) + `renderGeneration`-Zähler gegen verspätete asynchrone ELK-Ergebnisse. |
+| **2. Kleine Hilfsfunktionen**                 | [L552–L645](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst/Features/WebGraph/Web/app.js#L552-L645) | ~90 Z.        | Reine Boilerplate: 3 Einzeiler für Bildschirm-/Modellkoordinaten (`modelToRendered` usw.), 4 Feld-Kopierfunktionen (`makeNodeData`, `updateNodeData`, `makeEdgeData`, `updateEdgeData`, weil man beim Updaten `id`/`parent` nicht mit übergeben darf) + 15 Zeilen `computeNodeDepth` zum Sortieren von Parents vor Kindern. |
+| **3. Startposition neuer Knoten**             | [L649–L689](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst/Features/WebGraph/Web/app.js#L649-L689) | ~40 Z.        | `computeSeedPosition`: sucht für jeden neuen Knoten den passenden Startpunkt (Parent → Nachbar → Anker) + fächert mehrere neue Knoten leicht auf, damit sie nicht auf demselben Pixel landen. |
+| **4. Anker-Verschiebung, Animation & Kamera** | [L694–L846](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst/Features/WebGraph/Web/app.js#L694-L846) | ~150 Z.       | `applyAnchoredTransition` + `panToModelPoint`:<br>• Versatz `(dx, dy)` vom Anker (bzw. Schwerpunkt-Fallback ohne Anker) ausrechnen (~40 Z.)<br>• Knoten für 280 ms animieren oder ab >150 Knoten direkt setzen (~35 Z.)<br>• Blaue Markierung für neue Knoten (~8 Z.)<br>• Sicherheits-Check: Kamera nur schwenken, falls Anker oder alle neuen Knoten außerhalb des Bildschirms liegen (~45 Z.) |
+| **5. Diffing in `renderGraph`**               | [L853–L1083](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst/Features/WebGraph/Web/app.js#L853-L1083) | ~180 Z. netto | Der eigentliche Ersatz für die alten 3 Zeilen `remove()`/`add()`/`runLayout()`:<br>• Laufende Animationen stoppen & alte Positionen/Selektion sichern (~55 Z.)<br>• 8-stufiger Graph-Diff in `cy.batch` wegen Compound-Nodes (~115 Z.)<br>• Entscheidung: Voll-Layout / gar kein Layout / inkrementelles Layout (~25 Z.) |
+
+---
+
+### Warum ist das so viel geworden? (Ehrliche Einschätzung)
+
+Es sind im Wesentlichen **zwei Kostentreiber**:
+
+1. **Cytoscape-Compound-Nodes machen echtes Diffing umständlich (~180 Zeilen):**
+   Bei einem flachen Graphen wären Diff + Update ~25 Zeilen. Weil eure Knoten aber ineinander verschachtelt sind (Namespace → Klasse → Methode), muss man Kinder vor dem Löschen eines Parents aushängen, beim Einhängen top-down sortieren, `id`/`parent` beim Daten-Update aussparen und eingeklappte Container manuell auf ihren alten Mittelpunkt zurücksetzen.
+2. **Komfort-Extras & Sonderfälle (~160 Zeilen):**
+   Centroid-Fallback für Multi-Select, 280 ms-Animation + 150-Knoten-Limit, Edge-of-Screen-Kamera-Check (`panToModelPoint`), blauer `newly-added`-Halo, und das Auslassen des Layouts bei Löschen/Einklappen.
+
+---
+
+### Falls du es deutlich schlanker haben willst
+
+Man könnte das leicht drastisch reduzieren, je nachdem, was dir beim Ausprobieren überhaupt auffällt/wichtig ist:
+
+* **Variante „Minimal“ (~80–100 Zeilen JS statt ~530):**
+  * Gar kein komplexes Compound-Diffing, sondern beim alten `remove()` + `add()` bleiben – **aber** vorher alle alten `(x, y)`-Positionen und die Selektion in einer `Map` merken und beim `cy.add()` direkt wieder mitgeben!
+  * *Vorteil:* Spart sofort ~200 Zeilen Compound-Diff-Code (`move`, `computeNodeDepth`, `updateNodeData` usw. fallen komplett weg!), und `fcose` (`randomize: false`) + Anker-Verschiebung `(dx, dy)` + Animation funktionieren **trotzdem genauso**!
+  * *Kleiner Haken:* Beim reinen Löschen müsste man ggf. trotzdem die alten Positionen einfach ohne Layout wiederherstellen (was ebenfalls ein 5-Zeiler ist!).
+* **Variante „Sauber modularisiert“:**
+  * Wenn dir das Verhalten gefällt, nur `app.js` zu groß geworden ist, kann man die Diff-/Layout-Logik einfach in eine eigene Datei neben `app.js` auslagern.
+
+Wenn du magst, teste das Verhalten erstmal kurz in der App – und wenn du sagst *„funktioniert gut, aber mach den JS-Code mal radikal kürzer“*, können wir es z. B. genau auf die **`Map`-Positionen-Variante** eindampfen (das spart locker 60–70 % des Codes bei fast identischem Verhalten).
