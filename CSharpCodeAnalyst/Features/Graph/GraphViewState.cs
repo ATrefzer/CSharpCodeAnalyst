@@ -24,6 +24,10 @@ public class GraphViewState
     // command, consumed by the next render. Null = keep the default fit-to-graph behavior.
     private string? _focusHint;
 
+    // Transient render directive: when true, the next render must discard any cached node
+    // positions in the view and run a fresh full layout (set on Clear / full LoadSession).
+    private bool _resetLayout;
+
     public CodeGraph.Graph.CodeGraph CodeGraph { get; private set; } = new();
     public PresentationState PresentationState { get; private set; } = new();
     public GraphHideFilter HideFilter { get; private set; } = new();
@@ -145,6 +149,17 @@ public class GraphViewState
         return hint;
     }
 
+    /// <summary>
+    ///     Returns whether the next render should discard previous view positions and run a
+    ///     full layout (e.g. after Clear or loading a new cycle group / session), and clears it.
+    /// </summary>
+    public bool ConsumeResetLayout()
+    {
+        var reset = _resetLayout;
+        _resetLayout = false;
+        return reset;
+    }
+
     public void SetSelection(IEnumerable<string> ids)
     {
         var incoming = ids.ToList();
@@ -206,12 +221,14 @@ public class GraphViewState
     // ---- Collapse / expand --------------------------------------------------
     public void Collapse(string id)
     {
+        _focusHint ??= id;
         PresentationState.SetCollapsedState(id, true);
         RaiseChanged();
     }
 
     public void Expand(string id)
     {
+        _focusHint ??= id;
         PresentationState.SetCollapsedState(id, false);
         RaiseChanged();
     }
@@ -267,24 +284,38 @@ public class GraphViewState
         return GraphSession.Create("", CodeGraph, PresentationState);
     }
 
-    public void LoadSession(List<CodeElement> codeElements, List<Relationship> relationships, PresentationState state)
+    public void LoadSession(List<CodeElement> codeElements, List<Relationship> relationships, PresentationState state,
+        bool resetLayout = true)
     {
         ClearData();
         AddToGraphInternal(codeElements, relationships);
         PresentationState = state;
+        if (resetLayout)
+        {
+            _resetLayout = true;
+            _focusHint = null;
+        }
         RaiseChanged();
     }
 
-    public void LoadSession(CodeGraph.Graph.CodeGraph newGraph, PresentationState? presentationState)
+    public void LoadSession(CodeGraph.Graph.CodeGraph newGraph, PresentationState? presentationState,
+        bool resetLayout = true)
     {
         PresentationState = presentationState ?? new PresentationState();
         CodeGraph = newGraph;
+        if (resetLayout)
+        {
+            _resetLayout = true;
+            _focusHint = null;
+        }
         RaiseChanged();
     }
 
     public void Clear()
     {
         ClearData();
+        _resetLayout = true;
+        _focusHint = null;
         RaiseChanged();
     }
 

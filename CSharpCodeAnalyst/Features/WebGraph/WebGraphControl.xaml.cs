@@ -639,8 +639,8 @@ public partial class WebGraphControl : UserControl
     }
 
     /// <summary>
-    ///     Double-click expands or collapses a container. We don't own the state: we ask
-    ///     the shared model to toggle, it raises Changed, and both views re-render.
+    ///     Double-click invokes the matching double-clickable node command (Expand / Collapse)
+    ///     registered by the view model, so undo history and presentation state stay in sync.
     /// </summary>
     private void ToggleCollapse(string? id)
     {
@@ -650,20 +650,14 @@ public partial class WebGraphControl : UserControl
         }
 
         var element = _state.CodeGraph.TryGetCodeElement(id);
-        if (element is null || element.Children.Count == 0)
+        if (element is null)
         {
-            // Leaf nodes have nothing to expand or collapse.
             return;
         }
 
-        if (_state.IsCollapsed(id))
-        {
-            _state.Expand(id);
-        }
-        else
-        {
-            _state.Collapse(id);
-        }
+        var command = _state.NodeCommands.FirstOrDefault(
+            c => c.IsDoubleClickable && c.CanHandle(element) && c.CanExecute(element));
+        command?.Invoke(element);
     }
 
     /// <summary>
@@ -820,12 +814,11 @@ public partial class WebGraphControl : UserControl
         _renderDebounce.Stop();
         _pendingRender = false;
 
-        // A re-render rebuilds all elements, so any selection in the web view is gone.
-        _state.SetSelection([]);
-
-        // The node a render should re-center on after the layout settles (anchor of an
-        // explore action). Consume it now so it applies to exactly this render.
+        // The node a render should anchor / focus on once the layout settles (e.g. the element
+        // an explore or expand/collapse action was invoked on). Consume transient directives now
+        // so they apply to exactly this render.
         var focusJson = JsonSerializer.Serialize(_state.ConsumeFocusHint());
+        var resetLayout = _state.ConsumeResetLayout();
 
         var data = WebGraphBuilder.Build(
             _state.CodeGraph, _state.IsCollapsed, _state.ShowFlat, _state.ShowInformationFlow,
@@ -838,13 +831,21 @@ public partial class WebGraphControl : UserControl
         if (_settings is not null && data.NodeCount > _settings.WarningCodeElementLimit
             && !ConfirmLargeGraph(data.NodeCount))
         {
+            _state.SetSelection([]);
             _edgeInfos = new Dictionary<string, WebEdgeInfo>();
-            _ = core.ExecuteScriptAsync("renderGraph({\"nodes\":[],\"edges\":[]});");
+            _ = core.ExecuteScriptAsync("renderGraph({\"nodes\":[],\"edges\":[]}, null, true);");
             return;
         }
 
+        // Incremental rendering preserves surviving nodes and their selection in JS; clear
+        // immediately when the graph became empty or a full reset was requested.
+        if (data.NodeCount == 0 || resetLayout)
+        {
+            _state.SetSelection([]);
+        }
+
         _edgeInfos = data.Edges;
-        _ = core.ExecuteScriptAsync($"renderGraph({data.Json}, {focusJson});");
+        _ = core.ExecuteScriptAsync($"renderGraph({data.Json}, {focusJson}, {(resetLayout ? "true" : "false")});");
     }
 
     /// <summary>

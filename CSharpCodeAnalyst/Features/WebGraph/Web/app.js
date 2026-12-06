@@ -107,36 +107,98 @@ const LAYOUTS = {
 // The currently selected layout key; C# overrides it via setLayout() at startup.
 let currentLayoutName = "fcose";
 
+// Monotonic counter incremented on every render / relayout so a stale async layout
+// callback (e.g. an older ELK promise) never overwrites a newer render.
+let renderGeneration = 0;
+
+// Above this node count we skip per-node transition animations so large graphs stay snappy.
+const ANIMATE_NODE_LIMIT = 150;
+const TRANSITION_DURATION_MS = 280;
+
+// Gently cap automatic fit-to-graph zoom so 1-2 node graphs don't blow up to 600%+,
+// while keeping small cycle groups (3-5 nodes) comfortably large and readable.
+// Manual zooming via mouse wheel remains unrestricted.
+const MAX_AUTO_FIT_ZOOM = 3;
+
+function clampAutoFitZoom() {
+    if (cy.zoom() > MAX_AUTO_FIT_ZOOM) {
+        cy.zoom(MAX_AUTO_FIT_ZOOM);
+        cy.center();
+    }
+}
+
+function fitCapped(padding) {
+    cy.fit(undefined, padding ?? 30);
+    clampAutoFitZoom();
+}
+
 // Resolves the active layout config, falling back to fcose if the key is unknown
 // (e.g. an extension whose offline lib was not bundled).
 function getLayout() {
     return LAYOUTS[currentLayoutName] || LAYOUTS["fcose"];
 }
 
-// Starts the active layout, cancelling any in-flight run first. If the chosen layout
-// extension is not registered (its offline lib was not bundled), Cytoscape throws when
-// the layout name is unknown — we catch that and fall back to fcose so rendering never
-// breaks. Returns the running layout (or null if even fcose somehow failed).
-// onStop (optional) runs once the layout has positioned everything. It is attached BEFORE
-// run() because discrete layouts (e.g. dagre) emit "layoutstop" synchronously inside run(),
-// which a listener added afterwards would miss.
-function runLayout(onStop) {
+// Builds an incremental layout config for updates to an existing graph: keeps fit: false
+// (we anchor the viewport onto the focal node ourselves) and switches fcose from random
+// restarts to incremental refinement from the existing positions.
+function getIncrementalLayout() {
+    const base = getLayout();
+    const cfg = Object.assign({}, base, {
+        fit: false,
+        animate: false,
+    });
+
+    if (cfg.name === "fcose") {
+        cfg.randomize = false;
+        cfg.quality = "proof";
+        cfg.packComponents = false;
+        cfg.initialEnergyOnIncremental = 0.25;
+    }
+
+    return cfg;
+}
+
+// Starts a layout (defaulting to the active full layout config), cancelling any in-flight
+// run first. If the chosen layout extension is not registered (its offline lib was not
+// bundled), Cytoscape throws when the layout name is unknown — we catch that and fall back
+// to fcose so rendering never breaks.
+// onStop (optional) runs once the layout has positioned everything, guarded by generation so
+// an obsolete async layout (e.g. ELK) is ignored. Attached BEFORE run() because discrete
+// layouts (e.g. dagre) emit "layoutstop" synchronously inside run().
+function runLayout(onStop, layoutConfig) {
     if (currentLayout) {
         currentLayout.stop();
     }
+    cy.stop(true, false);
+    cy.elements().stop(true, true);
+
+    const gen = ++renderGeneration;
+    const cfg = layoutConfig || getLayout();
+    const guardedOnStop = (onStop || cfg.fit) ? () => {
+        if (gen !== renderGeneration) {
+            return;
+        }
+        if (cfg.fit) {
+            clampAutoFitZoom();
+        }
+        if (onStop) {
+            onStop();
+        }
+    } : null;
 
     try {
-        currentLayout = cy.layout(getLayout());
-        if (onStop) {
-            currentLayout.one("layoutstop", onStop);
+        currentLayout = cy.layout(cfg);
+        if (guardedOnStop) {
+            currentLayout.one("layoutstop", guardedOnStop);
         }
         currentLayout.run();
     } catch (err) {
         console.warn("Layout '" + currentLayoutName + "' failed, falling back to fcose:", err);
         currentLayoutName = "fcose";
-        currentLayout = cy.layout(LAYOUTS["fcose"]);
-        if (onStop) {
-            currentLayout.one("layoutstop", onStop);
+        const fallback = layoutConfig ? getIncrementalLayout() : LAYOUTS["fcose"];
+        currentLayout = cy.layout(fallback);
+        if (guardedOnStop) {
+            currentLayout.one("layoutstop", guardedOnStop);
         }
         currentLayout.run();
     }
@@ -312,9 +374,14 @@ const cytoscapeStyle = [
         style: {"border-width": 3, "border-color": "#ff7f0e"},
     },
     {
-        // Transient halo flashed on the anchor node after an explore re-layout (focusNode).
+        // Transient halo flashed on the anchor node when the camera pans to it (focusNode).
         selector: "node.focus-flash",
         style: {"overlay-color": "#ff7f0e", "overlay-opacity": 0.35, "overlay-padding": 8},
+    },
+    {
+        // Transient soft blue halo flashed on newly added nodes after an incremental update.
+        selector: "node.newly-added",
+        style: {"overlay-color": "#1976d2", "overlay-opacity": 0.25, "overlay-padding": 6},
     },
     // Edges are plain black. A bundled edge (count > 1) shows the number of underlying
     // relationships as a label, mirroring how the WPF/MSAGL view marks edge strength.
@@ -503,18 +570,215 @@ function updateNavigator() {
 }
 
 // ---- Bridge: C# -> JS -------------------------------------------------------
-// C# calls this via ExecuteScriptAsync with { nodes, edges } and an optional focusId:
-// the node to re-center on once the layout settles (the anchor of an explore action), so
-// a full re-layout does not leave the user lost. null = keep the default fit-to-graph.
-window.renderGraph = function (graph, focusId) {
+// Helpers for position-preserving updates and viewport anchoring.
+
+function isInViewport(modelPos, margin) {
+    const pan = cy.pan();
+    const zoom = cy.zoom();
+    const x = modelPos.x * zoom + pan.x;
+    const y = modelPos.y * zoom + pan.y;
+    return x >= margin && x <= cy.width() - margin && y >= margin && y <= cy.height() - margin;
+}
+
+// Seeds a new node near its existing parent, anchor, or viewport center (fanned slightly
+// so incremental fcose never gets two nodes on the exact same pixel).
+function seedNewPosition(nodeDto, index, prevPositions, anchorPos) {
+    const pan = cy.pan();
+    const zoom = cy.zoom() || 1;
+    const base = (nodeDto.parent && prevPositions.get(nodeDto.parent))
+        || anchorPos
+        || {x: (cy.width() / 2 - pan.x) / zoom, y: (cy.height() / 2 - pan.y) / zoom};
+    const angle = index * 2.39996; // golden angle
+    const radius = 55 + Math.floor(index / 6) * 40;
+    return {x: base.x + Math.cos(angle) * radius, y: base.y + Math.sin(angle) * radius};
+}
+
+// Shifts a freshly computed layout so the anchor (or surviving centroid) stays put on screen,
+// then smoothly animates leaf nodes from their previous / seeded positions to the targets.
+function applyAnchoredTransition(startPositions, anchorBefore, survivingIds, addedIds, focusId) {
+    const leaves = cy.nodes().not(":parent");
+    const targets = new Map();
+    leaves.forEach(n => targets.set(n.id(), {...n.position()}));
+
+    const focusEle = focusId ? cy.getElementById(focusId) : null;
+    const focusAfter = focusEle && focusEle.nonempty() ? {...focusEle.position()} : null;
+
+    let dx = 0;
+    let dy = 0;
+    if (anchorBefore) {
+        const nowEle = cy.getElementById(anchorBefore.id);
+        if (nowEle.nonempty()) {
+            dx = anchorBefore.pos.x - nowEle.position().x;
+            dy = anchorBefore.pos.y - nowEle.position().y;
+        }
+    } else if (survivingIds.length > 0) {
+        let count = 0;
+        for (const id of survivingIds) {
+            const oldP = startPositions.get(id);
+            const newP = targets.get(id);
+            if (oldP && newP) {
+                dx += oldP.x - newP.x;
+                dy += oldP.y - newP.y;
+                count++;
+            }
+        }
+        if (count > 0) {
+            dx /= count;
+            dy /= count;
+        }
+    }
+
+    if (dx !== 0 || dy !== 0) {
+        for (const p of targets.values()) {
+            p.x += dx;
+            p.y += dy;
+        }
+        if (focusAfter) {
+            focusAfter.x += dx;
+            focusAfter.y += dy;
+        }
+    }
+
+    if (cy.nodes().length <= ANIMATE_NODE_LIMIT) {
+        cy.batch(() => leaves.forEach(n => {
+            const start = startPositions.get(n.id());
+            if (start) n.position(start);
+        }));
+        leaves.forEach(n => {
+            const target = targets.get(n.id());
+            if (!target) return;
+            const cur = n.position();
+            if (Math.hypot(target.x - cur.x, target.y - cur.y) > 0.5) {
+                n.animate({position: target}, {duration: TRANSITION_DURATION_MS, easing: "ease-out-cubic"});
+            } else {
+                n.position(target);
+            }
+        });
+    } else {
+        cy.batch(() => leaves.forEach(n => {
+            const target = targets.get(n.id());
+            if (target) n.position(target);
+        }));
+    }
+
+    if (addedIds.length > 0) {
+        const addedSet = new Set(addedIds);
+        cy.nodes().filter(n => addedSet.has(n.id())).flashClass("newly-added", 900);
+    }
+
+    // Camera check: keep pan/zoom untouched during normal exploration.
+    // Exceptions:
+    //  1. We were zoomed in (> 1.15x, e.g. from auto-fitting a small collapsed cycle group)
+    //     and newly expanded/added nodes overflow the viewport -> smoothly zoom out so they fit.
+    //  2. The anchor itself or every new node landed off-screen -> gently pan to it.
+    if (anchorBefore) {
+        const addedTargets = addedIds.map(id => targets.get(id)).filter(Boolean);
+        const anyNewOverflow = addedTargets.some(p => !isInViewport(p, 30));
+
+        if (cy.zoom() > 1.15 && anyNewOverflow && addedTargets.length > 0) {
+            let minX = anchorBefore.pos.x, maxX = anchorBefore.pos.x;
+            let minY = anchorBefore.pos.y, maxY = anchorBefore.pos.y;
+            for (const p of addedTargets) {
+                if (p.x < minX) minX = p.x;
+                if (p.x > maxX) maxX = p.x;
+                if (p.y < minY) minY = p.y;
+                if (p.y > maxY) maxY = p.y;
+            }
+            const bboxW = Math.max(1, (maxX - minX) + 180);
+            const bboxH = Math.max(1, (maxY - minY) + 120);
+            const fitZoom = Math.min((cy.width() - 60) / bboxW, (cy.height() - 60) / bboxH);
+            const targetZoom = Math.max(0.8, Math.min(cy.zoom(), fitZoom));
+            const center = {x: (minX + maxX) / 2, y: (minY + maxY) / 2};
+            panToModelPoint(center, anchorBefore.id, targetZoom);
+        } else {
+            const anyNewVisible = addedTargets.length === 0
+                || addedTargets.some(p => isInViewport(p, 10));
+            if (!isInViewport(anchorBefore.pos, 30) || !anyNewVisible) {
+                panToModelPoint(anchorBefore.pos, anchorBefore.id);
+            }
+        }
+    } else if (focusAfter && !isInViewport(focusAfter, 40)) {
+        panToModelPoint(focusAfter, focusId);
+    }
+}
+
+function panToModelPoint(modelPos, flashId, explicitZoom) {
+    const zoom = explicitZoom !== undefined ? explicitZoom : Math.max(cy.zoom(), 0.75);
+    cy.animate(
+        {pan: {x: cy.width() / 2 - modelPos.x * zoom, y: cy.height() / 2 - modelPos.y * zoom}, zoom},
+        {duration: 300, easing: "ease-out-cubic"}
+    );
+    if (flashId) {
+        cy.getElementById(flashId).flashClass("focus-flash", 700);
+    }
+}
+
+// C# calls this via ExecuteScriptAsync with { nodes, edges }, an optional focusId, and
+// resetLayout (true after Clear / loading a new cycle group or session).
+// Rebuilds the Cytoscape elements cleanly while carrying over previous node positions and
+// selection via a Map, skipping re-layout on pure removals and anchoring incremental layouts.
+window.renderGraph = function (graph, focusId, resetLayout) {
     dismissHintIfGraph(graph);
 
+    if (currentLayout) {
+        currentLayout.stop();
+        currentLayout = null;
+    }
+    cy.stop(true, false);
+    cy.elements().stop(true, true);
+
+    const nextNodes = graph.nodes || [];
+    const nextEdges = graph.edges || [];
+    if (nextNodes.length === 0) {
+        renderGeneration++;
+        cy.elements().remove();
+        reportSelection();
+        updateNavigator();
+        return;
+    }
+
+    const freshStart = Boolean(resetLayout) || cy.nodes().length === 0;
+    const prevPositions = new Map();
+    const prevParents = new Map();
+    const prevSelected = new Set();
+    const prevEdgeIds = new Set();
+    if (!freshStart) {
+        cy.edges().forEach(e => prevEdgeIds.add(e.id()));
+        cy.nodes().forEach(n => {
+            prevPositions.set(n.id(), {...n.position()});
+            prevParents.set(n.id(), n.data("parent") || null);
+            if (n.selected()) prevSelected.add(n.id());
+        });
+    }
+
+    // Pick anchor before mutating: explicit focusId, or a single surviving selected node.
+    const nextNodeIds = new Set(nextNodes.map(n => n.id));
+    let anchorBefore = null;
+    const candidateAnchor = (focusId && prevPositions.has(focusId) && nextNodeIds.has(focusId))
+        ? focusId
+        : (!focusId && prevSelected.size === 1 ? [...prevSelected][0] : null);
+    if (candidateAnchor && nextNodeIds.has(candidateAnchor) && prevPositions.has(candidateAnchor)) {
+        anchorBefore = {id: candidateAnchor, pos: prevPositions.get(candidateAnchor)};
+    }
+
+    const survivingIds = [];
+    const addedIds = [];
+    let parentChanged = false;
+    let newIndex = 0;
     const elements = [];
-    for (const n of graph.nodes) {
-        elements.push({
-            // color is the exact per-type color computed by C# (ColorDefinitions); the
-            // node style reads data("color") and only falls back to KIND_COLOR when absent.
-            // flagged / searchHighlighted are PresentationState decorations (red borders).
+
+    for (const n of nextNodes) {
+        const existed = prevPositions.has(n.id);
+        if (existed) {
+            survivingIds.push(n.id);
+            if (prevParents.get(n.id) !== (n.parent || null)) {
+                parentChanged = true;
+            }
+        } else {
+            addedIds.push(n.id);
+        }
+
+        const ele = {
             data: {
                 id: n.id,
                 label: n.label,
@@ -528,10 +792,21 @@ window.renderGraph = function (graph, focusId) {
                 missingOut: n.missingOut || 0,
             },
             classes: n.external ? "external" : "",
-        });
+            selected: prevSelected.has(n.id),
+        };
+        if (!freshStart) {
+            ele.position = existed
+                ? prevPositions.get(n.id)
+                : seedNewPosition(n, newIndex++, prevPositions, anchorBefore?.pos);
+        }
+        elements.push(ele);
     }
-    for (const e of graph.edges) {
-        // color is optional (null = default black); set per relationship type by C#.
+
+    let addedEdgeCount = 0;
+    const nextEdgeIds = new Set();
+    for (const e of nextEdges) {
+        nextEdgeIds.add(e.id);
+        if (!prevEdgeIds.has(e.id)) addedEdgeCount++;
         elements.push({
             data: {
                 id: e.id,
@@ -540,21 +815,39 @@ window.renderGraph = function (graph, focusId) {
                 kind: e.kind,
                 count: e.count,
                 color: e.color,
-                flagged: e.flagged
-            }
+                flagged: e.flagged,
+            },
         });
     }
 
-    cy.elements().remove();
-    cy.add(elements);
+    const removedNodeCount = prevPositions.size - survivingIds.length;
+    let removedEdgeCount = 0;
+    for (const id of prevEdgeIds) {
+        if (!nextEdgeIds.has(id)) removedEdgeCount++;
+    }
+
+    cy.batch(() => {
+        cy.elements().remove();
+        cy.add(elements);
+    });
+    reportSelection();
     cy.resize();
 
-    // Cancel a still-running layout before starting a new one (with safe fallback). When an
-    // anchor is given, re-center on it once the layout settles (and the layout's fit ran),
-    // so a full re-layout does not leave the user lost.
-    runLayout(focusId ? () => focusNode(focusId) : undefined);
+    const isFullReset = freshStart || survivingIds.length === 0;
+    const edgesReplacedInPlace = removedNodeCount === 0 && addedIds.length === 0
+        && removedEdgeCount > 0 && addedEdgeCount > 0;
 
-    // Show/lazily-create the minimap (or hide it when the graph is empty).
+    if (isFullReset) {
+        runLayout(focusId ? () => focusNode(focusId) : undefined);
+    } else if (addedIds.length > 0 || parentChanged || edgesReplacedInPlace) {
+        const startPositions = new Map();
+        cy.nodes().not(":parent").forEach(n => startPositions.set(n.id(), {...n.position()}));
+        runLayout(
+            () => applyAnchoredTransition(startPositions, anchorBefore, survivingIds, addedIds, focusId),
+            getIncrementalLayout()
+        );
+    }
+
     updateNavigator();
 };
 
@@ -622,7 +915,7 @@ window.setMissingNeighbors = function (counts) {
 // Web View tab becomes visible again, so positions the user dragged are preserved.
 window.refitGraph = function () {
     cy.resize();
-    cy.fit(undefined, 30);
+    fitCapped(30);
 };
 
 // Re-run the layout on the current elements (full reposition). The ribbon "Layout"
@@ -817,13 +1110,30 @@ const EXPLORE_KEYS = {
 };
 
 document.addEventListener("keydown", evt => {
-    // M toggles the minimap; independent of the selection.
-    if ((evt.key === "m" || evt.key === "M") && !evt.ctrlKey && !evt.altKey && !evt.metaKey) {
-        if (cy.nodes().length > 0) {
-            evt.preventDefault();
-            setNavCollapsed(!navCollapsed);
+    // Single-letter view shortcuts (independent of selection).
+    if (!evt.ctrlKey && !evt.altKey && !evt.metaKey) {
+        const key = evt.key.toLowerCase();
+        if (key === "m") {
+            if (!evt.repeat && cy.nodes().length > 0) {
+                evt.preventDefault();
+                setNavCollapsed(!navCollapsed);
+            }
+            return;
         }
-        return;
+        if (key === "l") {
+            if (!evt.repeat && cy.nodes().length > 0) {
+                evt.preventDefault();
+                relayoutGraph();
+            }
+            return;
+        }
+        if (key === "f") {
+            if (!evt.repeat && cy.nodes().length > 0) {
+                evt.preventDefault();
+                refitGraph();
+            }
+            return;
+        }
     }
 
     const action = EXPLORE_KEYS[evt.key];
