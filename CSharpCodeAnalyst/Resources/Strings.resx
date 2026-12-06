@@ -1521,4 +1521,22 @@ Do you want to overwrite it?</value>
   <data name="StatusBar_McpStopped" xml:space="preserve">
     <value>MCP: Off</value>
   </data>
+  <data name="MissingNeighbors_Label" xml:space="preserve">
+    <value>Missing Neighbors</value>
+  </data>
+  <data name="MissingNeighbors_Tooltip" xml:space="preserve">
+    <value>Shows badges on types and members indicating incoming (left) and outgoing (right) dependencies not yet on the canvas</value>
+  </data>
+  <data name="Legend_MissingNeighbors_Header" xml:space="preserve">
+    <value>Missing Neighbors (optional badges)</value>
+  </data>
+  <data name="Legend_MissingNeighbors_Incoming" xml:space="preserve">
+    <value>Incoming dependencies not yet on the canvas (top-left)</value>
+  </data>
+  <data name="Legend_MissingNeighbors_Outgoing" xml:space="preserve">
+    <value>Outgoing dependencies not yet on the canvas (top-right)</value>
+  </data>
+  <data name="Legend_MissingNeighbors_Note" xml:space="preserve">
+    <value>Direct internal dependencies only (excludes external code, Handles, assemblies and namespaces; respects hide filters).</value>
+  </data>
 </root>

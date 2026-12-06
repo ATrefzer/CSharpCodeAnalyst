@@ -136,7 +136,7 @@ public partial class App
 
         var refactoringInteraction = new RefactoringInteraction();
         var refactoringService = new RefactoringService(refactoringInteraction, messaging);
-        mainWindow.Initialize(graphViewState, messaging, messaging, applicationSettings, uiNotification);
+        mainWindow.Initialize(graphViewState, messaging, messaging, applicationSettings, uiNotification, explorer);
 
         var projectStorage = new JsonProjectStorage();
         var projectService = new ProjectService(projectStorage, uiNotification, userSettings);

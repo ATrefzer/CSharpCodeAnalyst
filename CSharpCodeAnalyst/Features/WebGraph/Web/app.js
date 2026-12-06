@@ -153,6 +153,44 @@ const KIND_COLOR = {
     Namespace: "#e0e0e0",
 };
 
+// ---- Missing-neighbor badges (cached inline SVG data URIs) ------------------
+// Rendered only when the toggle is on and a node actually carries missingIn /
+// missingOut > 0, so disabled sessions match zero nodes and pay zero render cost.
+const badgeCache = new Map();
+
+function formatBadgeCount(count) {
+    return count > 99 ? "99+" : String(count);
+}
+
+function badgeSpec(direction, count) {
+    const text = direction === "in"
+        ? "\u2192" + formatBadgeCount(count)
+        : formatBadgeCount(count) + "\u2192";
+    const key = direction + ":" + text;
+    let spec = badgeCache.get(key);
+    if (spec) {
+        return spec;
+    }
+
+    const width = Math.max(22, Math.round(text.length * 5.6 + 8));
+    const height = 14;
+    const fill = direction === "in" ? "#e8f5e9" : "#e3f2fd";
+    const stroke = direction === "in" ? "#2e7d32" : "#1565c0";
+    const svg =
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
+        `<rect x="0.5" y="0.5" width="${width - 1}" height="${height - 1}" rx="7" fill="${fill}" stroke="${stroke}" stroke-width="1"/>` +
+        `<text x="${width / 2}" y="10" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="9" font-weight="600" fill="${stroke}">${text}</text>` +
+        `</svg>`;
+
+    spec = {
+        url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg),
+        width,
+        height,
+    };
+    badgeCache.set(key, spec);
+    return spec;
+}
+
 const cytoscapeStyle = [
     {
         selector: "node",
@@ -194,6 +232,70 @@ const cytoscapeStyle = [
         // Collapsed container drawn as a leaf: bold + thicker border signals "expandable".
         selector: "node[?collapsed]",
         style: {"font-weight": "bold", "border-width": 2, "border-color": "#555555"},
+    },
+    // Missing-neighbor badges: top-left = incoming (→N), top-right = outgoing (N→).
+    // Matched only on nodes with missingIn / missingOut > 0, so disabled sessions pay zero cost.
+    {
+        selector: "node[missingIn > 0]",
+        style: {
+            "background-image": ele => badgeSpec("in", ele.data("missingIn")).url,
+            "background-width": ele => badgeSpec("in", ele.data("missingIn")).width,
+            "background-height": 14,
+            "background-fit": "none",
+            "background-clip": "none",
+            "background-image-containment": "over",
+            "background-position-x": "0%",
+            "background-position-y": "0%",
+            "background-offset-x": -4,
+            "background-offset-y": -7,
+            "bounds-expansion": 12,
+        },
+    },
+    {
+        selector: "node[missingOut > 0]",
+        style: {
+            "background-image": ele => badgeSpec("out", ele.data("missingOut")).url,
+            "background-width": ele => badgeSpec("out", ele.data("missingOut")).width,
+            "background-height": 14,
+            "background-fit": "none",
+            "background-clip": "none",
+            "background-image-containment": "over",
+            "background-position-x": "100%",
+            "background-position-y": "0%",
+            "background-offset-x": 4,
+            "background-offset-y": -7,
+            "bounds-expansion": 12,
+        },
+    },
+    {
+        selector: "node[missingIn > 0][missingOut > 0]",
+        style: {
+            "background-image": ele => [
+                badgeSpec("in", ele.data("missingIn")).url,
+                badgeSpec("out", ele.data("missingOut")).url,
+            ],
+            "background-width": ele => [
+                badgeSpec("in", ele.data("missingIn")).width,
+                badgeSpec("out", ele.data("missingOut")).width,
+            ],
+            "background-height": [14, 14],
+            "background-fit": ["none", "none"],
+            "background-clip": ["none", "none"],
+            "background-image-containment": ["over", "over"],
+            "background-position-x": ["0%", "100%"],
+            "background-position-y": ["0%", "0%"],
+            "background-offset-x": [-4, 4],
+            "background-offset-y": [-7, -7],
+            "bounds-expansion": 12,
+        },
+    },
+    {
+        // Applied transiently during PNG/SVG export so exported diagrams stay clean.
+        selector: "node.hide-badges",
+        style: {
+            "background-image": "none",
+            "bounds-expansion": 0,
+        },
     },
     // Persistent decorations from C# PresentationState. Both red like MSAGL; the flag is
     // thicker and wins over search (it is defined last among the two equal-specificity rules).
@@ -421,7 +523,9 @@ window.renderGraph = function (graph, focusId) {
                 parent: n.parent || undefined,
                 collapsed: n.collapsed,
                 flagged: n.flagged,
-                searchHighlighted: n.searchHighlighted
+                searchHighlighted: n.searchHighlighted,
+                missingIn: n.missingIn || 0,
+                missingOut: n.missingOut || 0,
             },
             classes: n.external ? "external" : "",
         });
@@ -495,6 +599,25 @@ window.setDecorations = function (dec) {
     });
 };
 
+// Update missing-neighbor badges on the EXISTING elements (no re-layout). Passing an
+// empty object clears all badges when the user toggles the option off.
+window.setMissingNeighbors = function (counts) {
+    const map = counts || {};
+    cy.batch(() => {
+        cy.nodes().forEach(n => {
+            const entry = map[n.id()];
+            const nextIn = entry ? (entry.incoming || 0) : 0;
+            const nextOut = entry ? (entry.outgoing || 0) : 0;
+            if ((n.data("missingIn") || 0) !== nextIn) {
+                n.data("missingIn", nextIn);
+            }
+            if ((n.data("missingOut") || 0) !== nextOut) {
+                n.data("missingOut", nextOut);
+            }
+        });
+    });
+};
+
 // Recompute size and re-frame without re-running the layout. C# calls this when the
 // Web View tab becomes visible again, so positions the user dragged are preserved.
 window.refitGraph = function () {
@@ -520,16 +643,31 @@ window.setLayout = function (name) {
 
 // ---- Image export (C# reads the return value via ExecuteScriptAsync) ---------
 // Whole graph on a white background. PNG is built in; SVG needs the cytoscape-svg extension.
+// Missing-neighbor badges are hidden transiently during export so saved images stay clean.
+function withoutBadges(fn) {
+    const badged = cy.nodes("[missingIn > 0], [missingOut > 0]");
+    if (badged.empty()) {
+        return fn();
+    }
+
+    badged.addClass("hide-badges");
+    try {
+        return fn();
+    } finally {
+        badged.removeClass("hide-badges");
+    }
+}
+
 window.exportPngBase64 = function () {
     // Raw base64, no "data:image/png;base64," prefix.
-    return cy.png({output: "base64", full: true, bg: "#ffffff"});
+    return withoutBadges(() => cy.png({output: "base64", full: true, bg: "#ffffff"}));
 };
 
 window.exportSvg = function () {
     if (typeof cy.svg !== "function") {
         return "";   // extension missing -> C# reports it could not export
     }
-    return cy.svg({full: true, bg: "#ffffff"});
+    return withoutBadges(() => cy.svg({full: true, bg: "#ffffff"}));
 };
 
 // ---- Hover highlighting (local; mode comes from the ribbon via C#) ----------

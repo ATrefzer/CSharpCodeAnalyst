@@ -44,6 +44,11 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <Rectangle Grid.Row="0" Grid.Column="0" Fill="{Binding AssemblyColor}"
@@ -110,6 +115,37 @@
                    Style="{StaticResource LegendRectangleStyle}" />
         <TextBlock Grid.Row="12" Grid.Column="1" Text="{x:Static resources:Strings.Legend_Field}"
                    Style="{StaticResource LegendTextStyle}" />
+
+        <Separator Grid.Row="13" Grid.ColumnSpan="2" Margin="0,6,0,8" />
+
+        <!-- Missing-neighbor badges (colors and arrows mirror app.js badgeSpec) -->
+        <TextBlock Grid.Row="14" Grid.ColumnSpan="2"
+                   Text="{x:Static resources:Strings.Legend_MissingNeighbors_Header}"
+                   FontWeight="Bold" FontSize="13" Margin="0,0,0,6" />
+
+        <Border Grid.Row="15" Grid.Column="0"
+                Background="#E8F5E9" BorderBrush="#2E7D32" BorderThickness="1"
+                CornerRadius="9" Padding="8,2" Margin="0,0,10,6"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock Text="&#x2192;3" Foreground="#2E7D32" FontWeight="SemiBold" FontSize="11" />
+        </Border>
+        <TextBlock Grid.Row="15" Grid.Column="1"
+                   Text="{x:Static resources:Strings.Legend_MissingNeighbors_Incoming}"
+                   TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" Margin="0,0,0,6" />
+
+        <Border Grid.Row="16" Grid.Column="0"
+                Background="#E3F2FD" BorderBrush="#1565C0" BorderThickness="1"
+                CornerRadius="9" Padding="8,2" Margin="0,0,10,6"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock Text="4&#x2192;" Foreground="#1565C0" FontWeight="SemiBold" FontSize="11" />
+        </Border>
+        <TextBlock Grid.Row="16" Grid.Column="1"
+                   Text="{x:Static resources:Strings.Legend_MissingNeighbors_Outgoing}"
+                   TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" Margin="0,0,0,6" />
+
+        <TextBlock Grid.Row="17" Grid.ColumnSpan="2"
+                   Text="{x:Static resources:Strings.Legend_MissingNeighbors_Note}"
+                   TextWrapping="Wrap" Foreground="#666666" FontSize="11" Margin="0,2,0,0" />
 
     </Grid>
 </Window>

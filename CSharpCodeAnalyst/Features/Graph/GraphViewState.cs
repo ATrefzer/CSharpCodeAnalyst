@@ -30,6 +30,7 @@ public class GraphViewState
 
     public bool ShowFlat { get; private set; }
     public bool ShowInformationFlow { get; private set; }
+    public bool ShowMissingNeighbors { get; private set; }
     public HighlightMode HighlightMode { get; private set; } = HighlightMode.EdgeHovered;
 
     /// <summary>
@@ -66,6 +67,11 @@ public class GraphViewState
     /// </summary>
     public event Action? DecorationsChanged;
 
+    /// <summary>
+    ///     Missing-neighbor badge visibility toggled (overlay-only: updates badges without a re-layout).
+    /// </summary>
+    public event Action<bool>? MissingNeighborsVisibilityChanged;
+
     // ---- Command registry ---------------------------------------------------
     public void AddCommand(ICodeElementContextCommand command)
     {
@@ -93,6 +99,12 @@ public class GraphViewState
     {
         ShowInformationFlow = value;
         RaiseChanged();
+    }
+
+    public void SetShowMissingNeighbors(bool value)
+    {
+        ShowMissingNeighbors = value;
+        MissingNeighborsVisibilityChanged?.Invoke(value);
     }
 
     public void SetHighlightMode(HighlightMode mode)

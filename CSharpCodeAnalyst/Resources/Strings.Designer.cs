@@ -4183,5 +4183,59 @@ namespace CSharpCodeAnalyst.Resources {
                 return ResourceManager.GetString("WebView_TabHeader", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Missing Neighbors.
+        /// </summary>
+        public static string MissingNeighbors_Label {
+            get {
+                return ResourceManager.GetString("MissingNeighbors_Label", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Shows badges on types and members indicating incoming (left) and outgoing (right) dependencies not yet on the canvas.
+        /// </summary>
+        public static string MissingNeighbors_Tooltip {
+            get {
+                return ResourceManager.GetString("MissingNeighbors_Tooltip", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Missing Neighbors (optional badges).
+        /// </summary>
+        public static string Legend_MissingNeighbors_Header {
+            get {
+                return ResourceManager.GetString("Legend_MissingNeighbors_Header", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Incoming dependencies not yet on the canvas (top-left).
+        /// </summary>
+        public static string Legend_MissingNeighbors_Incoming {
+            get {
+                return ResourceManager.GetString("Legend_MissingNeighbors_Incoming", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Outgoing dependencies not yet on the canvas (top-right).
+        /// </summary>
+        public static string Legend_MissingNeighbors_Outgoing {
+            get {
+                return ResourceManager.GetString("Legend_MissingNeighbors_Outgoing", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Direct internal dependencies only (excludes external code, Handles, assemblies and namespaces; respects hide filters)..
+        /// </summary>
+        public static string Legend_MissingNeighbors_Note {
+            get {
+                return ResourceManager.GetString("Legend_MissingNeighbors_Note", resourceCulture);
+            }
+        }
     }
 }

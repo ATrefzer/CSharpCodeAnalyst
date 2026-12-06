@@ -760,4 +760,188 @@ public class CodeGraphExplorerTests
         Assert.That(result.Elements, Is.Empty);
         Assert.That(result.Relationships, Is.Empty);
     }
+
+    [Test]
+    public void CountMissingNeighbors_CountsIncomingAndOutgoingSeparately_AndDeduplicates()
+    {
+        var cls = _graph.CreateClass("Cls");
+        var focus = _graph.CreateMethod("Focus", cls);
+        var caller1 = _graph.CreateMethod("Caller1", cls);
+        var caller2 = _graph.CreateMethod("Caller2", cls);
+        var callee = _graph.CreateMethod("Callee", cls);
+        var field = _graph.CreateField("Field", cls);
+        var dto = _graph.CreateClass("Dto");
+
+        // Two edges from the same caller count as one missing incoming neighbor.
+        Rel(caller1, focus, RelationshipType.Calls);
+        Rel(caller1, focus, RelationshipType.Uses);
+        Rel(caller2, focus, RelationshipType.Calls);
+
+        // Two edges to the same callee count as one missing outgoing neighbor; field and dto add two more.
+        Rel(focus, callee, RelationshipType.Calls);
+        Rel(focus, callee, RelationshipType.Uses);
+        Rel(focus, field, RelationshipType.Uses);
+        Rel(focus, dto, RelationshipType.Creates);
+
+        var present = new HashSet<string> { focus.Id };
+        var counts = _explorer.CountMissingNeighbors(present, [focus.Id]);
+
+        Assert.That(counts, Contains.Key(focus.Id));
+        Assert.That(counts[focus.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 2, Outgoing: 3)));
+    }
+
+    [Test]
+    public void CountMissingNeighbors_IgnoresPresentNeighborsAndSelfLoops()
+    {
+        var cls = _graph.CreateClass("Cls");
+        var focus = _graph.CreateMethod("Focus", cls);
+        var presentCaller = _graph.CreateMethod("PresentCaller", cls);
+        var presentCallee = _graph.CreateMethod("PresentCallee", cls);
+
+        Rel(presentCaller, focus, RelationshipType.Calls);
+        Rel(focus, presentCallee, RelationshipType.Calls);
+        Rel(focus, focus, RelationshipType.Calls); // recursion
+
+        var present = new HashSet<string> { focus.Id, presentCaller.Id, presentCallee.Id };
+        var counts = _explorer.CountMissingNeighbors(present, [focus.Id]);
+
+        Assert.That(counts, Is.Empty);
+    }
+
+    [Test]
+    public void CountMissingNeighbors_ExcludesHandlesContainmentAndBundled()
+    {
+        var cls = _graph.CreateClass("Cls");
+        var handler = _graph.CreateMethod("Handler", cls);
+        var evt = _graph.CreateEvent("Clicked", cls);
+        var caller = _graph.CreateMethod("Caller", cls);
+
+        Rel(handler, evt, RelationshipType.Handles);
+        Rel(cls, handler, RelationshipType.Containment);
+        Rel(caller, handler, RelationshipType.Bundled);
+
+        var present = new HashSet<string> { handler.Id };
+        var counts = _explorer.CountMissingNeighbors(present, [handler.Id]);
+
+        Assert.That(counts, Is.Empty);
+    }
+
+    [Test]
+    public void CountMissingNeighbors_ExcludesExternalNodesAndExternalNeighbors()
+    {
+        var cls = _graph.CreateClass("Cls");
+        var focus = _graph.CreateMethod("Focus", cls);
+        var extMethod = _graph.CreateExternalMethod("Console.WriteLine");
+        var extType = _graph.CreateExternalClass("System.String");
+        var internalCaller = _graph.CreateMethod("InternalCaller", cls);
+
+        Rel(focus, extMethod, RelationshipType.Calls);
+        Rel(focus, extType, RelationshipType.Uses);
+        Rel(internalCaller, extMethod, RelationshipType.Calls);
+
+        var present = new HashSet<string> { focus.Id, extMethod.Id };
+        var counts = _explorer.CountMissingNeighbors(present, [focus.Id, extMethod.Id]);
+
+        Assert.That(counts, Is.Empty);
+    }
+
+    [Test]
+    public void CountMissingNeighbors_ReportsForTypesAndMembers_ExcludesContainersAndOther()
+    {
+        var asm = _graph.CreateAssembly("Asm");
+        var ns = _graph.CreateNamespace("Ns", asm);
+        var cls = _graph.CreateClass("Cls", ns);
+        var baseCls = _graph.CreateClass("BaseCls", ns);
+        var iface = _graph.CreateInterface("IFoo", ns);
+        var field = _graph.CreateField("F", cls);
+        var evt = _graph.CreateEvent("E", cls);
+        var prop = _graph.CreateProperty("P", cls);
+        var getter = _graph.CreatePropertyAccessor("get_P", prop);
+        var other = _graph.CreateOther("Other", ns);
+        var caller = _graph.CreateMethod("Caller", cls);
+        var target = _graph.CreateMethod("Target", cls);
+
+        // Excluded node types with direct dependencies: must still be omitted.
+        Rel(asm, baseCls, RelationshipType.Uses);
+        Rel(ns, baseCls, RelationshipType.Uses);
+        Rel(other, baseCls, RelationshipType.Uses);
+
+        // Included types and members (including Property itself, e.g. nameof / type / initializer): must be reported.
+        Rel(cls, baseCls, RelationshipType.Inherits);
+        Rel(cls, iface, RelationshipType.Implements);
+        Rel(caller, field, RelationshipType.Uses);
+        Rel(caller, evt, RelationshipType.Invokes);
+        Rel(caller, prop, RelationshipType.Uses); // e.g. nameof(P)
+        Rel(prop, baseCls, RelationshipType.Uses); // e.g. property type
+        Rel(caller, getter, RelationshipType.Calls);
+        Rel(getter, target, RelationshipType.Calls);
+
+        var present = new HashSet<string> { asm.Id, ns.Id, cls.Id, field.Id, evt.Id, prop.Id, getter.Id, other.Id };
+        var counts = _explorer.CountMissingNeighbors(present, present);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(counts, Does.Not.ContainKey(asm.Id));
+            Assert.That(counts, Does.Not.ContainKey(ns.Id));
+            Assert.That(counts, Does.Not.ContainKey(other.Id));
+
+            Assert.That(counts[cls.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 0, Outgoing: 2)));
+            Assert.That(counts[field.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 1, Outgoing: 0)));
+            Assert.That(counts[evt.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 1, Outgoing: 0)));
+            Assert.That(counts[prop.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 1, Outgoing: 1)));
+            Assert.That(counts[getter.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 1, Outgoing: 1)));
+        });
+    }
+
+    [Test]
+    public void CountMissingNeighbors_RespectsVisibilityFilters()
+    {
+        var cls = _graph.CreateClass("Cls");
+        var focus = _graph.CreateMethod("Focus", cls);
+        var callee = _graph.CreateMethod("Callee", cls);
+        var field = _graph.CreateField("Field", cls);
+        var caller = _graph.CreateMethod("Caller", cls);
+
+        Rel(focus, callee, RelationshipType.Calls);
+        Rel(focus, field, RelationshipType.Uses);
+        Rel(caller, focus, RelationshipType.Uses);
+
+        var present = new HashSet<string> { focus.Id };
+        var counts = _explorer.CountMissingNeighbors(
+            present,
+            [focus.Id],
+            isElementVisible: e => e.ElementType != CodeElementType.Field,
+            isRelationshipVisible: r => r.Type != RelationshipType.Uses);
+
+        Assert.That(counts[focus.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 0, Outgoing: 1)));
+    }
+
+    [Test]
+    public void InvalidateIndex_RebuildsReverseLookupAfterGraphMutation()
+    {
+        var cls = _graph.CreateClass("Cls");
+        var focus = _graph.CreateMethod("Focus", cls);
+        var caller1 = _graph.CreateMethod("Caller1", cls);
+        var caller2 = _graph.CreateMethod("Caller2", cls);
+
+        var r1 = Rel(caller1, focus, RelationshipType.Calls);
+
+        // Warm the reverse index.
+        var initial = _explorer.CountMissingNeighbors(new HashSet<string> { focus.Id }, [focus.Id]);
+        Assert.That(initial[focus.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 1, Outgoing: 0)));
+
+        // Simulate virtual refactoring: delete r1 and add a call from caller2.
+        _graph.DeleteRelationships([r1]);
+        Rel(caller2, focus, RelationshipType.Calls);
+        _explorer.InvalidateIndex();
+
+        var afterCounts = _explorer.CountMissingNeighbors(new HashSet<string> { focus.Id }, [focus.Id]);
+        var afterIncoming = _explorer.FindIncomingRelationships(focus.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(afterCounts[focus.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 1, Outgoing: 0)));
+            Assert.That(afterIncoming.Elements.Select(e => e.Id), Is.EquivalentTo([caller2.Id]));
+        });
+    }
 }

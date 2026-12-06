@@ -294,6 +294,7 @@
                     <Grid Margin="0, 0, 0, 0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="10" />
                             <ColumnDefinition Width="Auto" /> <!-- Label -->
                             <ColumnDefinition Width="Auto" /> <!-- Drop Down -->
@@ -324,24 +325,34 @@
                             </RibbonToggleButton.ToolTip>
                         </RibbonToggleButton>
 
+                        <RibbonToggleButton Grid.Row="0" Grid.Column="1" HorizontalAlignment="Left"
+                                            Margin="4,0,0,0"
+                                            Label="{x:Static resources:Strings.MissingNeighbors_Label}"
+                                            SmallImageSource="/Resources/explore_neighbors_16.png"
+                                            IsChecked="{Binding GraphViewModel.ShowMissingNeighbors, Mode=TwoWay}" KeyTip="MN">
+                            <RibbonToggleButton.ToolTip>
+                                <ToolTip Content="{x:Static resources:Strings.MissingNeighbors_Tooltip}" />
+                            </RibbonToggleButton.ToolTip>
+                        </RibbonToggleButton>
+
 
                         <TextBlock VerticalAlignment="Center"
-                                   Grid.Row="0" Grid.Column="2"
+                                   Grid.Row="0" Grid.Column="3"
                                    Text="{x:Static resources:Strings.Highlighting_Label}" />
                         <ComboBox VerticalAlignment="Center"
                                   Height="22" Margin="5,2,2,2" Padding="4,0,4,0"
                                   VerticalContentAlignment="Center"
-                                  Grid.Row="0" Grid.Column="3"
+                                  Grid.Row="0" Grid.Column="4"
                                   ItemsSource="{Binding GraphViewModel.HighlightOptions}"
                                   SelectedItem="{Binding GraphViewModel.SelectedHighlightOption}" />
 
                         <TextBlock VerticalAlignment="Center"
-                                   Grid.Row="1" Grid.Column="2"
+                                   Grid.Row="1" Grid.Column="3"
                                    Text="{x:Static resources:Strings.Layout_Label}" />
                         <ComboBox VerticalAlignment="Center"
                                   Height="22" Margin="5,2,2,2" Padding="4,0,4,0"
                                   VerticalContentAlignment="Center"
-                                  Grid.Row="1" Grid.Column="3"
+                                  Grid.Row="1" Grid.Column="4"
                                   ItemsSource="{Binding GraphViewModel.LayoutOptions}"
                                   SelectedItem="{Binding GraphViewModel.SelectedLayoutOption}" />
                     </Grid>

@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using CSharpCodeAnalyst.AnalyzerSdk.Contracts;
 using CSharpCodeAnalyst.AnalyzerSdk.Notifications;
+using CSharpCodeAnalyst.CodeGraph.Contracts;
 using CSharpCodeAnalyst.Configuration;
 using CSharpCodeAnalyst.Features.Graph;
 using CSharpCodeAnalyst.Shared.Contracts;
@@ -226,12 +227,12 @@ public partial class MainWindow
         }
     }
 
-    public void Initialize(GraphViewState graphViewState, IPublisher publisher, ISubscriber subscriber, AppSettings settings, IUserNotification userNotification)
+    public void Initialize(GraphViewState graphViewState, IPublisher publisher, ISubscriber subscriber, AppSettings settings, IUserNotification userNotification, ICodeGraphExplorer? explorer = null)
     {
         // The web view observes the shared model directly and listens on the bus for
         // render-only commands (Layout / Refit / Export). The graph search box (bound to
         // MainViewModel.GraphSearchViewModel) lives in the web tab's tool bar.
-        WebGraphView.Initialize(graphViewState, publisher, subscriber, settings, userNotification);
+        WebGraphView.Initialize(graphViewState, publisher, subscriber, settings, userNotification, explorer);
     }
 
     protected override void OnClosing(CancelEventArgs e)

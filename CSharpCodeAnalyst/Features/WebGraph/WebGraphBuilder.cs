@@ -1,5 +1,8 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CSharpCodeAnalyst.CodeGraph.Colors;
+using CSharpCodeAnalyst.CodeGraph.Contracts;
+using CSharpCodeAnalyst.CodeGraph.Exploration;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Features.Graph;
 using CSharpCodeAnalyst.Features.Graph.Filtering;
@@ -22,17 +25,46 @@ internal static class WebGraphBuilder
     };
 
     public static WebGraphData Build(CodeGraph.Graph.CodeGraph graph, Func<string, bool> isCollapsed,
-        bool showFlat, bool showInformationFlow, GraphHideFilter hideFilter, PresentationState presentationState)
+        bool showFlat, bool showInformationFlow, GraphHideFilter hideFilter, PresentationState presentationState,
+        ICodeGraphExplorer? explorer = null)
     {
         var (dto, edges) = showFlat
-            ? BuildFlat(graph, showInformationFlow, hideFilter, presentationState)
-            : BuildHierarchical(graph, isCollapsed, showInformationFlow, hideFilter, presentationState);
+            ? BuildFlat(graph, showInformationFlow, hideFilter, presentationState, explorer)
+            : BuildHierarchical(graph, isCollapsed, showInformationFlow, hideFilter, presentationState, explorer);
 
         // System.Text.Json's default encoder already escapes characters that would be
         // unsafe inside a <script> / JS string literal (e.g. U+2028, U+2029, <, >, &),
         // so the result can be embedded directly via ExecuteScriptAsync.
         var json = JsonSerializer.Serialize(dto, JsonOptions);
         return new WebGraphData(json, edges, dto.Nodes.Count);
+    }
+
+    /// <summary>
+    ///     Computes the missing-neighbor counts for the currently visible nodes of <paramref name="graph" />
+    ///     against the full model held by <paramref name="explorer" />. Used when toggling badges on live
+    ///     without triggering a full re-render / re-layout.
+    /// </summary>
+    public static Dictionary<string, MissingNeighborCount> ComputeMissingNeighbors(
+        CodeGraph.Graph.CodeGraph graph, Func<string, bool> isCollapsed, bool showFlat,
+        GraphHideFilter hideFilter, ICodeGraphExplorer explorer)
+    {
+        var visibleIds = showFlat
+            ? graph.Nodes.Values.Where(e => !hideFilter.ShouldHideElement(e)).Select(e => e.Id).ToHashSet()
+            : ComputeVisibleSet(graph, isCollapsed, hideFilter);
+
+        return CountMissingForVisible(graph, visibleIds, hideFilter, explorer);
+    }
+
+    private static Dictionary<string, MissingNeighborCount> CountMissingForVisible(
+        CodeGraph.Graph.CodeGraph graph, IEnumerable<string> visibleIds, GraphHideFilter hideFilter,
+        ICodeGraphExplorer explorer)
+    {
+        var presentIds = graph.Nodes.Keys.ToHashSet();
+        return explorer.CountMissingNeighbors(
+            presentIds,
+            visibleIds,
+            element => !hideFilter.ShouldHideElement(element),
+            relationship => !hideFilter.ShouldHideRelationship(relationship));
     }
 
     /// <summary>
@@ -43,18 +75,23 @@ internal static class WebGraphBuilder
     /// </summary>
     private static (WebGraphDto Dto, Dictionary<string, WebEdgeInfo> Edges) BuildFlat(
         CodeGraph.Graph.CodeGraph graph, bool showInformationFlow, GraphHideFilter hideFilter,
-        PresentationState presentationState)
+        PresentationState presentationState, ICodeGraphExplorer? explorer)
     {
         var dto = new WebGraphDto();
         var edges = new Dictionary<string, WebEdgeInfo>();
 
-        foreach (var element in graph.Nodes.Values)
+        var visibleElements = graph.Nodes.Values
+            .Where(element => !hideFilter.ShouldHideElement(element))
+            .ToList();
+
+        var missingNeighbors = explorer is not null
+            ? CountMissingForVisible(graph, visibleElements.Select(e => e.Id), hideFilter, explorer)
+            : null;
+
+        foreach (var element in visibleElements)
         {
-            // The hide filter removes whole element types from the view.
-            if (hideFilter.ShouldHideElement(element))
-            {
-                continue;
-            }
+            var counts = default(MissingNeighborCount);
+            missingNeighbors?.TryGetValue(element.Id, out counts);
 
             dto.Nodes.Add(new WebNodeDto
             {
@@ -66,7 +103,9 @@ internal static class WebGraphBuilder
                 Color = ToHexColor(element),
                 Collapsed = false,
                 Flagged = presentationState.IsFlagged(element.Id),
-                SearchHighlighted = presentationState.IsSearchHighlighted(element.Id)
+                SearchHighlighted = presentationState.IsSearchHighlighted(element.Id),
+                MissingIn = counts.Incoming,
+                MissingOut = counts.Outgoing
             });
         }
 
@@ -153,11 +192,14 @@ internal static class WebGraphBuilder
 
     private static (WebGraphDto Dto, Dictionary<string, WebEdgeInfo> Edges) BuildHierarchical(
         CodeGraph.Graph.CodeGraph graph, Func<string, bool> isCollapsed, bool showInformationFlow, GraphHideFilter hideFilter,
-        PresentationState presentationState)
+        PresentationState presentationState, ICodeGraphExplorer? explorer)
     {
         // 1. Visible node set: walk from the roots, stop descending at collapsed nodes
         //    and prune hidden subtrees.
         var visible = ComputeVisibleSet(graph, isCollapsed, hideFilter);
+        var missingNeighbors = explorer is not null
+            ? CountMissingForVisible(graph, visible, hideFilter, explorer)
+            : null;
 
         var dto = new WebGraphDto();
         foreach (var id in visible)
@@ -169,6 +211,9 @@ internal static class WebGraphBuilder
             var parentId = element.Parent != null && visible.Contains(element.Parent.Id)
                 ? element.Parent.Id
                 : null;
+
+            var counts = default(MissingNeighborCount);
+            missingNeighbors?.TryGetValue(element.Id, out counts);
 
             dto.Nodes.Add(new WebNodeDto
             {
@@ -182,7 +227,9 @@ internal static class WebGraphBuilder
                 // mark it as expandable.
                 Collapsed = element.Children.Count > 0 && isCollapsed(element.Id),
                 Flagged = presentationState.IsFlagged(element.Id),
-                SearchHighlighted = presentationState.IsSearchHighlighted(element.Id)
+                SearchHighlighted = presentationState.IsSearchHighlighted(element.Id),
+                MissingIn = counts.Incoming,
+                MissingOut = counts.Outgoing
             });
         }
 
@@ -383,6 +430,13 @@ internal static class WebGraphBuilder
         // Presentation decorations (rendered as red borders).
         public bool Flagged { get; init; }
         public bool SearchHighlighted { get; init; }
+
+        // Optional missing-neighbor badge counts; omitted from JSON when zero/disabled.
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int MissingIn { get; init; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int MissingOut { get; init; }
     }
 
     private sealed class WebEdgeDto

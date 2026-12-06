@@ -292,6 +292,22 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         }
     }
 
+    public bool ShowMissingNeighbors
+    {
+        get;
+        set
+        {
+            if (value == field)
+            {
+                return;
+            }
+
+            field = value;
+            _state.SetShowMissingNeighbors(value);
+            OnPropertyChanged(nameof(ShowMissingNeighbors));
+        }
+    }
+
     public HighlightOption SelectedHighlightOption
     {
         get => _selectedHighlightOption;
@@ -1171,6 +1187,10 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
 
     public void HandleCodeGraphRefactored(CodeGraphRefactored message)
     {
+        // Drop cached reverse-adjacency data before the canvas re-renders below so
+        // missing-neighbor badges and subsequent exploration queries see the updated model.
+        _explorer.InvalidateIndex();
+
         // No undo because the old model does not exist anymore.
 
         var session = _state.GetSession();
