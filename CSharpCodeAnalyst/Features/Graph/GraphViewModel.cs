@@ -821,8 +821,8 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         // Restore code elements. We only save the ids in the persistence.
         var elements = _explorer.GetElements(state.CodeElementIds);
 
-        // No undo stack operations while restoring the session.      
-        _state.LoadSession(elements, state.Relationships, state.PresentationState);
+        // No undo stack operations while restoring the session; keep view positions incremental.
+        _state.LoadSession(elements, state.Relationships, state.PresentationState, resetLayout: false);
     }
 
     private void FindAllOutgoingRelationships(CodeElement element)
@@ -1208,7 +1208,7 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
             var presentationState = session.PresentationState.Clone();
             presentationState.RemoveStates(deleted.DeletedIds);
 
-            _state.LoadSession(newGraph, presentationState);
+            _state.LoadSession(newGraph, presentationState, resetLayout: false);
         }
         else if (message is CodeElementsMoved moved)
         {
@@ -1240,7 +1240,7 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
             // I use the old presentation state. Except the new parent node I should not see any different nodes.
             // However, the parent / child relationships have changed.
             var nodes = ids.Select(id => originalGraph.Nodes[id]).ToList();
-            _state.LoadSession(nodes, relationships, session.PresentationState);
+            _state.LoadSession(nodes, relationships, session.PresentationState, resetLayout: false);
         }
         else if (message is RelationshipsDeleted relationshipsDeleted)
         {

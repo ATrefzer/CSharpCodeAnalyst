@@ -115,6 +115,23 @@ let renderGeneration = 0;
 const ANIMATE_NODE_LIMIT = 150;
 const TRANSITION_DURATION_MS = 280;
 
+// Gently cap automatic fit-to-graph zoom so 1-2 node graphs don't blow up to 600%+,
+// while keeping small cycle groups (3-5 nodes) comfortably large and readable.
+// Manual zooming via mouse wheel remains unrestricted.
+const MAX_AUTO_FIT_ZOOM = 3;
+
+function clampAutoFitZoom() {
+    if (cy.zoom() > MAX_AUTO_FIT_ZOOM) {
+        cy.zoom(MAX_AUTO_FIT_ZOOM);
+        cy.center();
+    }
+}
+
+function fitCapped(padding) {
+    cy.fit(undefined, padding ?? 30);
+    clampAutoFitZoom();
+}
+
 // Resolves the active layout config, falling back to fcose if the key is unknown
 // (e.g. an extension whose offline lib was not bundled).
 function getLayout() {
@@ -157,8 +174,14 @@ function runLayout(onStop, layoutConfig) {
 
     const gen = ++renderGeneration;
     const cfg = layoutConfig || getLayout();
-    const guardedOnStop = onStop ? () => {
-        if (gen === renderGeneration) {
+    const guardedOnStop = (onStop || cfg.fit) ? () => {
+        if (gen !== renderGeneration) {
+            return;
+        }
+        if (cfg.fit) {
+            clampAutoFitZoom();
+        }
+        if (onStop) {
             onStop();
         }
     } : null;
@@ -547,314 +570,156 @@ function updateNavigator() {
 }
 
 // ---- Bridge: C# -> JS -------------------------------------------------------
-// Helpers for incremental graph updates and viewport anchoring.
+// Helpers for position-preserving updates and viewport anchoring.
 
-function isRenderedPointInViewport(pt, margin) {
-    const m = margin || 0;
-    return pt.x >= m && pt.x <= cy.width() - m && pt.y >= m && pt.y <= cy.height() - m;
-}
-
-function modelToRendered(pos) {
+function isInViewport(modelPos, margin) {
     const pan = cy.pan();
     const zoom = cy.zoom();
-    return {
-        x: pos.x * zoom + pan.x,
-        y: pos.y * zoom + pan.y,
-    };
+    const x = modelPos.x * zoom + pan.x;
+    const y = modelPos.y * zoom + pan.y;
+    return x >= margin && x <= cy.width() - margin && y >= margin && y <= cy.height() - margin;
 }
 
-function viewportModelCenter() {
+// Seeds a new node near its existing parent, anchor, or viewport center (fanned slightly
+// so incremental fcose never gets two nodes on the exact same pixel).
+function seedNewPosition(nodeDto, index, prevPositions, anchorPos) {
     const pan = cy.pan();
     const zoom = cy.zoom() || 1;
-    return {
-        x: (cy.width() / 2 - pan.x) / zoom,
-        y: (cy.height() / 2 - pan.y) / zoom,
-    };
+    const base = (nodeDto.parent && prevPositions.get(nodeDto.parent))
+        || anchorPos
+        || {x: (cy.width() / 2 - pan.x) / zoom, y: (cy.height() / 2 - pan.y) / zoom};
+    const angle = index * 2.39996; // golden angle
+    const radius = 55 + Math.floor(index / 6) * 40;
+    return {x: base.x + Math.cos(angle) * radius, y: base.y + Math.sin(angle) * radius};
 }
 
-// Builds a node data payload matching Cytoscape styles (parent is handled via move()).
-function makeNodeData(n, includeParent) {
-    const data = {
-        id: n.id,
-        label: n.label,
-        kind: n.kind,
-        color: n.color,
-        collapsed: n.collapsed,
-        flagged: n.flagged,
-        searchHighlighted: n.searchHighlighted,
-        missingIn: n.missingIn || 0,
-        missingOut: n.missingOut || 0,
-    };
-    if (includeParent && n.parent) {
-        data.parent = n.parent;
-    }
-    return data;
-}
-
-function makeEdgeData(e) {
-    return {
-        id: e.id,
-        source: e.source,
-        target: e.target,
-        kind: e.kind,
-        count: e.count,
-        color: e.color,
-        flagged: e.flagged,
-    };
-}
-
-// Updates only mutable fields on an existing node (Cytoscape treats id / parent specially).
-function updateNodeData(ele, n) {
-    ele.data({
-        label: n.label,
-        kind: n.kind,
-        color: n.color,
-        collapsed: n.collapsed,
-        flagged: n.flagged,
-        searchHighlighted: n.searchHighlighted,
-        missingIn: n.missingIn || 0,
-        missingOut: n.missingOut || 0,
-    });
-}
-
-// Updates only mutable fields on an existing edge (id / source / target are immutable).
-function updateEdgeData(ele, e) {
-    ele.data({
-        kind: e.kind,
-        count: e.count,
-        color: e.color,
-        flagged: e.flagged,
-    });
-}
-
-// Computes nesting depth for sorting reparent operations top-down (parents before children).
-function computeNodeDepth(id, nextNodeMap, memo) {
-    if (memo.has(id)) {
-        return memo.get(id);
-    }
-    const dto = nextNodeMap.get(id);
-    if (!dto || !dto.parent || !nextNodeMap.has(dto.parent)) {
-        memo.set(id, 0);
-        return 0;
-    }
-    // Guard against unexpected cycles by seeding 0 first.
-    memo.set(id, 0);
-    const depth = 1 + computeNodeDepth(dto.parent, nextNodeMap, memo);
-    memo.set(id, depth);
-    return depth;
-}
-
-// Picks a sensible initial model position for a newly added node so incremental layouts
-// (especially fcose) start cleanly near its parent / connected neighbor / anchor instead of (0, 0).
-function computeSeedPosition(nodeDto, index, graphEdges, prevPositions, anchorPos, fallbackCenter) {
-    const nodeId = nodeDto.id;
-    let basePos = null;
-    let dir = 0; // -1 = incoming to existing neighbor, +1 = outgoing from existing neighbor
-
-    // Expanding a collapsed container: bloom its newly visible children right out of it.
-    if (nodeDto.parent && prevPositions.has(nodeDto.parent)) {
-        basePos = prevPositions.get(nodeDto.parent);
-    }
-
-    if (!basePos) {
-        for (const e of graphEdges) {
-            if (e.source === nodeId && prevPositions.has(e.target)) {
-                basePos = prevPositions.get(e.target);
-                dir = -1;
-                break;
-            }
-            if (e.target === nodeId && prevPositions.has(e.source)) {
-                basePos = prevPositions.get(e.source);
-                dir = 1;
-                break;
-            }
-        }
-    }
-
-    if (!basePos) {
-        basePos = anchorPos || fallbackCenter;
-    }
-
-    // Fan multiple new nodes slightly apart so no two start on the exact same pixel.
-    const spread = ((index % 7) - 3) * 45;
-    const ring = Math.floor(index / 7);
-    const verticalOffset = dir !== 0 ? dir * (95 + ring * 55) : ((ring + 1) * 45 * (index % 2 === 0 ? -1 : 1));
-    const jitterX = Math.cos(index * 2.39996) * 18;
-    const jitterY = Math.sin(index * 2.39996) * 18;
-
-    return {
-        x: basePos.x + spread + jitterX,
-        y: basePos.y + verticalOffset + jitterY,
-    };
-}
-
-// Translates a freshly computed layout so the anchor node (or surviving-node centroid)
-// stays at its exact pre-update model position, then smoothly animates leaf nodes from
-// their previous / seeded positions to their new positions.
-function applyAnchoredTransition(startPositions, anchorBefore, survivingIds, addedNodeIds, focusId) {
+// Shifts a freshly computed layout so the anchor (or surviving centroid) stays put on screen,
+// then smoothly animates leaf nodes from their previous / seeded positions to the targets.
+function applyAnchoredTransition(startPositions, anchorBefore, survivingIds, addedIds, focusId) {
     const leaves = cy.nodes().not(":parent");
-    const targetPositions = new Map();
-    leaves.forEach(n => {
-        const p = n.position();
-        targetPositions.set(n.id(), {x: p.x, y: p.y});
-    });
+    const targets = new Map();
+    leaves.forEach(n => targets.set(n.id(), {...n.position()}));
 
-    // Capture post-layout position of focusId before we restore startPositions for animation.
-    let focusTargetAfterLayout = null;
-    if (focusId) {
-        const focusEle = cy.getElementById(focusId);
-        if (focusEle.nonempty()) {
-            const p = focusEle.position();
-            focusTargetAfterLayout = {x: p.x, y: p.y};
-        }
-    }
+    const focusEle = focusId ? cy.getElementById(focusId) : null;
+    const focusAfter = focusEle && focusEle.nonempty() ? {...focusEle.position()} : null;
 
-    // Compute translation delta (dx, dy) that keeps the anchor pinned on screen.
     let dx = 0;
     let dy = 0;
     if (anchorBefore) {
-        const anchorNowEle = cy.getElementById(anchorBefore.id);
-        if (anchorNowEle.nonempty()) {
-            const nowPos = anchorNowEle.position();
-            dx = anchorBefore.pos.x - nowPos.x;
-            dy = anchorBefore.pos.y - nowPos.y;
+        const nowEle = cy.getElementById(anchorBefore.id);
+        if (nowEle.nonempty()) {
+            dx = anchorBefore.pos.x - nowEle.position().x;
+            dy = anchorBefore.pos.y - nowEle.position().y;
         }
     } else if (survivingIds.length > 0) {
-        // No single anchor (e.g. multi-node action): keep the centroid of surviving leaves stable.
-        let sumDx = 0;
-        let sumDy = 0;
         let count = 0;
         for (const id of survivingIds) {
-            const oldPos = startPositions.get(id);
-            const newPos = targetPositions.get(id);
-            if (oldPos && newPos) {
-                sumDx += oldPos.x - newPos.x;
-                sumDy += oldPos.y - newPos.y;
+            const oldP = startPositions.get(id);
+            const newP = targets.get(id);
+            if (oldP && newP) {
+                dx += oldP.x - newP.x;
+                dy += oldP.y - newP.y;
                 count++;
             }
         }
         if (count > 0) {
-            dx = sumDx / count;
-            dy = sumDy / count;
+            dx /= count;
+            dy /= count;
         }
     }
 
     if (dx !== 0 || dy !== 0) {
-        for (const pos of targetPositions.values()) {
-            pos.x += dx;
-            pos.y += dy;
+        for (const p of targets.values()) {
+            p.x += dx;
+            p.y += dy;
         }
-        if (focusTargetAfterLayout) {
-            focusTargetAfterLayout.x += dx;
-            focusTargetAfterLayout.y += dy;
+        if (focusAfter) {
+            focusAfter.x += dx;
+            focusAfter.y += dy;
         }
     }
 
-    const shouldAnimate = cy.nodes().length <= ANIMATE_NODE_LIMIT;
-    if (shouldAnimate) {
-        // Restore pre-layout / seeded positions synchronously before paint, then glide.
-        cy.batch(() => {
-            leaves.forEach(n => {
-                const startPos = startPositions.get(n.id());
-                if (startPos) {
-                    n.position(startPos);
-                }
-            });
-        });
-
+    if (cy.nodes().length <= ANIMATE_NODE_LIMIT) {
+        cy.batch(() => leaves.forEach(n => {
+            const start = startPositions.get(n.id());
+            if (start) n.position(start);
+        }));
         leaves.forEach(n => {
-            const target = targetPositions.get(n.id());
-            if (!target) {
-                return;
-            }
+            const target = targets.get(n.id());
+            if (!target) return;
             const cur = n.position();
             if (Math.hypot(target.x - cur.x, target.y - cur.y) > 0.5) {
-                n.animate(
-                    {position: target},
-                    {duration: TRANSITION_DURATION_MS, easing: "ease-out-cubic"}
-                );
+                n.animate({position: target}, {duration: TRANSITION_DURATION_MS, easing: "ease-out-cubic"});
             } else {
                 n.position(target);
             }
         });
     } else {
-        cy.batch(() => {
-            leaves.forEach(n => {
-                const target = targetPositions.get(n.id());
-                if (target) {
-                    n.position(target);
-                }
-            });
-        });
+        cy.batch(() => leaves.forEach(n => {
+            const target = targets.get(n.id());
+            if (target) n.position(target);
+        }));
     }
 
-    // Highlight newly added nodes briefly so the user immediately spots what appeared.
-    if (addedNodeIds.length > 0) {
-        let addedEles = cy.collection();
-        for (const id of addedNodeIds) {
-            addedEles = addedEles.union(cy.getElementById(id));
-        }
-        addedEles.flashClass("newly-added", 900);
+    if (addedIds.length > 0) {
+        const addedSet = new Set(addedIds);
+        cy.nodes().filter(n => addedSet.has(n.id())).flashClass("newly-added", 900);
     }
 
-    // Keep the camera completely still unless the anchor was off-screen or every newly
-    // added node landed outside the viewport (e.g. anchor was right at the viewport edge).
+    // Camera check: keep pan/zoom untouched during normal exploration.
+    // Exceptions:
+    //  1. We were zoomed in (> 1.15x, e.g. from auto-fitting a small collapsed cycle group)
+    //     and newly expanded/added nodes overflow the viewport -> smoothly zoom out so they fit.
+    //  2. The anchor itself or every new node landed off-screen -> gently pan to it.
     if (anchorBefore) {
-        const anchorTarget = anchorBefore.pos;
-        const anchorVisible = isRenderedPointInViewport(modelToRendered(anchorTarget), 30);
+        const addedTargets = addedIds.map(id => targets.get(id)).filter(Boolean);
+        const anyNewOverflow = addedTargets.some(p => !isInViewport(p, 30));
 
-        let anyNewVisible = addedNodeIds.length === 0;
-        for (const id of addedNodeIds) {
-            const pt = targetPositions.get(id);
-            if (pt && isRenderedPointInViewport(modelToRendered(pt), 10)) {
-                anyNewVisible = true;
-                break;
+        if (cy.zoom() > 1.15 && anyNewOverflow && addedTargets.length > 0) {
+            let minX = anchorBefore.pos.x, maxX = anchorBefore.pos.x;
+            let minY = anchorBefore.pos.y, maxY = anchorBefore.pos.y;
+            for (const p of addedTargets) {
+                if (p.x < minX) minX = p.x;
+                if (p.x > maxX) maxX = p.x;
+                if (p.y < minY) minY = p.y;
+                if (p.y > maxY) maxY = p.y;
+            }
+            const bboxW = Math.max(1, (maxX - minX) + 180);
+            const bboxH = Math.max(1, (maxY - minY) + 120);
+            const fitZoom = Math.min((cy.width() - 60) / bboxW, (cy.height() - 60) / bboxH);
+            const targetZoom = Math.max(0.8, Math.min(cy.zoom(), fitZoom));
+            const center = {x: (minX + maxX) / 2, y: (minY + maxY) / 2};
+            panToModelPoint(center, anchorBefore.id, targetZoom);
+        } else {
+            const anyNewVisible = addedTargets.length === 0
+                || addedTargets.some(p => isInViewport(p, 10));
+            if (!isInViewport(anchorBefore.pos, 30) || !anyNewVisible) {
+                panToModelPoint(anchorBefore.pos, anchorBefore.id);
             }
         }
-
-        if (!anchorVisible || !anyNewVisible) {
-            panToModelPoint(anchorTarget, anchorBefore.id);
-        }
-    } else if (focusId && focusTargetAfterLayout) {
-        // Single newly added node (e.g. dragged from tree onto an existing graph):
-        // gently pan to it if it landed off-screen.
-        if (!isRenderedPointInViewport(modelToRendered(focusTargetAfterLayout), 40)) {
-            panToModelPoint(focusTargetAfterLayout, focusId);
-        }
+    } else if (focusAfter && !isInViewport(focusAfter, 40)) {
+        panToModelPoint(focusAfter, focusId);
     }
 }
 
-// Smoothly pans the viewport so a model-space point sits at the center of the canvas,
-// keeping the current zoom unless it is unreadably small.
-function panToModelPoint(modelPos, flashId) {
-    const zoom = Math.max(cy.zoom(), 0.75);
-    const targetPan = {
-        x: cy.width() / 2 - modelPos.x * zoom,
-        y: cy.height() / 2 - modelPos.y * zoom,
-    };
+function panToModelPoint(modelPos, flashId, explicitZoom) {
+    const zoom = explicitZoom !== undefined ? explicitZoom : Math.max(cy.zoom(), 0.75);
     cy.animate(
-        {pan: targetPan, zoom: zoom},
+        {pan: {x: cy.width() / 2 - modelPos.x * zoom, y: cy.height() / 2 - modelPos.y * zoom}, zoom},
         {duration: 300, easing: "ease-out-cubic"}
     );
-
     if (flashId) {
-        const node = cy.getElementById(flashId);
-        if (node.nonempty()) {
-            node.flashClass("focus-flash", 700);
-        }
+        cy.getElementById(flashId).flashClass("focus-flash", 700);
     }
 }
 
-// C# calls this via ExecuteScriptAsync with { nodes, edges } and an optional focusId:
-// the node to anchor on (e.g. the element an explore or expand/collapse action started from).
-// Instead of wiping and rebuilding the whole canvas on every update, we diff the graph so
-// surviving nodes keep their positions and selection, pure removals skip re-layout, and
-// incremental updates keep the anchor pinned in place while morphing smoothly.
-window.renderGraph = function (graph, focusId) {
+// C# calls this via ExecuteScriptAsync with { nodes, edges }, an optional focusId, and
+// resetLayout (true after Clear / loading a new cycle group or session).
+// Rebuilds the Cytoscape elements cleanly while carrying over previous node positions and
+// selection via a Map, skipping re-layout on pure removals and anchoring incremental layouts.
+window.renderGraph = function (graph, focusId, resetLayout) {
     dismissHintIfGraph(graph);
 
-    // Stop any in-flight layout or animation; jump mid-flight node glides to their target
-    // positions so the next snapshot sees clean settled coordinates.
     if (currentLayout) {
         currentLayout.stop();
         currentLayout = null;
@@ -864,7 +729,6 @@ window.renderGraph = function (graph, focusId) {
 
     const nextNodes = graph.nodes || [];
     const nextEdges = graph.edges || [];
-
     if (nextNodes.length === 0) {
         renderGeneration++;
         cy.elements().remove();
@@ -873,212 +737,117 @@ window.renderGraph = function (graph, focusId) {
         return;
     }
 
-    const wasEmpty = cy.nodes().length === 0;
-    const nextNodeMap = new Map(nextNodes.map(n => [n.id, n]));
-    const nextEdgeMap = new Map(nextEdges.map(e => [e.id, e]));
-
-    // Determine anchor node BEFORE mutating the graph.
-    let anchorId = null;
-    let anchorExisted = false;
-    if (focusId && nextNodeMap.has(focusId)) {
-        anchorId = focusId;
-        anchorExisted = cy.getElementById(focusId).nonempty();
-    } else if (!focusId && !wasEmpty) {
-        const selected = cy.$("node:selected");
-        if (selected.length === 1 && nextNodeMap.has(selected[0].id())) {
-            anchorId = selected[0].id();
-            anchorExisted = true;
-        }
+    const freshStart = Boolean(resetLayout) || cy.nodes().length === 0;
+    const prevPositions = new Map();
+    const prevParents = new Map();
+    const prevSelected = new Set();
+    const prevEdgeIds = new Set();
+    if (!freshStart) {
+        cy.edges().forEach(e => prevEdgeIds.add(e.id()));
+        cy.nodes().forEach(n => {
+            prevPositions.set(n.id(), {...n.position()});
+            prevParents.set(n.id(), n.data("parent") || null);
+            if (n.selected()) prevSelected.add(n.id());
+        });
     }
 
-    // Snapshot existing positions, selection, and anchor coordinates before patching.
-    const prevPositions = new Map();
-    cy.nodes().forEach(n => {
-        const p = n.position();
-        prevPositions.set(n.id(), {x: p.x, y: p.y});
-    });
-    const prevSelectedIds = new Set(cy.$("node:selected").map(n => n.id()));
-
+    // Pick anchor before mutating: explicit focusId, or a single surviving selected node.
+    const nextNodeIds = new Set(nextNodes.map(n => n.id));
     let anchorBefore = null;
-    if (anchorId && anchorExisted) {
-        const anchorEle = cy.getElementById(anchorId);
-        const p = anchorEle.position();
-        anchorBefore = {
-            id: anchorId,
-            pos: {x: p.x, y: p.y},
-        };
+    const candidateAnchor = (focusId && prevPositions.has(focusId) && nextNodeIds.has(focusId))
+        ? focusId
+        : (!focusId && prevSelected.size === 1 ? [...prevSelected][0] : null);
+    if (candidateAnchor && nextNodeIds.has(candidateAnchor) && prevPositions.has(candidateAnchor)) {
+        anchorBefore = {id: candidateAnchor, pos: prevPositions.get(candidateAnchor)};
     }
 
     const survivingIds = [];
-    const addedNodeIds = [];
-    let removedNodeCount = 0;
-    let addedEdgeCount = 0;
-    let removedEdgeCount = 0;
+    const addedIds = [];
     let parentChanged = false;
+    let newIndex = 0;
+    const elements = [];
 
-    if (wasEmpty) {
-        // Fast path for initial render: add everything directly.
-        const elements = [];
-        for (const n of nextNodes) {
-            elements.push({
-                data: makeNodeData(n, true),
-                classes: n.external ? "external" : "",
-            });
+    for (const n of nextNodes) {
+        const existed = prevPositions.has(n.id);
+        if (existed) {
+            survivingIds.push(n.id);
+            if (prevParents.get(n.id) !== (n.parent || null)) {
+                parentChanged = true;
+            }
+        } else {
+            addedIds.push(n.id);
         }
-        for (const e of nextEdges) {
-            elements.push({data: makeEdgeData(e)});
+
+        const ele = {
+            data: {
+                id: n.id,
+                label: n.label,
+                kind: n.kind,
+                color: n.color,
+                parent: n.parent || undefined,
+                collapsed: n.collapsed,
+                flagged: n.flagged,
+                searchHighlighted: n.searchHighlighted,
+                missingIn: n.missingIn || 0,
+                missingOut: n.missingOut || 0,
+            },
+            classes: n.external ? "external" : "",
+            selected: prevSelected.has(n.id),
+        };
+        if (!freshStart) {
+            ele.position = existed
+                ? prevPositions.get(n.id)
+                : seedNewPosition(n, newIndex++, prevPositions, anchorBefore?.pos);
         }
-        cy.add(elements);
-    } else {
-        const fallbackCenter = viewportModelCenter();
-        const anchorPos = anchorBefore ? anchorBefore.pos : null;
+        elements.push(ele);
+    }
 
-        cy.batch(() => {
-            // 1. Remove obsolete edges (or edges whose endpoints changed).
-            const edgesToRemove = cy.edges().filter(e => {
-                const next = nextEdgeMap.get(e.id());
-                return !next || e.data("source") !== next.source || e.data("target") !== next.target;
-            });
-            removedEdgeCount = edgesToRemove.length;
-            edgesToRemove.remove();
-
-            // 2. Detach any surviving node whose parent is changing or being removed,
-            //    so removing an obsolete container cannot take surviving children with it.
-            //    Collect ids first so we never mutate while iterating.
-            const detachIds = [];
-            const reparentQueue = [];
-            cy.nodes().forEach(n => {
-                const id = n.id();
-                const next = nextNodeMap.get(id);
-                if (!next) {
-                    return;
-                }
-                survivingIds.push(id);
-                const oldParent = n.data("parent") || null;
-                const newParent = next.parent || null;
-                if (oldParent !== newParent) {
-                    parentChanged = true;
-                    if (oldParent !== null) {
-                        detachIds.push(id);
-                    }
-                    if (newParent !== null) {
-                        reparentQueue.push({id, parent: newParent});
-                    }
-                }
-            });
-            for (const id of detachIds) {
-                const ele = cy.getElementById(id);
-                if (ele.nonempty()) {
-                    ele.move({parent: null});
-                }
-            }
-
-            // 3. Remove nodes no longer in the graph.
-            const nodesToRemove = cy.nodes().filter(n => !nextNodeMap.has(n.id()));
-            removedNodeCount = nodesToRemove.length;
-            nodesToRemove.remove();
-
-            // 4. Add new nodes (initially parentless) seeded near their parent / neighbor / anchor.
-            let newIndex = 0;
-            for (const n of nextNodes) {
-                if (cy.getElementById(n.id).nonempty()) {
-                    continue;
-                }
-                const seedPos = computeSeedPosition(
-                    n, newIndex++, nextEdges, prevPositions, anchorPos, fallbackCenter
-                );
-                cy.add({
-                    data: makeNodeData(n, false),
-                    position: seedPos,
-                    classes: n.external ? "external" : "",
-                });
-                addedNodeIds.push(n.id);
-                if (n.parent) {
-                    reparentQueue.push({id: n.id, parent: n.parent});
-                }
-            }
-
-            // 5. Apply compound parents top-down (parents before children).
-            if (reparentQueue.length > 0) {
-                const depthMemo = new Map();
-                reparentQueue.sort((a, b) =>
-                    computeNodeDepth(a.id, nextNodeMap, depthMemo) -
-                    computeNodeDepth(b.id, nextNodeMap, depthMemo)
-                );
-                for (const item of reparentQueue) {
-                    const ele = cy.getElementById(item.id);
-                    if (ele.nonempty() && cy.getElementById(item.parent).nonempty()) {
-                        ele.move({parent: item.parent});
-                    }
-                }
-            }
-
-            // 6. Update data & classes on surviving nodes, and keep newly-collapsed containers
-            //    centered where their expanded bounding box was.
-            for (const id of survivingIds) {
-                const dto = nextNodeMap.get(id);
-                const ele = cy.getElementById(id);
-                if (ele.empty()) {
-                    continue;
-                }
-                updateNodeData(ele, dto);
-                ele.toggleClass("external", Boolean(dto.external));
-                if (dto.collapsed && !ele.isParent() && prevPositions.has(id)) {
-                    ele.position(prevPositions.get(id));
-                }
-            }
-
-            // 7. Add missing edges and update data on surviving edges.
-            for (const e of nextEdges) {
-                const existing = cy.getElementById(e.id);
-                if (existing.nonempty()) {
-                    updateEdgeData(existing, e);
-                } else {
-                    cy.add({data: makeEdgeData(e)});
-                    addedEdgeCount++;
-                }
-            }
-
-            // 8. Re-apply selection on surviving nodes (in case move() dropped it).
-            for (const id of prevSelectedIds) {
-                const ele = cy.getElementById(id);
-                if (ele.nonempty() && !ele.selected()) {
-                    ele.select();
-                }
-            }
+    let addedEdgeCount = 0;
+    const nextEdgeIds = new Set();
+    for (const e of nextEdges) {
+        nextEdgeIds.add(e.id);
+        if (!prevEdgeIds.has(e.id)) addedEdgeCount++;
+        elements.push({
+            data: {
+                id: e.id,
+                source: e.source,
+                target: e.target,
+                kind: e.kind,
+                count: e.count,
+                color: e.color,
+                flagged: e.flagged,
+            },
         });
     }
 
-    // Sync selection back to C# if any previously selected node was removed/hidden.
+    const removedNodeCount = prevPositions.size - survivingIds.length;
+    let removedEdgeCount = 0;
+    for (const id of prevEdgeIds) {
+        if (!nextEdgeIds.has(id)) removedEdgeCount++;
+    }
+
+    cy.batch(() => {
+        cy.elements().remove();
+        cy.add(elements);
+    });
     reportSelection();
     cy.resize();
 
-    const isFullReset = wasEmpty || survivingIds.length === 0;
-    // Re-layout when new nodes appear, nesting changed, or edges were reversed/replaced
-    // in place (e.g. toggling Show Data Flow). Pure deletions, collapses, and edge-only
-    // additions between existing nodes leave all surviving nodes calmly in place.
-    const edgesReplacedInPlace = removedNodeCount === 0 && addedNodeIds.length === 0
+    const isFullReset = freshStart || survivingIds.length === 0;
+    const edgesReplacedInPlace = removedNodeCount === 0 && addedIds.length === 0
         && removedEdgeCount > 0 && addedEdgeCount > 0;
-    const needsIncrementalLayout = !isFullReset
-        && (addedNodeIds.length > 0 || parentChanged || edgesReplacedInPlace);
 
     if (isFullReset) {
         runLayout(focusId ? () => focusNode(focusId) : undefined);
-    } else if (needsIncrementalLayout) {
-        // Snapshot leaf start positions (existing + seeded new nodes) before the layout runs.
+    } else if (addedIds.length > 0 || parentChanged || edgesReplacedInPlace) {
         const startPositions = new Map();
-        cy.nodes().not(":parent").forEach(n => {
-            const p = n.position();
-            startPositions.set(n.id(), {x: p.x, y: p.y});
-        });
-
+        cy.nodes().not(":parent").forEach(n => startPositions.set(n.id(), {...n.position()}));
         runLayout(
-            () => applyAnchoredTransition(startPositions, anchorBefore, survivingIds, addedNodeIds, focusId),
+            () => applyAnchoredTransition(startPositions, anchorBefore, survivingIds, addedIds, focusId),
             getIncrementalLayout()
         );
     }
 
-    // Show/lazily-create the minimap (or hide it when the graph is empty).
     updateNavigator();
 };
 
@@ -1146,7 +915,7 @@ window.setMissingNeighbors = function (counts) {
 // Web View tab becomes visible again, so positions the user dragged are preserved.
 window.refitGraph = function () {
     cy.resize();
-    cy.fit(undefined, 30);
+    fitCapped(30);
 };
 
 // Re-run the layout on the current elements (full reposition). The ribbon "Layout"
