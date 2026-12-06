@@ -761,6 +761,22 @@ public class CodeGraphExplorerTests
         Assert.That(result.Relationships, Is.Empty);
     }
 
+    private CodeGraph CanvasWith(IEnumerable<CodeElement> nodes, params Relationship[] relationships)
+    {
+        var canvas = new CodeGraph();
+        foreach (var node in nodes)
+        {
+            canvas.IntegrateCodeElementFromOriginal(node);
+        }
+
+        foreach (var rel in relationships)
+        {
+            canvas.Nodes[rel.SourceId].Relationships.Add(rel.Clone());
+        }
+
+        return canvas;
+    }
+
     [Test]
     public void CountMissingNeighbors_CountsIncomingAndOutgoingSeparately_AndDeduplicates()
     {
@@ -783,27 +799,75 @@ public class CodeGraphExplorerTests
         Rel(focus, field, RelationshipType.Uses);
         Rel(focus, dto, RelationshipType.Creates);
 
-        var present = new HashSet<string> { focus.Id };
-        var counts = _explorer.CountMissingNeighbors(present, [focus.Id]);
+        var canvas = CanvasWith([focus]);
+        var counts = _explorer.CountMissingNeighbors(canvas, [focus.Id]);
 
         Assert.That(counts, Contains.Key(focus.Id));
         Assert.That(counts[focus.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 2, Outgoing: 3)));
     }
 
     [Test]
-    public void CountMissingNeighbors_IgnoresPresentNeighborsAndSelfLoops()
+    public void CountMissingNeighbors_IgnoresConnectedNeighborsAndSelfLoops()
     {
         var cls = _graph.CreateClass("Cls");
         var focus = _graph.CreateMethod("Focus", cls);
         var presentCaller = _graph.CreateMethod("PresentCaller", cls);
         var presentCallee = _graph.CreateMethod("PresentCallee", cls);
 
-        Rel(presentCaller, focus, RelationshipType.Calls);
-        Rel(focus, presentCallee, RelationshipType.Calls);
-        Rel(focus, focus, RelationshipType.Calls); // recursion
+        var rIn = Rel(presentCaller, focus, RelationshipType.Calls);
+        var rOut = Rel(focus, presentCallee, RelationshipType.Calls);
+        Rel(focus, focus, RelationshipType.Calls); // recursion (self-loop)
 
-        var present = new HashSet<string> { focus.Id, presentCaller.Id, presentCallee.Id };
-        var counts = _explorer.CountMissingNeighbors(present, [focus.Id]);
+        var canvas = CanvasWith([focus, presentCaller, presentCallee], rIn, rOut);
+        var counts = _explorer.CountMissingNeighbors(canvas, [focus.Id]);
+
+        Assert.That(counts, Is.Empty);
+    }
+
+    [Test]
+    public void CountMissingNeighbors_CountsUnconnectedEdgeBetweenPresentNodes()
+    {
+        var cls = _graph.CreateClass("Cls");
+        var prop = _graph.CreateProperty("ShowMissingNeighbors", cls);
+        var setter = _graph.CreatePropertyAccessor("set_ShowMissingNeighbors", prop);
+        var helper = _graph.CreateMethod("OnPropertyChanged", cls);
+
+        // Setter references its own property via nameof(...) plus calls a helper.
+        var rNameof = Rel(setter, prop, RelationshipType.Uses);
+        Rel(setter, helper, RelationshipType.Calls);
+
+        // Both setter and property are on the canvas, but without the edge between them yet.
+        var canvasWithoutEdge = CanvasWith([setter, prop]);
+        var beforeEdge = _explorer.CountMissingNeighbors(canvasWithoutEdge, [setter.Id, prop.Id]);
+
+        // Once the edge is added (e.g. via Complete Relationships or Explore Neighbors),
+        // the property has 0 missing incoming and the setter drops from 2 to 1.
+        var canvasWithEdge = CanvasWith([setter, prop], rNameof);
+        var afterEdge = _explorer.CountMissingNeighbors(canvasWithEdge, [setter.Id, prop.Id]);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(beforeEdge[setter.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 0, Outgoing: 2)));
+            Assert.That(beforeEdge[prop.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 1, Outgoing: 0)));
+
+            Assert.That(afterEdge[setter.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 0, Outgoing: 1)));
+            Assert.That(afterEdge, Does.Not.ContainKey(prop.Id));
+        });
+    }
+
+    [Test]
+    public void CountMissingNeighbors_TreatsNeighborAsConnectedWhenAnyVisibleDependencyEdgeIsPresent()
+    {
+        var cls = _graph.CreateClass("Cls");
+        var a = _graph.CreateMethod("A", cls);
+        var b = _graph.CreateMethod("B", cls);
+
+        var rCall = Rel(a, b, RelationshipType.Calls);
+        Rel(a, b, RelationshipType.Uses);
+
+        // Only the Calls edge was added (e.g. Find Outgoing Calls): B is already connected to A.
+        var canvas = CanvasWith([a, b], rCall);
+        var counts = _explorer.CountMissingNeighbors(canvas, [a.Id, b.Id]);
 
         Assert.That(counts, Is.Empty);
     }
@@ -820,8 +884,8 @@ public class CodeGraphExplorerTests
         Rel(cls, handler, RelationshipType.Containment);
         Rel(caller, handler, RelationshipType.Bundled);
 
-        var present = new HashSet<string> { handler.Id };
-        var counts = _explorer.CountMissingNeighbors(present, [handler.Id]);
+        var canvas = CanvasWith([handler]);
+        var counts = _explorer.CountMissingNeighbors(canvas, [handler.Id]);
 
         Assert.That(counts, Is.Empty);
     }
@@ -839,8 +903,8 @@ public class CodeGraphExplorerTests
         Rel(focus, extType, RelationshipType.Uses);
         Rel(internalCaller, extMethod, RelationshipType.Calls);
 
-        var present = new HashSet<string> { focus.Id, extMethod.Id };
-        var counts = _explorer.CountMissingNeighbors(present, [focus.Id, extMethod.Id]);
+        var canvas = CanvasWith([focus, extMethod]);
+        var counts = _explorer.CountMissingNeighbors(canvas, [focus.Id, extMethod.Id]);
 
         Assert.That(counts, Is.Empty);
     }
@@ -876,8 +940,8 @@ public class CodeGraphExplorerTests
         Rel(caller, getter, RelationshipType.Calls);
         Rel(getter, target, RelationshipType.Calls);
 
-        var present = new HashSet<string> { asm.Id, ns.Id, cls.Id, field.Id, evt.Id, prop.Id, getter.Id, other.Id };
-        var counts = _explorer.CountMissingNeighbors(present, present);
+        var canvas = CanvasWith([asm, ns, cls, field, evt, prop, getter, other]);
+        var counts = _explorer.CountMissingNeighbors(canvas, canvas.Nodes.Keys);
 
         Assert.Multiple(() =>
         {
@@ -906,9 +970,9 @@ public class CodeGraphExplorerTests
         Rel(focus, field, RelationshipType.Uses);
         Rel(caller, focus, RelationshipType.Uses);
 
-        var present = new HashSet<string> { focus.Id };
+        var canvas = CanvasWith([focus]);
         var counts = _explorer.CountMissingNeighbors(
-            present,
+            canvas,
             [focus.Id],
             isElementVisible: e => e.ElementType != CodeElementType.Field,
             isRelationshipVisible: r => r.Type != RelationshipType.Uses);
@@ -925,9 +989,10 @@ public class CodeGraphExplorerTests
         var caller2 = _graph.CreateMethod("Caller2", cls);
 
         var r1 = Rel(caller1, focus, RelationshipType.Calls);
+        var canvas = CanvasWith([focus]);
 
         // Warm the reverse index.
-        var initial = _explorer.CountMissingNeighbors(new HashSet<string> { focus.Id }, [focus.Id]);
+        var initial = _explorer.CountMissingNeighbors(canvas, [focus.Id]);
         Assert.That(initial[focus.Id], Is.EqualTo(new MissingNeighborCount(Incoming: 1, Outgoing: 0)));
 
         // Simulate virtual refactoring: delete r1 and add a call from caller2.
@@ -935,7 +1000,7 @@ public class CodeGraphExplorerTests
         Rel(caller2, focus, RelationshipType.Calls);
         _explorer.InvalidateIndex();
 
-        var afterCounts = _explorer.CountMissingNeighbors(new HashSet<string> { focus.Id }, [focus.Id]);
+        var afterCounts = _explorer.CountMissingNeighbors(canvas, [focus.Id]);
         var afterIncoming = _explorer.FindIncomingRelationships(focus.Id);
 
         Assert.Multiple(() =>

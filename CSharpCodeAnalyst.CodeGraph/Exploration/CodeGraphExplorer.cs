@@ -24,12 +24,12 @@ public class CodeGraphExplorer : ICodeGraphExplorer
     }
 
     public Dictionary<string, MissingNeighborCount> CountMissingNeighbors(
-        IReadOnlySet<string> presentNodeIds,
+        Graph.CodeGraph canvasGraph,
         IEnumerable<string> targetNodeIds,
         Func<CodeElement, bool>? isElementVisible = null,
         Func<Relationship, bool>? isRelationshipVisible = null)
     {
-        ArgumentNullException.ThrowIfNull(presentNodeIds);
+        ArgumentNullException.ThrowIfNull(canvasGraph);
         ArgumentNullException.ThrowIfNull(targetNodeIds);
 
         var result = new Dictionary<string, MissingNeighborCount>();
@@ -60,7 +60,12 @@ public class CodeGraphExplorer : ICodeGraphExplorer
                     continue;
                 }
 
-                if (IsMissingNeighbor(rel.TargetId, id, presentNodeIds, isElementVisible))
+                if (missingOut.Contains(rel.TargetId) || !IsEligibleNeighbor(rel.TargetId, id, isElementVisible))
+                {
+                    continue;
+                }
+
+                if (!HasVisibleCanvasConnection(canvasGraph, id, rel.TargetId, isRelationshipVisible))
                 {
                     missingOut.Add(rel.TargetId);
                 }
@@ -75,7 +80,12 @@ public class CodeGraphExplorer : ICodeGraphExplorer
                         continue;
                     }
 
-                    if (IsMissingNeighbor(rel.SourceId, id, presentNodeIds, isElementVisible))
+                    if (missingIn.Contains(rel.SourceId) || !IsEligibleNeighbor(rel.SourceId, id, isElementVisible))
+                    {
+                        continue;
+                    }
+
+                    if (!HasVisibleCanvasConnection(canvasGraph, rel.SourceId, id, isRelationshipVisible))
                     {
                         missingIn.Add(rel.SourceId);
                     }
@@ -108,13 +118,12 @@ public class CodeGraphExplorer : ICodeGraphExplorer
                (isRelationshipVisible is null || isRelationshipVisible(relationship));
     }
 
-    private bool IsMissingNeighbor(
+    private bool IsEligibleNeighbor(
         string neighborId,
         string selfId,
-        IReadOnlySet<string> presentNodeIds,
         Func<CodeElement, bool>? isElementVisible)
     {
-        if (neighborId == selfId || presentNodeIds.Contains(neighborId))
+        if (neighborId == selfId)
         {
             return false;
         }
@@ -130,6 +139,29 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         }
 
         return isElementVisible is null || isElementVisible(neighbor);
+    }
+
+    private static bool HasVisibleCanvasConnection(
+        Graph.CodeGraph canvasGraph,
+        string sourceId,
+        string targetId,
+        Func<Relationship, bool>? isRelationshipVisible)
+    {
+        if (!canvasGraph.Nodes.ContainsKey(targetId) ||
+            !canvasGraph.Nodes.TryGetValue(sourceId, out var canvasSource))
+        {
+            return false;
+        }
+
+        foreach (var rel in canvasSource.Relationships)
+        {
+            if (rel.TargetId == targetId && IsCountedDependency(rel, isRelationshipVisible))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private Dictionary<string, List<Relationship>> EnsureIncomingIndex()

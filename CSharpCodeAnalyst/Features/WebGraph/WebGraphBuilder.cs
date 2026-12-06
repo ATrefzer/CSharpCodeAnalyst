@@ -59,9 +59,8 @@ internal static class WebGraphBuilder
         CodeGraph.Graph.CodeGraph graph, IEnumerable<string> visibleIds, GraphHideFilter hideFilter,
         ICodeGraphExplorer explorer)
     {
-        var presentIds = graph.Nodes.Keys.ToHashSet();
         return explorer.CountMissingNeighbors(
-            presentIds,
+            graph,
             visibleIds,
             element => !hideFilter.ShouldHideElement(element),
             relationship => !hideFilter.ShouldHideRelationship(relationship));

@@ -79,13 +79,15 @@ public interface ICodeGraphExplorer
 
     /// <summary>
     ///     Counts direct dependency neighbors (incoming and outgoing separately) in the full graph
-    ///     that are not yet present in <paramref name="presentNodeIds" />, for each eligible node in
-    ///     <paramref name="targetNodeIds" />. Only real dependencies
+    ///     that have no visible dependency edge connecting them on <paramref name="canvasGraph" />,
+    ///     for each eligible node in <paramref name="targetNodeIds" />. This covers both neighbors
+    ///     not yet on the canvas and neighbors already on the canvas whose connecting edge has not
+    ///     been added yet. Only real dependencies
     ///     (<see cref="RelationshipTypeExtensions.IsDependency" />) to non-external, visible neighbors
     ///     are counted. Entries where both counts are zero are omitted.
     /// </summary>
     Dictionary<string, MissingNeighborCount> CountMissingNeighbors(
-        IReadOnlySet<string> presentNodeIds,
+        Graph.CodeGraph canvasGraph,
         IEnumerable<string> targetNodeIds,
         Func<CodeElement, bool>? isElementVisible = null,
         Func<Relationship, bool>? isRelationshipVisible = null);
