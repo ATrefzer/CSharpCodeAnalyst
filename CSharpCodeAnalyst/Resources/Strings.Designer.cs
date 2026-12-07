@@ -1077,6 +1077,42 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Filter by path parts....
+        /// </summary>
+        public static string AdvancedSearch_Placeholder {
+            get {
+                return ResourceManager.GetString("AdvancedSearch_Placeholder", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Filter by element name....
+        /// </summary>
+        public static string TreeSearch_Placeholder {
+            get {
+                return ResourceManager.GetString("TreeSearch_Placeholder", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Rules.
+        /// </summary>
+        public static string ArchitecturalRules_Label {
+            get {
+                return ResourceManager.GetString("ArchitecturalRules_Label", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Define and validate architectural rules for your solution (dependencies, cycles, and metrics)..
+        /// </summary>
+        public static string ArchitecturalRules_Tooltip {
+            get {
+                return ResourceManager.GetString("ArchitecturalRules_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to DSM.
         /// </summary>
         public static string Dsm_Label {

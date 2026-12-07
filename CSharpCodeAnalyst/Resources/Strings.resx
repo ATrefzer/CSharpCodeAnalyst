@@ -1377,6 +1377,12 @@ Do you want to overwrite it?</value>
   <data name="ImageViewer_Title" xml:space="preserve">
       <value>Image Viewer</value>
     </data>
+  <data name="ArchitecturalRules_Label" xml:space="preserve">
+      <value>Rules</value>
+    </data>
+  <data name="ArchitecturalRules_Tooltip" xml:space="preserve">
+      <value>Define and validate architectural rules for your solution (dependencies, cycles, and metrics).</value>
+    </data>
   <data name="Dsm_Label" xml:space="preserve">
       <value>DSM</value>
     </data>
@@ -1391,6 +1397,12 @@ Do you want to overwrite it?</value>
     </data>
   <data name="Import_Progress" xml:space="preserve">
     <value>Importing ...</value>
+  </data>
+  <data name="TreeSearch_Placeholder" xml:space="preserve">
+    <value>Filter by element name...</value>
+  </data>
+  <data name="AdvancedSearch_Placeholder" xml:space="preserve">
+    <value>Filter by path parts...</value>
   </data>
   <data name="TreeSearch_Searching" xml:space="preserve">
     <value>Searching ...</value>

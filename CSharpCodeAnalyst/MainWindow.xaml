@@ -8,6 +8,7 @@
                      mc:Ignorable="d"
                      xmlns:resources="clr-namespace:CSharpCodeAnalyst.Resources"
                      xmlns:dynamicDataGrid1="clr-namespace:CSharpCodeAnalyst.Shared.DynamicDataGrid"
+                     xmlns:architecturalRules="clr-namespace:CSharpCodeAnalyst.Features.ArchitecturalRules"
                      xmlns:dsmMatrix="clr-namespace:CSharpCodeAnalyst.Features.DsmMatrix"
                      xmlns:tree="clr-namespace:CSharpCodeAnalyst.Features.Tree"
                      xmlns:advancedSearch="clr-namespace:CSharpCodeAnalyst.Features.AdvancedSearch"
@@ -57,6 +58,10 @@
                  OpenFileCommand for its toolbar and rebinds the hosted MatrixView onto Matrix itself. -->
             <DataTemplate x:Key="DynamicDsmTabContentTemplate">
                 <dsmMatrix:DsmMatrixView />
+            </DataTemplate>
+
+            <DataTemplate x:Key="DynamicArchitecturalRulesTabContentTemplate">
+                <architecturalRules:ArchitecturalRulesView />
             </DataTemplate>
 
         </ResourceDictionary>
@@ -152,6 +157,14 @@
                         </RibbonButton.ToolTip>
                     </RibbonButton>
 
+                    <RibbonButton Label="{x:Static resources:Strings.AiAdvise_Label}"
+                                  LargeImageSource="/Resources/advisor.png"
+                                  Command="{Binding AiAdviseCommand}" KeyTip="AI">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.AiAdvise_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
                     <RibbonSplitButton Label="{x:Static resources:Strings.Analyzers_Label}"
                                        LargeImageSource="/Resources/analysis_32.png"
                                        Command="{Binding ExecuteAnalyzerCommand}"
@@ -171,19 +184,19 @@
                         </RibbonSplitButton.ItemContainerStyle>
                     </RibbonSplitButton>
 
+                    <RibbonButton Label="{x:Static resources:Strings.ArchitecturalRules_Label}"
+                                  LargeImageSource="/Resources/workflow.png"
+                                  Command="{Binding ShowArchitecturalRulesCommand}" KeyTip="AR">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.ArchitecturalRules_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
                     <RibbonButton Label="{x:Static resources:Strings.Dsm_Label}"
                                   LargeImageSource="/Resources/unstructured-data_32.png"
                                   Command="{Binding ShowDsmCommand}" KeyTip="DS">
                         <RibbonButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.Dsm_Tooltip}" />
-                        </RibbonButton.ToolTip>
-                    </RibbonButton>
-
-                    <RibbonButton Label="{x:Static resources:Strings.AiAdvise_Label}"
-                                  LargeImageSource="/Resources/advisor.png"
-                                  Command="{Binding AiAdviseCommand}" KeyTip="AI">
-                        <RibbonButton.ToolTip>
-                            <ToolTip Content="{x:Static resources:Strings.AiAdvise_Tooltip}" />
                         </RibbonButton.ToolTip>
                     </RibbonButton>
                 </RibbonGroup>

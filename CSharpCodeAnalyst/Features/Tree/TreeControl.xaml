@@ -95,8 +95,10 @@
             </Button>
 
             <Grid DockPanel.Dock="Left" HorizontalAlignment="Stretch">
-                <TextBox Height="22" Background="LightYellow" HorizontalAlignment="Stretch"
+                <TextBox x:Name="TreeSearchTextBox"
+                         Height="22" Background="LightYellow" HorizontalAlignment="Stretch"
                          FontSize="12"
+                         VerticalContentAlignment="Center"
                          Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" Margin="0">
                     <TextBox.InputBindings>
                         <KeyBinding Key="Enter"
@@ -105,6 +107,25 @@
                                     Command="{Binding CancelSearchCommand}" />
                     </TextBox.InputBindings>
                 </TextBox>
+
+                <TextBlock Text="{x:Static resources:Strings.TreeSearch_Placeholder}"
+                           Foreground="#8A8A70"
+                           FontSize="12"
+                           IsHitTestVisible="False"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis"
+                           Margin="6,0,22,0">
+                    <TextBlock.Style>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=TreeSearchTextBox}" Value="">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
 
                 <Image Style="{StaticResource InfoStyle}"
                        ToolTip="{x:Static resources:Strings.TreeSearch_Tooltip}" />

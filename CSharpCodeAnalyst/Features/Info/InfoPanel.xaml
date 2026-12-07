@@ -81,6 +81,7 @@
                                     <DataTemplate>
                                         <DockPanel Margin="0,0,0,3">
                                             <Button DockPanel.Dock="Left"
+                                                    ClickMode="Press"
                                                     Command="{Binding RelativeSource={RelativeSource AncestorType=UserControl}, Path=DataContext.PreviewSourceLocationCommand}"
                                                     CommandParameter="{Binding}"
                                                     ToolTip="{x:Static resources:Strings.CodePreview_PreviewButton_Tooltip}"

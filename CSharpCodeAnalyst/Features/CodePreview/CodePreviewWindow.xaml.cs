@@ -61,10 +61,22 @@ public partial class CodePreviewWindow : Window
     {
         base.OnDeactivated(e);
 
-        if (!_suppressDeactivate && !_viewModel.IsPinned && IsVisible)
+        if (_suppressDeactivate || _viewModel.IsPinned || !IsVisible)
         {
-            Hide();
+            return;
         }
+
+        // Defer hiding until after the activating click on the owner window has been routed:
+        // if the user clicked another preview button (ClickMode="Press"), ShowAndFocus() runs
+        // first and re-activates this window, so the deferred check keeps it open at the new
+        // location instead of swallowing the click and closing.
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (!IsActive && !_suppressDeactivate && !_viewModel.IsPinned && IsVisible)
+            {
+                Hide();
+            }
+        }, DispatcherPriority.Background);
     }
 
     protected override void OnClosing(CancelEventArgs e)

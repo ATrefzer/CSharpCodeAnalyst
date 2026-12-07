@@ -159,11 +159,8 @@ internal class ConsoleValidationCommand(Dictionary<string, string> arguments) : 
 
     private static RuleAnalysisResult RunAnalysis(string rulesFilePath, CodeGraph.Graph.CodeGraph graph, MetricStore metricStore)
     {
-        var messaging = new MessageBus();
-        var messageBox = new ConsoleUserNotification();
-        var analyzer = new Analyzer(messaging, messageBox, metricStore);
-
-        return analyzer.Analyze(graph, rulesFilePath, metricStore);
+        var rules = RuleParser.ParseRules(File.ReadAllText(rulesFilePath));
+        return RuleEngine.Execute(rules, graph, metricStore);
     }
 
     private static async Task<(CodeGraph.Graph.CodeGraph Graph, MetricStore MetricStore, bool HasFailures)> ParseSolution(string solutionPath, AppSettings settings)

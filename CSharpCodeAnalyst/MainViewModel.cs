@@ -23,6 +23,7 @@ using CSharpCodeAnalyst.Configuration;
 using CSharpCodeAnalyst.Features.AdvancedSearch;
 using CSharpCodeAnalyst.Features.Ai;
 using CSharpCodeAnalyst.Features.Analyzers;
+using CSharpCodeAnalyst.Features.ArchitecturalRules;
 using CSharpCodeAnalyst.Features.CycleGroups;
 using CSharpCodeAnalyst.Features.DsmMatrix;
 using CSharpCodeAnalyst.Features.Export;
@@ -70,6 +71,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     private readonly MessageBus _messaging;
     private readonly ExternalContractStore _externalContractStore;
     private readonly MetricStore _metricStore;
+    private readonly ArchitecturalRulesViewModel _architecturalRulesViewModel;
 
     private readonly ProjectExclusionRegExCollection _projectExclusionFilters;
     private readonly IProjectService _projectService;
@@ -121,6 +123,9 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         analyzerManager.AnalyzerDataChanged += OnAnalyzerDataChanged;
 
         _ui = new WindowsUserNotification();
+        _architecturalRulesViewModel = new ArchitecturalRulesViewModel(messaging, _ui, metricStore);
+        _architecturalRulesViewModel.DataChanged += OnAnalyzerDataChanged;
+        _architecturalRulesViewModel.CloseCommand = new WpfCommand(() => DynamicTabs.Remove(_architecturalRulesViewModel));
         _busy = new Progress<BusyState>(OnBusyStateChanged);
 
         _importer = new Importer(_ui, _busy);
@@ -164,6 +169,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         GraphRefitCommand = new WpfCommand(OnGraphRefit);
         StopRenderingCommand = new WpfCommand(OnStopRendering);
         FindCyclesCommand = new WpfCommand(OnFindCycles);
+        ShowArchitecturalRulesCommand = new WpfCommand(OnShowArchitecturalRules);
         ShowDsmCommand = new WpfCommand(OnShowDsm);
         AiAdviseCommand = new WpfCommand(OnAiAdvise);
         ExecuteAnalyzerCommand = new WpfCommand<string>(OnExecuteAnalyzer);
@@ -309,6 +315,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public ICommand ExportToPlantUmlCommand { get; }
     public ICommand ExportToSvgCommand { get; set; }
     public ICommand FindCyclesCommand { get; }
+    public ICommand ShowArchitecturalRulesCommand { get; }
     public ICommand ShowDsmCommand { get; }
     public ICommand AiAdviseCommand { get; }
     public ICommand ExportToDsiCommand { get; }
@@ -603,6 +610,21 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         }
 
         _analyzerManager.GetAnalyzer(id).Analyze(_codeGraph);
+    }
+
+    private void OnShowArchitecturalRules()
+    {
+        if (_codeGraph is null)
+        {
+            return;
+        }
+
+        if (!DynamicTabs.Contains(_architecturalRulesViewModel))
+        {
+            DynamicTabs.Add(_architecturalRulesViewModel);
+        }
+
+        DynamicTabActivated?.Invoke(_architecturalRulesViewModel);
     }
 
     private void OnShowGallery()
@@ -1053,6 +1075,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         TreeViewModel?.LoadCodeGraph(_codeGraph);
         SearchViewModel?.LoadCodeGraph(_codeGraph);
         GraphViewModel?.LoadCodeGraph(_codeGraph);
+        _architecturalRulesViewModel.LoadCodeGraph(_codeGraph);
 
         Cycles = null;
         DynamicTabs.Clear();
@@ -1125,6 +1148,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         // Reset analyzer state from the previously loaded project
         // (e.g. architectural rules must not survive an import).
         _analyzerManager.RestoreAnalyzerData([]);
+        _architecturalRulesViewModel.SetPersistentData(null);
 
         _gallery = new Gallery();
         _projectService.StartNewProject();
@@ -1343,6 +1367,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         // Maybe not valid anymore
         Cycles = null;
         DynamicTabs.Clear();
+        _architecturalRulesViewModel.LoadCodeGraph(message.Graph);
         InfoPanelViewModel?.ClearQuickInfo();
 
         UpdateStatistics(message.Graph);
@@ -1362,6 +1387,11 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         projectData.Settings.ShowMissingNeighbors = _graphViewModel.ShowMissingNeighbors;
         projectData.Settings.ExclusionFilter = _projectExclusionFilters.ToString();
         projectData.AnalyzerData = _analyzerManager.CollectAnalyzerData();
+        var rulesData = _architecturalRulesViewModel.GetPersistentData();
+        if (!string.IsNullOrEmpty(rulesData))
+        {
+            projectData.AnalyzerData[ArchitecturalRulesViewModel.PersistenceKey] = rulesData;
+        }
         projectData.SetMetrics(_metricStore);
         projectData.SetExternalContracts(_externalContractStore);
         return projectData;
@@ -1428,8 +1458,10 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         _metricStore.LoadFrom(projectData.GetMetrics());
         _externalContractStore.LoadFrom(projectData.GetExternalContracts(), projectData.GetNotifyingTypes());
 
-        // Restore analyzer data
+        // Restore analyzer data (including architectural rules under their legacy key).
         _analyzerManager.RestoreAnalyzerData(projectData.AnalyzerData);
+        projectData.AnalyzerData.TryGetValue(ArchitecturalRulesViewModel.PersistenceKey, out var rulesData);
+        _architecturalRulesViewModel.SetPersistentData(rulesData);
     }
 
     public void ClearQuickInfo()

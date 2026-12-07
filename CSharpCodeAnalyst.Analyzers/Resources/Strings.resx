@@ -476,22 +476,20 @@ Lower is better. 0% means the system is a cleanly layered, acyclic graph.</value
     <value>Generated from the current assembly structure {0}. Review and adjust.</value>
   </data>
     <data name="ArchitectureRules_Info" xml:space="preserve">
-    <value>Four rules are supported:
+    <value>Supported rules:
 
-DENY — Forbids dependencies from source to target
-RESTRICT — Allows only specified dependencies
-ISOLATE — Completely isolates the source from external dependencies
-ALLOW — Defines an exception. Suppresses matching violations found by the other rules.
+DENY Source -&gt; Target — Forbids dependencies from source to target
+RESTRICT Source -&gt; Target — Allows only specified dependencies
+ISOLATE Source — Completely isolates the source from external dependencies
+ALLOW Source -&gt; Target — Exception: suppresses matching violations found by other rules
+NOCYCLES Source — Forbids dependency cycles inside the element and its subtree
+MAXCYCLICITY = N — At most N% of all types may sit in a dependency cycle
+MAXLINES [Source] = N — Limits method length to N code lines
 
 Patterns:
 MyApp.Business → exact match
 MyApp.Business.* → element + direct children
 MyApp.Business.** → element + all descendants
-
-Examples:
-DENY MyApp.Business.** -&gt; MyApp.Data.**
-RESTRICT MyApp.Controllers.** -&gt; MyApp.Services.**
-ISOLATE MyApp.Domain.**
 
 Note: The leading anchor part of a pattern must be an exact match.</value>
   </data>

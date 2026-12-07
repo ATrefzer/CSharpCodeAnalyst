@@ -1,55 +1,127 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using System.Windows.Input;
-using System.Windows.Media;
 using CSharpCodeAnalyst.Analyzers.ArchitecturalRules.Rules;
 using CSharpCodeAnalyst.Analyzers.Resources;
 using CSharpCodeAnalyst.AnalyzerSdk.Contracts;
-using CSharpCodeAnalyst.AnalyzerSdk.DynamicDataGrid.Contracts.TabularData;
 using CSharpCodeAnalyst.AnalyzerSdk.Messages;
 using CSharpCodeAnalyst.AnalyzerSdk.Wpf;
 
 namespace CSharpCodeAnalyst.Analyzers.ArchitecturalRules.Presentation;
 
 /// <summary>
-/// Single row in the architectural rule result table.
+///     Single violated rule in the architectural rules result view, carrying its expandable details
+///     and commands to preview or open offending source locations.
 /// </summary>
-public class RuleViolationViewModel : TableRow
+public class RuleViolationViewModel : INotifyPropertyChanged
 {
     private readonly CodeGraph.Graph.CodeGraph _codeGraph;
     private readonly IPublisher _messaging;
     private readonly Violation _violation;
+    private readonly List<ViolationDetailViewModel> _allDetails;
 
     public RuleViolationViewModel(Violation violation, CodeGraph.Graph.CodeGraph codeGraph, IPublisher messaging)
     {
-        ErrorIcon = IconLoader.LoadIcon(typeof(IconLoader).Assembly.GetName().Name, "Resources/error.png");
         _violation = violation;
         _codeGraph = codeGraph;
         _messaging = messaging;
 
-        // Table columns
         RuleType = GetRuleTypeDisplayName();
         Source = GetSourceDisplayValue();
         Target = GetTargetDisplayValue();
         ViolationCount = GetViolationCount();
+        LineNumber = _violation.Rule.LineNumber;
 
-        // Detail rows
-        Details = CreateDetails();
+        _allDetails = CreateDetails();
+        Details = new ObservableCollection<ViolationDetailViewModel>(_allDetails);
         OpenSourceLocationCommand = new WpfCommand<ViolationDetailViewModel>(OnOpenSourceLocation);
         PreviewCodeCommand = new WpfCommand<ViolationDetailViewModel>(OnPreviewCode, CanPreviewCode);
     }
 
-    public ImageSource? ErrorIcon { get; set; }
-
-    // Table columns
     public string RuleType { get; }
     public string Source { get; }
     public string Target { get; }
     public int ViolationCount { get; }
+    public int LineNumber { get; }
+    public bool HasLineNumber => LineNumber > 0;
+    public string LineNumberLabel => LineNumber > 0 ? $"L{LineNumber}" : string.Empty;
+    public bool HasTarget => !string.IsNullOrEmpty(Target);
+    public bool HasDetails => Details.Count > 0;
 
-    // Detail data
+    public bool IsExpanded
+    {
+        get;
+        set
+        {
+            if (field == value)
+            {
+                return;
+            }
+
+            field = value;
+            OnPropertyChanged();
+        }
+    }
+
     public ObservableCollection<ViolationDetailViewModel> Details { get; }
     public ICommand OpenSourceLocationCommand { get; }
     public ICommand PreviewCodeCommand { get; }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>
+    ///     Filters <see cref="Details" /> against <paramref name="query" />. Returns <c>true</c> if the
+    ///     rule itself matches (in which case all details stay visible) or if at least one detail matches.
+    /// </summary>
+    public bool ApplyFilter(string? query)
+    {
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            ReplaceDetails(_allDetails);
+            return true;
+        }
+
+        var trimmed = query.Trim();
+        var ruleMatches = RuleType.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
+                          || Source.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
+                          || Target.Contains(trimmed, StringComparison.OrdinalIgnoreCase);
+
+        if (ruleMatches)
+        {
+            ReplaceDetails(_allDetails);
+            return true;
+        }
+
+        var matchingDetails = _allDetails
+            .Where(d => d.Description.Contains(trimmed, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        if (matchingDetails.Count == 0)
+        {
+            return false;
+        }
+
+        ReplaceDetails(matchingDetails);
+        IsExpanded = true;
+        return true;
+    }
+
+    private void ReplaceDetails(IReadOnlyList<ViolationDetailViewModel> items)
+    {
+        if (Details.Count == items.Count && Details.SequenceEqual(items))
+        {
+            return;
+        }
+
+        Details.Clear();
+        foreach (var item in items)
+        {
+            Details.Add(item);
+        }
+
+        OnPropertyChanged(nameof(HasDetails));
+    }
 
     private string GetRuleTypeDisplayName()
     {
@@ -110,10 +182,7 @@ public class RuleViolationViewModel : TableRow
         };
     }
 
-    /// <summary>
-    /// Expandable row details. Source locations of the violated rule.
-    /// </summary>
-    private ObservableCollection<ViolationDetailViewModel> CreateDetails()
+    private List<ViolationDetailViewModel> CreateDetails()
     {
         return _violation.Rule switch
         {
@@ -123,15 +192,14 @@ public class RuleViolationViewModel : TableRow
         };
     }
 
-    private ObservableCollection<ViolationDetailViewModel> CreateDetailsForViolatingRelationships()
+    private List<ViolationDetailViewModel> CreateDetailsForViolatingRelationships()
     {
-        var details = new ObservableCollection<ViolationDetailViewModel>();
+        var details = new List<ViolationDetailViewModel>();
         foreach (var relationship in _violation.ViolatingRelationships)
         {
             var sourceElement = _codeGraph.Nodes.GetValueOrDefault(relationship.SourceId);
             var targetElement = _codeGraph.Nodes.GetValueOrDefault(relationship.TargetId);
 
-            // It can have multiple source locations.
             if (sourceElement != null && targetElement != null)
             {
                 if (relationship.SourceLocations.Count <= 1)
@@ -140,18 +208,15 @@ public class RuleViolationViewModel : TableRow
                         ? relationship.SourceLocations.Single()
                         : sourceElement.SourceLocations.FirstOrDefault();
 
-                    var detailViewModel = new ViolationDetailViewModel(sourceElement, targetElement, relationship, sourceLocation);
-                    details.Add(detailViewModel);
+                    details.Add(new ViolationDetailViewModel(sourceElement, targetElement, relationship, sourceLocation));
                 }
                 else
                 {
-                    // Number the locations if there are multiple.
                     for (var index = 0; index < relationship.SourceLocations.Count; index++)
                     {
                         var location = relationship.SourceLocations[index];
-                        var detailViewModel = new ViolationDetailViewModel(
-                            sourceElement, targetElement, relationship, location, locationIndex: index, number: index + 1);
-                        details.Add(detailViewModel);
+                        details.Add(new ViolationDetailViewModel(
+                            sourceElement, targetElement, relationship, location, locationIndex: index, number: index + 1));
                     }
                 }
             }
@@ -160,11 +225,9 @@ public class RuleViolationViewModel : TableRow
         return details;
     }
 
-    private ObservableCollection<ViolationDetailViewModel> CreateDetailsForNoCyclesRule()
+    private List<ViolationDetailViewModel> CreateDetailsForNoCyclesRule()
     {
-        var details = new ObservableCollection<ViolationDetailViewModel>();
-        // The cycle participants, not the single edges: name and count identify the group
-        // in the Cycles view, which is the place to analyze the cycle further.
+        var details = new List<ViolationDetailViewModel>();
         foreach (var element in _violation.CycleElements)
         {
             details.Add(new ViolationDetailViewModel(element));
@@ -173,9 +236,9 @@ public class RuleViolationViewModel : TableRow
         return details;
     }
 
-    private ObservableCollection<ViolationDetailViewModel> CreateDetailsForCodeElementMetricRule(CodeElementMetricRule elementMetricRule)
+    private List<ViolationDetailViewModel> CreateDetailsForCodeElementMetricRule(CodeElementMetricRule elementMetricRule)
     {
-        var details = new ObservableCollection<ViolationDetailViewModel>();
+        var details = new List<ViolationDetailViewModel>();
         foreach (var (element, value) in _violation.ViolatingElements)
         {
             details.Add(new ViolationDetailViewModel(element, elementMetricRule.FormatValue(value)));
@@ -210,5 +273,10 @@ public class RuleViolationViewModel : TableRow
             detailViewModel.PreviewTitle,
             detailViewModel.PreviewLocations,
             detailViewModel.PreviewInitialIndex));
+    }
+
+    private void OnPropertyChanged([CallerMemberName] string propertyName = "")
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
     }
 }

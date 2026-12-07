@@ -10,6 +10,7 @@ using CSharpCodeAnalyst.AnalyzerSdk.Contracts;
 using CSharpCodeAnalyst.AnalyzerSdk.Notifications;
 using CSharpCodeAnalyst.CodeGraph.Contracts;
 using CSharpCodeAnalyst.Configuration;
+using CSharpCodeAnalyst.Features.ArchitecturalRules;
 using CSharpCodeAnalyst.Features.Graph;
 using CSharpCodeAnalyst.Shared.Contracts;
 using CSharpCodeAnalyst.Shared.Messages;
@@ -60,6 +61,7 @@ public partial class MainWindow
         var tabularContentTemplate = (DataTemplate)Resources["DynamicTabContentTemplate"];
         var hierarchicalContentTemplate = (DataTemplate)Resources["DynamicHierarchicalTabContentTemplate"];
         var dsmContentTemplate = (DataTemplate)Resources["DynamicDsmTabContentTemplate"];
+        var architecturalRulesContentTemplate = (DataTemplate)Resources["DynamicArchitecturalRulesTabContentTemplate"];
 
         mainVm.DynamicTabs.CollectionChanged += (_, e) =>
         {
@@ -71,6 +73,7 @@ public partial class MainWindow
                     {
                         HierarchicalTabViewModel => hierarchicalContentTemplate,
                         DsmTabViewModel => dsmContentTemplate,
+                        ArchitecturalRulesViewModel => architecturalRulesContentTemplate,
                         _ => tabularContentTemplate
                     };
                     WorkingArea.Items.Add(new TabItem

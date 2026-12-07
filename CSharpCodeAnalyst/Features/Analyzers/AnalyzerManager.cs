@@ -5,7 +5,6 @@ using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Metrics;
 using CSharpCodeAnalyst.Shared.Contracts;
 using CSharpCodeAnalyst.Shared.Notifications;
-using ArchitecturalRules = CSharpCodeAnalyst.Analyzers.ArchitecturalRules;
 using DeadCode = CSharpCodeAnalyst.Analyzers.DeadCode;
 using MethodComplexity = CSharpCodeAnalyst.Analyzers.MethodComplexity;
 using SystemMetrics = CSharpCodeAnalyst.Analyzers.SystemMetrics;
@@ -73,11 +72,7 @@ internal class AnalyzerManager : IAnalyzerManager
     {
         _analyzers.Clear();
 
-        IAnalyzer analyzer = new ArchitecturalRules.Analyzer(messaging, userNotification, metricStore);
-        analyzer.DataChanged += (_, _) => RaiseAnalyzerDataChanged();
-        _analyzers.Add(analyzer.Id, analyzer);
-        
-        analyzer = new Analyzer(messaging, userNotification);
+        IAnalyzer analyzer = new Analyzer(messaging, userNotification);
         analyzer.DataChanged += (_, _) => RaiseAnalyzerDataChanged();
         _analyzers.Add(analyzer.Id, analyzer);
         

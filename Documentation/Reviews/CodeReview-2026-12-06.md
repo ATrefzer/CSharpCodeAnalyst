@@ -101,15 +101,20 @@ Ich habe mir das gesamte Subsystem unter `CSharpCodeAnalyst.Analyzers/Architectu
 
 ### 3. UX-Verbesserungspotenziale
 
+DONE
+
 1. **Modeless-Dialog verdeckt die eigene Ergebnistabelle** ([ArchitecturalRulesDialog.xaml](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.Analyzers/ArchitecturalRules/Presentation/ArchitecturalRulesDialog.xaml))
    - Das `800×600`-Fenster liegt genau über dem `Architectural Rules`-Tab dahinter (deshalb brauchte es überhaupt die Inline-Statuszeile als Notbehelf). Ein integrierter Split-Tab im `WorkingArea` (oben/links Regeln, unten/rechts Violations) würde den Edit-Validate-Fix-Zyklus spürbar flüssiger machen.
 2. **Nackte `TextBox` ohne Zeilennummern & ohne Drag & Drop**
+   DONE
    - Fehlermeldungen nennen Zeilennummern (`line 42`), aber die `TextBox` zeigt keine Zeilennummern an.
    - Und Elemente direkt aus dem Tree/Search per **Drag & Drop** ins Regelfeld ziehen zu können (statt jedes Mal *Copy Full Path* → Einfügen) wäre ein enormer Komfortgewinn.
 3. **Kleine Konsistenz-Haken im Dialog**
+   DONE
    - **`Generate Rules` überschreibt alle bestehenden Regeln ohne Bestätigung** ([Analyzer.cs](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.Analyzers/ArchitecturalRules/Analyzer.cs#L290)), während *Clear* eine Sicherheitsabfrage zeigt — ein unbedachter Klick auf *Generate* vernichtet handgeschriebene Regeln.
    - **`Save to file`** gibt aktuell gar kein Erfolgs-Feedback (die Meldung ist in [ArchitecturalRulesDialog.xaml.cs](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.Analyzers/ArchitecturalRules/Presentation/ArchitecturalRulesDialog.xaml.cs#L162) auskommentiert).
 4. **Brücke von Violations zurück in Code-Preview & Graph**
+   DONE
    - In [ViolationDetailsTemplate.xaml](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.Analyzers/ArchitecturalRules/Presentation/ViolationDetailsTemplate.xaml) öffnen Details aktuell nur den externen Editor — ein direkter **Preview-Code**-Button und **„Show in Graph“** pro verletzender Beziehung würden die Analyse sofort mit dem Code-Explorer verzahnen.
 
 ---
@@ -119,6 +124,8 @@ Ich habe mir das gesamte Subsystem unter `CSharpCodeAnalyst.Analyzers/Architectu
 
 
 # Mental Map Preservation
+
+DONE
 
 Ein Blick in den aktuellen Code zeigt sehr klar, **warum** es sich im Moment so extrem „verloren“ anfühlt – und dass eure bestehenden Bibliotheken (Cytoscape.js, `fcose`, `elk`) bereits erstaunlich viele Werkzeuge dafür mitbringen.
 
