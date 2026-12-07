@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:resources="clr-namespace:CSharpCodeAnalyst.Analyzers.Resources"
+        xmlns:presentation="clr-namespace:CSharpCodeAnalyst.Analyzers.ArchitecturalRules.Presentation"
         mc:Ignorable="d"
         Title="{x:Static resources:Strings.ArchitecturalRules_Title}"
         Height="600" Width="800"
@@ -68,16 +69,30 @@
                        ToolTip="{x:Static resources:Strings.ArchitectureRules_Info}" />
 
                 </DockPanel>
-                <!-- Rules text box -->
-                <TextBox Grid.Row="1" x:Name="RulesTextBox"
-                         AcceptsReturn="True"
-                         TextWrapping="NoWrap"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto"
-                         ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                         FontFamily="Consolas"
-                         FontSize="12"
-                         Background="#FAFAFA"
-                         Text="{Binding RulesText, UpdateSourceTrigger=PropertyChanged}" />
+                <!-- Rules editor with synchronized line-number gutter -->
+                <Border Grid.Row="1" BorderBrush="#ABADB3" BorderThickness="1" Background="#FAFAFA">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <presentation:LineNumberGutter Grid.Column="0"
+                                                       TargetTextBox="{Binding ElementName=RulesTextBox}" />
+
+                        <TextBox Grid.Column="1" x:Name="RulesTextBox"
+                                 AcceptsReturn="True"
+                                 TextWrapping="NoWrap"
+                                 BorderThickness="0"
+                                 Padding="4,2,2,2"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                 FontFamily="Consolas"
+                                 FontSize="12"
+                                 Background="#FAFAFA"
+                                 Text="{Binding RulesText, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                </Border>
             </Grid>
         </GroupBox>
 

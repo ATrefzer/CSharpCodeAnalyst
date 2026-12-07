@@ -106,6 +106,16 @@ public partial class ArchitecturalRulesDialog : INotifyPropertyChanged
 
     private void GenerateRulesButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!string.IsNullOrWhiteSpace(RulesText) &&
+            MessageBox.Show(this,
+                Strings.ArchitecturalRules_GenerateConfirm_Message,
+                Strings.ArchitecturalRules_GenerateConfirm_Title,
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question) != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
         OnGenerateRulesRequested?.Invoke();
     }
 
@@ -141,7 +151,7 @@ public partial class ArchitecturalRulesDialog : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            MessageBox.Show(string.Format(Strings.ArchitecturalRules_LoadFileError_Message, ex.Message), Strings.Error_Title,
+            MessageBox.Show(this, string.Format(Strings.ArchitecturalRules_LoadFileError_Message, ex.Message), Strings.Error_Title,
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -159,12 +169,11 @@ public partial class ArchitecturalRulesDialog : INotifyPropertyChanged
         {
             File.WriteAllText(path, RulesText);
             _rulesFilePath = path;
-            // MessageBox.Show(Strings.ArchitecturalRules_SaveFileSuccess_Message, Strings.Success_Title,
-            //     MessageBoxButton.OK, MessageBoxImage.Information);
+            UserNotification?.ShowSuccess(Strings.ArchitecturalRules_SaveFileSuccess_Message);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(string.Format(Strings.ArchitecturalRules_SaveFileError_Message, ex.Message), Strings.Error_Title,
+            MessageBox.Show(this, string.Format(Strings.ArchitecturalRules_SaveFileError_Message, ex.Message), Strings.Error_Title,
                 MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
@@ -190,13 +199,19 @@ public partial class ArchitecturalRulesDialog : INotifyPropertyChanged
         catch (Exception ex)
         {
             // The clipboard can be locked by another process; surface it rather than failing silently.
-            MessageBox.Show(ex.Message, Strings.Error_Title, MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show(this, ex.Message, Strings.Error_Title, MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 
     private void ClearButton_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(Strings.ArchitecturalRules_ClearConfirm_Message, Strings.ArchitecturalRules_ClearConfirm_Title,
+        if (string.IsNullOrWhiteSpace(RulesText))
+        {
+            RulesText = string.Empty;
+            return;
+        }
+
+        if (MessageBox.Show(this, Strings.ArchitecturalRules_ClearConfirm_Message, Strings.ArchitecturalRules_ClearConfirm_Title,
                 MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes)
         {
             RulesText = string.Empty;

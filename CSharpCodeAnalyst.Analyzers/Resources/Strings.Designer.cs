@@ -483,6 +483,24 @@ namespace CSharpCodeAnalyst.Analyzers.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Are you sure you want to replace all existing rules with generated assembly-level rules?.
+        /// </summary>
+        public static string ArchitecturalRules_GenerateConfirm_Message {
+            get {
+                return ResourceManager.GetString("ArchitecturalRules_GenerateConfirm_Message", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Confirm Generate Rules.
+        /// </summary>
+        public static string ArchitecturalRules_GenerateConfirm_Title {
+            get {
+                return ResourceManager.GetString("ArchitecturalRules_GenerateConfirm_Title", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Generated from the current assembly structure {0}. Review and adjust..
         /// </summary>
         public static string ArchitecturalRules_Generated_Header {
@@ -1171,6 +1189,24 @@ namespace CSharpCodeAnalyst.Analyzers.Resources {
         public static string Validate {
             get {
                 return ResourceManager.GetString("Validate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Open in external editor.
+        /// </summary>
+        public static string Violation_OpenInEditor_Tooltip {
+            get {
+                return ResourceManager.GetString("Violation_OpenInEditor_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Preview source code.
+        /// </summary>
+        public static string Violation_PreviewCode_Tooltip {
+            get {
+                return ResourceManager.GetString("Violation_PreviewCode_Tooltip", resourceCulture);
             }
         }
     }

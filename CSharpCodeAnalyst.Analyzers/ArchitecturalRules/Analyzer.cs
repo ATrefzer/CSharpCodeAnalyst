@@ -286,8 +286,8 @@ public class Analyzer : IAnalyzer
     }
 
     /// <summary>
-    ///     Overwrites all rules with a generated set that freezes the current assembly-level
-    ///     dependency structure, then re-validates. No confirmation - the previous rules are replaced.
+    ///     Replaces all rules with a generated set that freezes the current assembly-level
+    ///     dependency structure, then re-validates. Confirmation is handled in the dialog before invoking.
     /// </summary>
     private void OnGenerateRules()
     {

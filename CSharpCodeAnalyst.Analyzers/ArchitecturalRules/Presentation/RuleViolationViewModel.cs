@@ -35,6 +35,7 @@ public class RuleViolationViewModel : TableRow
         // Detail rows
         Details = CreateDetails();
         OpenSourceLocationCommand = new WpfCommand<ViolationDetailViewModel>(OnOpenSourceLocation);
+        PreviewCodeCommand = new WpfCommand<ViolationDetailViewModel>(OnPreviewCode, CanPreviewCode);
     }
 
     public ImageSource? ErrorIcon { get; set; }
@@ -48,6 +49,7 @@ public class RuleViolationViewModel : TableRow
     // Detail data
     public ObservableCollection<ViolationDetailViewModel> Details { get; }
     public ICommand OpenSourceLocationCommand { get; }
+    public ICommand PreviewCodeCommand { get; }
 
     private string GetRuleTypeDisplayName()
     {
@@ -138,7 +140,7 @@ public class RuleViolationViewModel : TableRow
                         ? relationship.SourceLocations.Single()
                         : sourceElement.SourceLocations.FirstOrDefault();
 
-                    var detailViewModel = new ViolationDetailViewModel(sourceElement, targetElement, sourceLocation);
+                    var detailViewModel = new ViolationDetailViewModel(sourceElement, targetElement, relationship, sourceLocation);
                     details.Add(detailViewModel);
                 }
                 else
@@ -147,7 +149,8 @@ public class RuleViolationViewModel : TableRow
                     for (var index = 0; index < relationship.SourceLocations.Count; index++)
                     {
                         var location = relationship.SourceLocations[index];
-                        var detailViewModel = new ViolationDetailViewModel(sourceElement, targetElement, location, index + 1);
+                        var detailViewModel = new ViolationDetailViewModel(
+                            sourceElement, targetElement, relationship, location, locationIndex: index, number: index + 1);
                         details.Add(detailViewModel);
                     }
                 }
@@ -189,5 +192,23 @@ public class RuleViolationViewModel : TableRow
         }
 
         _messaging.Publish(new OpenSourceLocationRequest(detailViewModel.SourceLocation));
+    }
+
+    private static bool CanPreviewCode(ViolationDetailViewModel? detailViewModel)
+    {
+        return detailViewModel is { PreviewLocations.Count: > 0 };
+    }
+
+    private void OnPreviewCode(ViolationDetailViewModel? detailViewModel)
+    {
+        if (detailViewModel is not { PreviewLocations.Count: > 0 })
+        {
+            return;
+        }
+
+        _messaging.Publish(new PreviewCodeRequest(
+            detailViewModel.PreviewTitle,
+            detailViewModel.PreviewLocations,
+            detailViewModel.PreviewInitialIndex));
     }
 }

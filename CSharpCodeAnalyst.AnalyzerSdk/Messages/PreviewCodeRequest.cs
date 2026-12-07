@@ -1,6 +1,6 @@
 using CSharpCodeAnalyst.CodeGraph.Graph;
 
-namespace CSharpCodeAnalyst.Shared.Messages;
+namespace CSharpCodeAnalyst.AnalyzerSdk.Messages;
 
 /// <summary>
 ///     Requests opening (or updating) the floating code preview window for one or more source locations.

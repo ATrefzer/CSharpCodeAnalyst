@@ -3,19 +3,45 @@
               xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
               xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
               xmlns:presentation="clr-namespace:CSharpCodeAnalyst.Analyzers.ArchitecturalRules.Presentation"
+              xmlns:resources="clr-namespace:CSharpCodeAnalyst.Analyzers.Resources"
               mc:Ignorable="d">
     <ItemsControl
         d:DataContext="{d:DesignInstance presentation:RuleViolationViewModel }"
         ItemsSource="{Binding Details}">
         <ItemsControl.ItemTemplate>
             <DataTemplate>
-                <Grid Margin="40 0 0 0" d:DataContext="{d:DesignInstance presentation:ViolationDetailViewModel }">
+                <Grid Margin="40,1,8,1" d:DataContext="{d:DesignInstance presentation:ViolationDetailViewModel }">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition />
+                        <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
+
+                    <Button Grid.Column="0"
+                            Command="{Binding DataContext.PreviewCodeCommand,
+                                RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                            CommandParameter="{Binding}"
+                            ToolTip="{x:Static resources:Strings.Violation_PreviewCode_Tooltip}"
+                            Padding="3,1"
+                            Margin="0,0,5,0"
+                            VerticalAlignment="Top"
+                            Cursor="Hand"
+                            Background="Transparent"
+                            BorderThickness="0">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Style.Triggers>
+                                    <Trigger Property="IsEnabled" Value="False">
+                                        <Setter Property="Opacity" Value="0.3" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <Image Source="/CSharpCodeAnalyst.AnalyzerSdk;component/Resources/search_32.png" Width="13" Height="13" />
+                    </Button>
+
                     <TextBlock Grid.Column="1"
                                Text="{Binding Description}"
+                               ToolTip="{x:Static resources:Strings.Violation_OpenInEditor_Tooltip}"
                                Foreground="Blue"
                                TextWrapping="Wrap"
                                Cursor="Hand"
@@ -23,8 +49,8 @@
                         <TextBlock.InputBindings>
                             <MouseBinding MouseAction="LeftClick"
                                           Command="{Binding DataContext.OpenSourceLocationCommand,
-                          RelativeSource={RelativeSource AncestorType=ItemsControl}}"
-                                          CommandParameter="{Binding }" />
+                                              RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                          CommandParameter="{Binding}" />
                         </TextBlock.InputBindings>
                     </TextBlock>
                 </Grid>

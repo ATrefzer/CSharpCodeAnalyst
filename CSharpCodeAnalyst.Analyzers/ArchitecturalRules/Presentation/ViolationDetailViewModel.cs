@@ -8,9 +8,28 @@ namespace CSharpCodeAnalyst.Analyzers.ArchitecturalRules.Presentation;
 /// </summary>
 public class ViolationDetailViewModel
 {
-    public ViolationDetailViewModel(CodeElement sourceElement, CodeElement targetElement, SourceLocation? source, int number = 0)
+    public ViolationDetailViewModel(
+        CodeElement sourceElement,
+        CodeElement targetElement,
+        Relationship relationship,
+        SourceLocation? source,
+        int locationIndex = 0,
+        int number = 0)
     {
         SourceLocation = source ?? sourceElement.SourceLocations.FirstOrDefault();
+        PreviewTitle = $"{sourceElement.Name} → {targetElement.Name}";
+
+        if (relationship.SourceLocations.Count > 0)
+        {
+            PreviewLocations = relationship.SourceLocations;
+            PreviewInitialIndex = Math.Clamp(locationIndex, 0, relationship.SourceLocations.Count - 1);
+        }
+        else
+        {
+            PreviewLocations = sourceElement.SourceLocations;
+            PreviewInitialIndex = 0;
+        }
+
         if (number > 0)
         {
             Description = $"{sourceElement.FullName} → {targetElement.FullName} ({number})";
@@ -25,6 +44,9 @@ public class ViolationDetailViewModel
     public ViolationDetailViewModel(CodeElement element, string formattedValue)
     {
         SourceLocation = element.SourceLocations.FirstOrDefault();
+        PreviewTitle = $"{element.ElementType}: {element.Name}";
+        PreviewLocations = element.SourceLocations;
+        PreviewInitialIndex = 0;
         Description = $"{element.FullName} ({formattedValue})";
     }
 
@@ -32,9 +54,15 @@ public class ViolationDetailViewModel
     public ViolationDetailViewModel(CodeElement element)
     {
         SourceLocation = element.SourceLocations.FirstOrDefault();
+        PreviewTitle = $"{element.ElementType}: {element.Name}";
+        PreviewLocations = element.SourceLocations;
+        PreviewInitialIndex = 0;
         Description = element.FullName;
     }
 
     public string Description { get; }
     public SourceLocation? SourceLocation { get; }
+    public string PreviewTitle { get; }
+    public IReadOnlyList<SourceLocation> PreviewLocations { get; }
+    public int PreviewInitialIndex { get; }
 }

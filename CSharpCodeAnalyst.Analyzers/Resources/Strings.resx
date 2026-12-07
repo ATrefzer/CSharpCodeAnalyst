@@ -455,7 +455,7 @@ Lower is better. 0% means the system is a cleanly layered, acyclic graph.</value
     <value>_Generate rules</value>
   </data>
     <data name="Rules_Generate_Tooltip" xml:space="preserve">
-    <value>Overwrites all rules (no confirmation) with a generated set that freezes the current assembly-level dependency structure. A good starting point you can then refine.</value>
+    <value>Replaces all rules with a generated set that freezes the current assembly-level dependency structure. A good starting point you can then refine.</value>
   </data>
     <data name="Rules_RemoveUnused" xml:space="preserve">
     <value>Remove _unused rules</value>
@@ -515,5 +515,17 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   </data>
     <data name="ArchitecturalRules_ClearConfirm_Title" xml:space="preserve">
     <value>Confirm Clear</value>
+  </data>
+    <data name="ArchitecturalRules_GenerateConfirm_Message" xml:space="preserve">
+    <value>Are you sure you want to replace all existing rules with generated assembly-level rules?</value>
+  </data>
+    <data name="ArchitecturalRules_GenerateConfirm_Title" xml:space="preserve">
+    <value>Confirm Generate Rules</value>
+  </data>
+    <data name="Violation_PreviewCode_Tooltip" xml:space="preserve">
+    <value>Preview source code</value>
+  </data>
+    <data name="Violation_OpenInEditor_Tooltip" xml:space="preserve">
+    <value>Open in external editor</value>
   </data>
 </root>
