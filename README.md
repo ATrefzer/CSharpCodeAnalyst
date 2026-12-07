@@ -1,6 +1,6 @@
 # C# Code Analyst
 
-**An interactive dependency graph explorer for C# that helps you find cycles, simulate refactorings, and get AI-powered refactoring advice**
+**An interactive dependency graph explorer for C# that helps you find cycles, enforce architectural rules, simulate refactorings, and get AI-powered refactoring advice.**
 
 <p align="center">
   <img
@@ -26,10 +26,10 @@ This desktop app helps you explore, understand, and manage large C# codebases, e
 
 - **Deep Code Analysis** – Analyze your entire Visual Studio solution to map out a complete, precise code graph of your dependencies.
 - **Circular Dependency Detection** – Instantly pinpoint component cycles and mutual dependencies that break your clean layering and architectural boundaries.
+- **Architectural Guardrails** – Define custom dependency rules and metric thresholds to actively validate and enforce a clean codebase.
 - **AI Refactoring Advisor** – Get intelligent refactoring suggestions to break complex cycles, powered by a Large Language Model (LLM).
 - **Incremental Graph Exploration** – Build the exact graph you need to understand a codebase or solve a task. Map out dependencies step by step on demand (e.g., "show all incoming relationships"), and easily filter out unrelated code elements to keep the graph free of visual clutter.
 - **Sandbox Code Refactoring** – Experiment with structural changes and simulate cycle-breaking strategies safely, without touching your actual source code.
-- **Architectural Guardrails** – Define custom dependency rules and metric thresholds to actively validate and enforce a clean codebase.
 - **Dead Code Detection** – Find the types and members nothing references any more, with the cases that only look unused flagged instead of hidden.
 - **Multi-Format Exports** – Share your architecture by exporting diagrams to PlantUML, DGML, PNG, SVG, and more.
 - **Git History Hotspots** – Uncover hidden technical debt by running hotspot or change-coupling analyses directly on your Git repository history.
@@ -59,9 +59,9 @@ This builds a complete in-memory graph **model** of your solution including asse
 ### What you can do from here
 
 - **[Find and break dependency cycles](#find-and-break-dependency-cycles)** – detect strongly connected components and get AI suggestions to untangle them.
+- **[Validate architectural rules](#validate-architectural-rules)** —  define custom rules (like DENY or ISOLATE) and automatically check them in the app or your CI pipeline.
 - **[Explore your codebase interactively](#explore-your-codebase)** –trace method calls, expand inheritance trees, and follow relationships on a visual canvas.
 - **[Export your graph](#export-your-graph)** — generate PlantUML, DGML, or PNG/SVG diagrams for your documentation.
-- **[Validate architectural rules](#validate-architectural-rules)** —  define custom rules (like DENY or ISOLATE) and automatically check them in the app or your CI pipeline.
 - **[Ask an AI assistant about your code](#ask-an-ai-assistant-about-your-code)** – start a local MCP server and let Claude Code or another assistant query the loaded graph.
 
 Besides the dependency graph tools, you can also analyze GIT history with the **History Tool**.
@@ -199,23 +199,26 @@ See **[plain-text-graph-format.md](Documentation/plain-text-graph-format.md)** f
 
 ## Validate architectural rules
 
-Codebases tend to decay over time if no one monitors the boundaries. With Architectural Rules, you can define strict guardrails (like "UI must not touch the Data layer") and automatically check your solution for violations.
+Codebases tend to decay over time if no one monitors the boundaries. With **Architectural Rules**, you can define strict guardrails in a simple text file and automatically verify them in the UI or fail your build in a CI pipeline.
 
-For a full explanation of the supported rules, features and examples see: **[Architectual Rules](Documentation/architectural-rules.md)**
+For example, you can enforce clean layering or isolate specific components:
 
-To set them up, click **Rules** in the ribbon.
+```text
+# Prevent the UI layer from bypassing the business layer
+DENY *.UI.* -> *.Data.*
+
+# Ensure domain logic has zero external dependencies
+ISOLATE *.Domain.*
+```
+Click **Rules** in the ribbon to configure and test your rules interactively, or run them headless in CI to catch architectural drift on every pull request.
 
 ![](Documentation/Images/rule-configuration.png)
 
-### Command-line
+**[Architectual Rules](Documentation/architectural-rules.md)** – supported rule types, wildcards, and metric thresholds
 
-To integrate the tool into a build pipeline, you can call it without a user interface. You can find the syntax of the command-line here:
+**[Command-line arguments](Documentation/command-line-arguments.md)** – headless execution for build pipelines
 
-[Command-line arguments](Documentation/command-line-arguments.md)
-
-C++, Python or Java code on a Linux machine can be imported there with `CSharpCodeAnalyst.Linux` (`-doxygen` or `-clangd`, a single self-contained file) and then analyzed on Windows — see [Linux CLI](Documentation/command-line-arguments.md#doxygen-import-on-linux).
-
-For an example how to use the architectural rules in a GitHub pipeline see:  [`samples/ci-pipeline/`](samples/ci-pipeline/README.md)
+**[GitHub Actions CI example](samples/ci-pipeline/README.md)** – ready-to-use workflow sample
 
 ---
 
@@ -274,6 +277,10 @@ The tool is built for C# (has its own Roslyn-based parser), but you can also imp
 Here you can read how it works: [Other languages](Documentation/other-languages.md).
 
 This gives you a basic visualization of your codebase. But this is more limited than C#.
+
+C++, Python or Java code on a Linux machine can be imported there with `CSharpCodeAnalyst.Linux` (`-doxygen` or `-clangd`, a single self-contained file) and then analyzed on Windows — see [Linux CLI](Documentation/command-line-arguments.md#doxygen-import-on-linux).
+
+---
 
 ## Analyze a GIT repository
 
