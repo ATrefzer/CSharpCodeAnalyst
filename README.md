@@ -43,7 +43,7 @@ This desktop app helps you explore, understand, and manage large C# codebases, e
 
 The solution you analyze must load with the **.NET SDK's MSBuild**. SDK-style projects work out of
 the box; some legacy .NET Framework projects (notably old-style WPF) may fail to load even though
-they build in Visual Studio. See **[Supported projects and solutions](Documentation/supported-projects.md)**
+they build in Visual Studio. See [Supported projects and solutions](Documentation/supported-projects.md)
 for the details.
 
 ## Download & Quick Start
@@ -72,7 +72,7 @@ Besides the dependency graph tools, you can also analyze GIT history with the **
 
 ## Find and break dependency cycles
 
-**[Read why you should look for and manage cycles in your code.](Documentation/why-look-for-cycles.md)**
+[Read why you should look for and manage cycles in your code.](Documentation/why-look-for-cycles.md)
 
 The cycle search always runs on the complete model.
 
@@ -154,9 +154,9 @@ The **Code Explorer** is an interactive canvas where you can explore unfamiliar 
 
 Here are some general examples of how to use the application to explore a code base.
 
--  [Essential concepts](Documentation/example-general-concepts.md)
--  [Find the call origins of a method](Documentation/example-find-call-origin.md)
--  [Understand how you could split a large class](Documentation/example-partition-class.md)
+-  **[Essential concepts](Documentation/example-general-concepts.md)**
+-  **[Find the call origins of a method](Documentation/example-find-call-origin.md)**
+-  **[Understand how you could split a large class](Documentation/example-partition-class.md)**
 
 ### Performance tips
 
@@ -193,7 +193,7 @@ A lightweight, line-oriented format for both exporting and importing graphs (**F
 - **Analyze with an LLM:** Paste an exported subgraph directly into any LLM to ask architectural questions, spot patterns, or generate refactoring ideas without needing to explain the file format first.
 - **Build and analyze your own graphs:** Because almost every field is optional, you can easily write or generate a plain-text graph yourself — even for domains outside software development (such as process dependencies, or knowledge networks). Load it into the app to run cycle detection, DSM, metrics, or rule checks on it.
 
-See **[plain-text-graph-format.md](Documentation/plain-text-graph-format.md)** for the syntax and a minimal example.
+See [plain-text-graph-format.md](Documentation/plain-text-graph-format.md) for the syntax and a minimal example.
 
 ---
 
@@ -214,11 +214,9 @@ Click **Rules** in the ribbon to configure and test your rules interactively, or
 
 ![](Documentation/Images/rule-configuration.png)
 
-**[Architectual Rules](Documentation/architectural-rules.md)** – supported rule types, wildcards, and metric thresholds
-
-**[Command-line arguments](Documentation/command-line-arguments.md)** – headless execution for build pipelines
-
-**[GitHub Actions CI example](samples/ci-pipeline/README.md)** – ready-to-use workflow sample
+- **[Architectual Rules](Documentation/architectural-rules.md)** – supported rule types, wildcards, and metric thresholds
+- **[Command-line arguments](Documentation/command-line-arguments.md)** – headless execution for build pipelines
+- **[GitHub Actions CI example](samples/ci-pipeline/README.md)** – ready-to-use workflow sample
 
 ---
 
@@ -226,7 +224,7 @@ Click **Rules** in the ribbon to configure and test your rules interactively, or
 
 A Dependency Structure Matrix (DSM) displays system dependencies in a compact grid. Based on the convention used here, a numbered cell indicates that the element at the top (column) depends on the element on the left (row).
 
-To learn how to read the matrix and spot architectural patterns, you can refer to the **[DSM Tutorial](Documentation/dsm-tutorial.md)**. Getting used to this view may require a bit of practice.
+To learn how to read the matrix and spot architectural patterns, you can refer to the [DSM Tutorial](Documentation/dsm-tutorial.md). Getting used to this view may require a bit of practice.
 
 > **Note:** The matrix does not show the entire raw codebase, but rather the type graph. For example, dependencies between individual methods are lifted to their corresponding types (this is the exact same graph used to calculate our system metrics). This abstraction keeps the DSM focused and clean.
 
@@ -284,7 +282,7 @@ C++, Python or Java code on a Linux machine can be imported there with `CSharpCo
 
 ## Analyze a GIT repository
 
-Static analysis is great, but it misses how code evolves over time. Inspired by Adam Tornhill’s *Your Code as a Crime Scene*, this tool includes Git history analysis to uncover architectural patterns that no static analyzer can see – like change coupling and hotspots.  To read more about these ideas, see also my other repository: https://github.com/ATrefzer/Insight. 
+Static analysis is great, but it misses how code evolves over time. Inspired by Adam Tornhill’s *Your Code as a Crime Scene*, this tool includes Git history analysis to uncover architectural patterns that no static analyzer can see – like change coupling and hotspots.  To read more about these ideas, see also my other repository: [Insight](https://github.com/ATrefzer/Insight). 
 
 Two files are coupled when they often change together. For example, one class encodes a file, and another decodes it. You cannot change one without the other. Such hidden dependencies can be made visible, which fits perfectly into a dependency analyzer tool.
 
