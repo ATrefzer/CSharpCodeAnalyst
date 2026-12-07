@@ -214,7 +214,7 @@ Click **Rules** in the ribbon to configure and test your rules interactively, or
 
 ![](Documentation/Images/rule-configuration.png)
 
-- **[Architectual Rules](Documentation/architectural-rules.md)** – supported rule types, wildcards, and metric thresholds
+- **[Architectural Rules](Documentation/architectural-rules.md)** – supported rule types, wildcards, and metric thresholds
 - **[Command-line arguments](Documentation/command-line-arguments.md)** – headless execution for build pipelines
 - **[GitHub Actions CI example](samples/ci-pipeline/README.md)** – ready-to-use workflow sample
 
