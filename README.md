@@ -58,15 +58,15 @@ This builds a complete in-memory graph **model** of your solution including asse
 
 ### What you can do from here
 
-- **[Find and break dependency cycles](#find-and-break-dependency-cycles)** – detect strongly connected components and get AI suggestions to untangle them.
-- **[Validate architectural rules](#validate-architectural-rules)** —  define custom rules (like DENY or ISOLATE) and automatically check them in the app or your CI pipeline.
-- **[Explore your codebase interactively](#explore-your-codebase)** –trace method calls, expand inheritance trees, and follow relationships on a visual canvas.
-- **[Export your graph](#export-your-graph)** — generate PlantUML, DGML, or PNG/SVG diagrams for your documentation.
-- **[Ask an AI assistant about your code](#ask-an-ai-assistant-about-your-code)** – start a local MCP server and let Claude Code or another assistant query the loaded graph.
+- [Find and break dependency cycles](#find-and-break-dependency-cycles) – detect strongly connected components and get AI suggestions to untangle them.
+- [Validate architectural rules](#validate-architectural-rules) —  define custom rules (like DENY or ISOLATE) and automatically check them in the app or your CI pipeline.
+- [Explore your codebase interactively](#explore-your-codebase) –trace method calls, expand inheritance trees, and follow relationships on a visual canvas.
+- [Export your graph](#export-your-graph) — generate PlantUML, DGML, or PNG/SVG diagrams for your documentation.
+- [Ask an AI assistant about your code](#ask-an-ai-assistant-about-your-code) – start a local MCP server and let Claude Code or another assistant query the loaded graph.
 
 Besides the dependency graph tools, you can also analyze GIT history with the **History Tool**.
 
-- **[Analyze a GIT repository](#analyze-a-git-repository)** 
+- [Analyze a GIT repository](#analyze-a-git-repository)
 
 ---
 
@@ -154,9 +154,9 @@ The **Code Explorer** is an interactive canvas where you can explore unfamiliar 
 
 Here are some general examples of how to use the application to explore a code base.
 
--  **[Essential concepts](Documentation/example-general-concepts.md)**
--  **[Find the call origins of a method](Documentation/example-find-call-origin.md)**
--  **[Understand how you could split a large class](Documentation/example-partition-class.md)**
+-  [Essential concepts](Documentation/example-general-concepts.md)
+-  [Find the call origins of a method](Documentation/example-find-call-origin.md)
+-  [Understand how you could split a large class](Documentation/example-partition-class.md)
 
 ### Performance tips
 
@@ -214,9 +214,9 @@ Click **Rules** in the ribbon to configure and test your rules interactively, or
 
 ![](Documentation/Images/rule-configuration.png)
 
-- **[Architectural Rules](Documentation/architectural-rules.md)** – supported rule types, wildcards, and metric thresholds
-- **[Command-line arguments](Documentation/command-line-arguments.md)** – headless execution for build pipelines
-- **[GitHub Actions CI example](samples/ci-pipeline/README.md)** – ready-to-use workflow sample
+- [Architectural Rules](Documentation/architectural-rules.md) – supported rule types, wildcards, and metric thresholds
+- [Command-line arguments](Documentation/command-line-arguments.md) – headless execution for build pipelines
+- [GitHub Actions CI example](samples/ci-pipeline/README.md) – ready-to-use workflow sample
 
 ---
 
