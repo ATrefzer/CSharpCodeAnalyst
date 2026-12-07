@@ -2,7 +2,7 @@
 
 Codebases tend to decay over time if no one monitors the boundaries. With Architectural Rules, you can define strict guardrails (like "UI must not touch the Data layer") and automatically check your solution for violations.
 
-To set them up, open the **Analyzers** tab in the ribbon and click **Architectural Rules**.
+To set them up, click **Rules** in the ribbon.
 
 ![](Images/rule-configuration.png)
 

@@ -200,13 +200,9 @@ Codebases tend to decay over time if no one monitors the boundaries. With Archit
 
 For a full explanation of the supported rules, features and examples see: **[Architectual Rules](Documentation/architectural-rules.md)**
 
-To set them up, open the **Analyzers** in the ribbon and click **Architectural Rules**.
+To set them up, click **Rules** in the ribbon.
 
 ![](Documentation/Images/rule-configuration.png)
-
-The result of the analysis is shown in the table output for analyzers.
-
-![](Documentation/Images/rule-result.png)
 
 ### Command-line
 
