@@ -188,9 +188,12 @@ The PlantUML syntax is copied to the clipboard. You can use any online editor to
 
 ### Plain Text
 
-Plain text might sound boring, but it's actually useful. If you feed a large language model your whole source code for refactoring, you’ll quickly run out of tokens or get garbage results. Instead, just give the LLM your prompt along with this text-based dependency graph. This greatly improves results and saves a massive amount of  tokens. The LLM doesn't even need a description of the graph.
+A lightweight, line-oriented format for both exporting and importing graphs (**File → Export → Plain text** / **File → Import → Import plain text**).
 
-Since almost every field is optional, you can also write such a file by hand to create small toy graphs and load them via **Import → Import plain text**. The format is documented in **[plain-text-graph-format.md](Documentation/plain-text-graph-format.md)**.
+- **Analyze with an LLM:** Paste an exported subgraph directly into any LLM to ask architectural questions, spot patterns, or generate refactoring ideas without needing to explain the file format first.
+- **Build and analyze your own graphs:** Because almost every field is optional, you can easily write or generate a plain-text graph yourself — even for domains outside software development (such as process dependencies, or knowledge networks). Load it into the app to run cycle detection, DSM, metrics, or rule checks on it.
+
+See **[plain-text-graph-format.md](Documentation/plain-text-graph-format.md)** for the syntax and a minimal example.
 
 ---
 
