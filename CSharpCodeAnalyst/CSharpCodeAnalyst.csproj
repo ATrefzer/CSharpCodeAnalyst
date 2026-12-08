@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
@@ -206,13 +206,6 @@
             <Link>ThirdPartyNotices\%(RecursiveDir)%(FileName)%(Extension)</Link>
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
-    </ItemGroup>
-
-    <ItemGroup>
-        <PackageReference Update="Microsoft.Build.Framework" Version="18.12.2">
-          <PrivateAssets>all</PrivateAssets>
-          <IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
     </ItemGroup>
 
     <!-- Place the CLI runner's own entry-point files right next to CSharpCodeAnalyst.exe during local

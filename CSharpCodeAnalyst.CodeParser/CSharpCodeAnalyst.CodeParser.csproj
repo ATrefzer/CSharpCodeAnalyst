@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
@@ -33,11 +33,7 @@
           project files to find their XAML items. The assemblies are loaded at runtime from the installed
           SDK by MSBuild.Locator - see the note in Directory.Build.props for why they must not land in bin.
         -->
-        <PackageReference Include="Microsoft.Build" Version="18.12.2">
-          <PrivateAssets>all</PrivateAssets>
-          <IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-        <PackageReference Update="Microsoft.Build.Framework" Version="18.12.2">
+        <PackageReference Include="Microsoft.Build" Version="18.7.1">
           <PrivateAssets>all</PrivateAssets>
           <IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>

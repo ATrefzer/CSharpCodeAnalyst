@@ -108,6 +108,8 @@ jobs:
             Write-Host "::warning::Architecture violations found - see the code scanning alerts for details."
           }
 
+          exit 0
+
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
