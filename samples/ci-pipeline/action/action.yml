@@ -1,10 +1,11 @@
 name: csharp-code-analyst-validate
 description: >
-  Download a C# Code Analyst release and run headless -validate on a solution.
-  Windows runners only. Writes raw + parsed results to output-dir when requested
-  (does not upload them as a GitHub Actions artifact, and does not upload the SARIF
-  report either - add your own upload-artifact / upload-sarif steps for that, see
-  samples/ci-pipeline/README.md).
+  Download the C# Code Analyst CLI release and run headless -validate on a solution.
+  Works on Windows, Linux, and macOS runners (any runner with the .NET SDK installed;
+  WPF solutions still require Windows runners). Writes raw + parsed results to output-dir
+  when requested (does not upload them as a GitHub Actions artifact, and does not upload
+  the SARIF report either - add your own upload-artifact / upload-sarif steps for that,
+  see samples/ci-pipeline/README.md).
 
 inputs:
   solution:
@@ -25,9 +26,9 @@ inputs:
     required: false
     default: ""
   release-asset-url:
-    description: Zip URL for the desktop tool (default = latest release zip name used by upstream CI).
+    description: Zip URL for the standalone CLI tool (default = latest release zip name used by upstream CI).
     required: false
-    default: https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest/download/latest-release.zip
+    default: https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest/download/CSharpCodeAnalyst.Cli.zip
   parse-results:
     description: If true, run the sample parser into JSONL edges + handoff JSON.
     required: false
@@ -57,17 +58,17 @@ runs:
       run: |
         New-Item -ItemType Directory -Force -Path "${{ inputs.output-dir }}" | Out-Null
 
-    - name: Download C# Code Analyst
+    - name: Download C# Code Analyst CLI
       shell: pwsh
       run: |
-        $zip = Join-Path $env:RUNNER_TEMP "codeanalyst.zip"
-        $dest = Join-Path $env:RUNNER_TEMP "codeanalyst"
+        $zip = Join-Path $env:RUNNER_TEMP "codeanalyst-cli.zip"
+        $dest = Join-Path $env:RUNNER_TEMP "codeanalyst-cli"
         Invoke-WebRequest -Uri "${{ inputs.release-asset-url }}" -OutFile $zip
         if (Test-Path $dest) { Remove-Item -Recurse -Force $dest }
         Expand-Archive -Path $zip -DestinationPath $dest -Force
-        $exe = Get-ChildItem -Path $dest -Filter CSharpCodeAnalyst.exe -Recurse | Select-Object -First 1
-        if (-not $exe) { throw "CSharpCodeAnalyst.exe not found in release zip" }
-        "CODEANALYST_EXE=$($exe.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+        $dll = Get-ChildItem -Path $dest -Filter CSharpCodeAnalyst.Cli.dll -Recurse | Select-Object -First 1
+        if (-not $dll) { throw "CSharpCodeAnalyst.Cli.dll not found in release zip" }
+        "CODEANALYST_CLI_DLL=$($dll.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
 
     - name: Run headless validation
       id: validate
@@ -92,33 +93,18 @@ runs:
         } else {
           Join-Path $env:GITHUB_WORKSPACE "${{ inputs.rules }}"
         }
-        # CSharpCodeAnalyst.exe is a WinExe (GUI subsystem). The plain `& $exe args` call
-        # operator does not reliably wait or propagate the exit code when no console is
-        # attached (the normal case on a CI runner). Start-Process -Wait -PassThru is the
-        # reliable way to invoke it headlessly.
-        $exeDir = Split-Path $env:CODEANALYST_EXE -Parent
-        $stdoutPath = Join-Path "${{ inputs.output-dir }}" "console-stdout.txt"
-        $stderrPath = Join-Path "${{ inputs.output-dir }}" "console-stderr.txt"
-        $proc = Start-Process -FilePath $env:CODEANALYST_EXE -ArgumentList @(
-          "-validate",
-          "-sln:$sln",
-          "-rules:$rules",
-          "-log-console",
-          "-log-file:$log",
-          "-out:$out",
-          "-source-root:$sourceRoot",
-          "-sarif:$sarif"
-        ) -WorkingDirectory $exeDir -NoNewWindow -Wait -PassThru `
-          -RedirectStandardOutput $stdoutPath `
-          -RedirectStandardError $stderrPath
 
-        Get-Content $stdoutPath | Write-Host
-        if ((Get-Item $stderrPath).Length -gt 0) {
-          Get-Content $stderrPath | Write-Host
-        }
+        & dotnet $env:CODEANALYST_CLI_DLL `
+          "-validate" `
+          "-sln:$sln" `
+          "-rules:$rules" `
+          "-log-file:$log" `
+          "-out:$out" `
+          "-source-root:$sourceRoot" `
+          "-sarif:$sarif"
 
         # -validate exit codes: 0 = clean, 1 = violations, 2 = validation failed (load/parse error).
-        $code = $proc.ExitCode
+        $code = $LASTEXITCODE
         "CODEANALYST_EXIT=$code" | Out-File -FilePath $env:GITHUB_ENV -Append
         "exit-code=$code" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
         "sarif-file=$sarif" | Out-File -FilePath $env:GITHUB_OUTPUT -Append

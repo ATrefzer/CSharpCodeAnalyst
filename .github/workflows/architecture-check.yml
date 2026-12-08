@@ -36,24 +36,25 @@ jobs:
       - name: Build
         run: dotnet build CSharpCodeAnalyst.sln --no-restore -c Debug
 
-      - name: Download C# Code Analyst (latest release)
+      - name: Download C# Code Analyst CLI (latest release)
         shell: pwsh
         run: |
-          $url = "https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest/download/latest-release.zip"
-          Invoke-WebRequest $url -OutFile codeanalyst.zip
-          Expand-Archive codeanalyst.zip -DestinationPath tools/codeanalyst -Force
+          $url = "https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest/download/CSharpCodeAnalyst.Cli.zip"
+          Invoke-WebRequest $url -OutFile codeanalyst-cli.zip
+          Expand-Archive codeanalyst-cli.zip -DestinationPath tools/codeanalyst-cli -Force
 
       - name: Validate architecture
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path $env:OUT_DIR | Out-Null
-          $exe = Get-ChildItem tools/codeanalyst -Filter CSharpCodeAnalyst.exe -Recurse | Select-Object -First 1
+          $cliDll = Get-ChildItem tools/codeanalyst-cli -Filter CSharpCodeAnalyst.Cli.dll -Recurse | Select-Object -First 1
 
           $argList = @(
+            $cliDll.FullName,
             "-validate",
             "-sln:$env:GITHUB_WORKSPACE\CSharpCodeAnalyst.sln",
             "-rules:$env:GITHUB_WORKSPACE\architecture.rules.txt",
-            "-log-console",
+            "-exclude-projects:.*Tests",
             "-log-file:$env:GITHUB_WORKSPACE\$env:OUT_DIR\validation-log.txt",
             "-out:$env:GITHUB_WORKSPACE\$env:OUT_DIR\validation-result.txt",
             # SARIF is what turns findings into annotations on the pull request. -source-root
@@ -64,23 +65,12 @@ jobs:
             "-sarif:$env:GITHUB_WORKSPACE\$env:OUT_DIR\architecture.sarif"
           )
 
-          # CSharpCodeAnalyst.exe is a WinExe (GUI subsystem). The plain `& $exe args` call
-          # operator does not reliably wait or propagate the exit code when no console is
-          # attached (the normal case on a CI runner). Start-Process -Wait -PassThru is the
-          # reliable way to invoke it headlessly.
-          $proc = Start-Process -FilePath $exe.FullName -ArgumentList $argList -WorkingDirectory $exe.DirectoryName -NoNewWindow -Wait -PassThru `
-            -RedirectStandardOutput "$env:OUT_DIR\console-stdout.txt" `
-            -RedirectStandardError "$env:OUT_DIR\console-stderr.txt"
-
-          Get-Content "$env:OUT_DIR\console-stdout.txt" | Write-Host
-          if ((Get-Item "$env:OUT_DIR\console-stderr.txt").Length -gt 0) {
-            Get-Content "$env:OUT_DIR\console-stderr.txt" | Write-Host
-          }
+          & dotnet @argList
 
           # -validate exit codes: 0 = clean, 1 = violations, 2 = validation failed
           # (load/parse error).
-          $code = $proc.ExitCode
-          Write-Host "CSharpCodeAnalyst -validate exit code: $code"
+          $code = $LASTEXITCODE
+          Write-Host "CSharpCodeAnalyst.Cli -validate exit code: $code"
 
           # Only a broken analysis fails the run. Violations are the finding, not a failure of
           # this workflow: they are uploaded as code scanning alerts, and that list is the signal

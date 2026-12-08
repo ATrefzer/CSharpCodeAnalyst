@@ -8,4 +8,7 @@ DENY CSharpCodeAnalyst.CodeGraph.** -> CSharpCodeAnalyst.CSharpCodeAnalyst.**
 // CodeParser is the Roslyn front-end; it must not depend on the WPF app either.
 DENY CSharpCodeAnalyst.CodeParser.** -> CSharpCodeAnalyst.CSharpCodeAnalyst.**
 
+// ArchitecturalRules is the UI-free rule engine shared by the GUI and the CLI.
+DENY CSharpCodeAnalyst.ArchitecturalRules.** -> CSharpCodeAnalyst.CSharpCodeAnalyst.**
+
 MAXCYCLICITY = 1.2

@@ -806,9 +806,6 @@ Search with resharper style = Use at least one uppercase character in a search t
   <data name="CopyFullPathToClipboard" xml:space="preserve">
     <value>Copy full _path</value>
   </data>
-  <data name="Cmd_UnknownCommandLineArgs" xml:space="preserve">
-    <value>The command to execute is unknown or the required parameters are missing.</value>
-  </data>
   <data name="Mcp_StartFailed" xml:space="preserve">
     <value>The MCP server could not be started on port {0}. The rest of the application is unaffected; only AI assistants cannot query the code graph. If the port is already in use, change McpServerPort in appsettings.json.
 
@@ -844,39 +841,6 @@ Use "Copy setup command" to get the line that registers it with Claude Code. Sto
   </data>
   <data name="Mcp_SetupCopied" xml:space="preserve">
     <value>Setup command copied. Run it in a terminal to register the server with Claude Code.</value>
-  </data>
-  <data name="Cmd_SolutionFileNotFound" xml:space="preserve">
-    <value>Solution file not found.</value>
-  </data>
-  <data name="Cmd_RulesFileNotFound" xml:space="preserve">
-    <value>Rules file not found.</value>
-  </data>
-  <data name="Cmd_Failures" xml:space="preserve">
-    <value>Parser failures:</value>
-  </data>
-  <data name="Cmd_ParserFailuresWarning" xml:space="preserve">
-    <value>The solution did not load cleanly (see parser failures above). The graph may be missing a few elements tied to those failures; rule results below still reflect everything else that did parse.</value>
-  </data>
-  <data name="Cmd_Warnings" xml:space="preserve">
-    <value>Parser warnings:</value>
-  </data>
-  <data name="Cmd_AnalysisComplete" xml:space="preserve">
-    <value>Analysis completed with exit code: {0}</value>
-  </data>
-  <data name="Cmd_SarifWritten" xml:space="preserve">
-    <value>SARIF report written to: {0}</value>
-  </data>
-  <data name="Cmd_LogFileNotWritable" xml:space="preserve">
-    <value>Could not write the log file '{0}', continuing without it: {1}</value>
-  </data>
-  <data name="Cmd_VerifyArchitecturalRules" xml:space="preserve">
-    <value>Verify architectural rules</value>
-  </data>
-  <data name="Cmd_SolutionFile" xml:space="preserve">
-    <value>Solution file: {0}</value>
-  </data>
-  <data name="Cmd_RulesFile" xml:space="preserve">
-    <value>Rules file: {0}</value>
   </data>
   <data name="Settings_IncludeExternalCode" xml:space="preserve">
     <value>Include _external code</value>
@@ -1550,5 +1514,140 @@ Do you want to overwrite it?</value>
   </data>
   <data name="Legend_MissingNeighbors_Note" xml:space="preserve">
     <value>Direct internal dependencies only (excludes external code, Handles, assemblies and namespaces; respects hide filters).</value>
+  </data>
+  <data name="Analyzer_ArchitecturalRules_Label" xml:space="preserve">
+    <value>Architectural rules</value>
+  </data>
+  <data name="Analyzer_ArchitecturalRules_Tooltip" xml:space="preserve">
+    <value>Validates your architectural constraints based on user-defined rules</value>
+  </data>
+  <data name="Analyzer_ArchitecturalRules_NoData" xml:space="preserve">
+    <value>No rule violations found!</value>
+  </data>
+  <data name="Analyzer_ArchitecturalRules_ParseError" xml:space="preserve">
+    <value>Error parsing rules: {0}</value>
+  </data>
+  <data name="ArchitecturalRules_Metric_Max" xml:space="preserve">
+    <value>max. {0}</value>
+  </data>
+  <data name="ArchitecturalRules_Scope_Everything" xml:space="preserve">
+    <value>(everything)</value>
+  </data>
+  <data name="Analyzer_ArchitecturalRules_Cleanup_Removed" xml:space="preserve">
+    <value>Removed {0} rule(s) that matched no code element.</value>
+  </data>
+  <data name="Analyzer_ArchitecturalRules_Cleanup_NothingToRemove" xml:space="preserve">
+    <value>No ineffective rules found. Every rule matches at least one code element or still enforces a constraint.</value>
+  </data>
+  <data name="ArchitecturalRules_Title" xml:space="preserve">
+    <value>Architectural rules configuration</value>
+  </data>
+  <data name="Rules_Header" xml:space="preserve">
+    <value>Define the architectural rules for your solution:</value>
+  </data>
+  <data name="Rules_RuleDefinition" xml:space="preserve">
+    <value>Rules definition</value>
+  </data>
+  <data name="Rules_LoadFromFile" xml:space="preserve">
+    <value>_Load from file...</value>
+  </data>
+  <data name="Rules_SaveToFile" xml:space="preserve">
+    <value>_Save to file...</value>
+  </data>
+  <data name="Rules_Clear" xml:space="preserve">
+    <value>_Clear</value>
+  </data>
+  <data name="Rules_CopyCommandLine" xml:space="preserve">
+    <value>Command line</value>
+  </data>
+  <data name="Rules_CopyCommandLine_Tooltip" xml:space="preserve">
+    <value>Copy a command line that validates a solution against these rules to the clipboard. Save the rules to a file first so the -rules argument points at it; otherwise a placeholder is inserted.</value>
+  </data>
+  <data name="Rules_CommandLineCopied" xml:space="preserve">
+    <value>Command line copied to clipboard</value>
+  </data>
+  <data name="Rules_Status_Clean" xml:space="preserve">
+    <value>No violations found.</value>
+  </data>
+  <data name="Rules_Status_Violations" xml:space="preserve">
+    <value>{0} violation(s) found — see the result table.</value>
+  </data>
+  <data name="Rules_Status_Warnings" xml:space="preserve">
+    <value>{0} warning(s) and {1} violation(s) — see the message and the result table.</value>
+  </data>
+  <data name="Rules_Generate" xml:space="preserve">
+    <value>_Generate rules</value>
+  </data>
+  <data name="Rules_Generate_Tooltip" xml:space="preserve">
+    <value>Replaces all rules with a generated set that freezes the current assembly-level dependency structure. A good starting point you can then refine.</value>
+  </data>
+  <data name="Rules_RemoveUnused" xml:space="preserve">
+    <value>Remove _unused rules</value>
+  </data>
+  <data name="Rules_RemoveUnused_Tooltip" xml:space="preserve">
+    <value>Removes rules that match no code element and therefore have no effect. Rules that still enforce something are kept.</value>
+  </data>
+  <data name="Rules_AcceptBaseline" xml:space="preserve">
+    <value>Accept _Baseline</value>
+  </data>
+  <data name="Rules_AcceptBaseline_Tooltip" xml:space="preserve">
+    <value>Adds an ALLOW exception for every current violation, so only new violations are reported from now on. Use this to introduce rules into an existing code base.</value>
+  </data>
+  <data name="ArchitecturalRules_Baseline_Header" xml:space="preserve">
+    <value>Baseline accepted {0}</value>
+  </data>
+  <data name="ArchitecturalRules_Generated_Header" xml:space="preserve">
+    <value>Generated from the current assembly structure {0}. Review and adjust.</value>
+  </data>
+  <data name="ArchitectureRules_Info" xml:space="preserve">
+    <value>Supported rules:
+
+DENY Source -&gt; Target — Forbids dependencies from source to target
+RESTRICT Source -&gt; Target — Allows only specified dependencies
+ISOLATE Source — Completely isolates the source from external dependencies
+ALLOW Source -&gt; Target — Exception: suppresses matching violations found by other rules
+NOCYCLES Source — Forbids dependency cycles inside the element and its subtree
+MAXCYCLICITY = N — At most N% of all types may sit in a dependency cycle
+MAXLINES [Source] = N — Limits method length to N code lines
+
+Patterns:
+MyApp.Business → exact match
+MyApp.Business.* → element + direct children
+MyApp.Business.** → element + all descendants
+
+Note: The leading anchor part of a pattern must be an exact match.</value>
+  </data>
+  <data name="ArchitecturalRules_LoadDialog_Title" xml:space="preserve">
+    <value>Load rules</value>
+  </data>
+  <data name="ArchitecturalRules_SaveDialog_Title" xml:space="preserve">
+    <value>Save rules</value>
+  </data>
+  <data name="ArchitecturalRules_LoadFileError_Message" xml:space="preserve">
+    <value>Error loading file: {0}</value>
+  </data>
+  <data name="ArchitecturalRules_SaveFileError_Message" xml:space="preserve">
+    <value>Error saving file: {0}</value>
+  </data>
+  <data name="ArchitecturalRules_SaveFileSuccess_Message" xml:space="preserve">
+    <value>Rules saved successfully!</value>
+  </data>
+  <data name="ArchitecturalRules_ClearConfirm_Message" xml:space="preserve">
+    <value>Are you sure you want to clear all rules?</value>
+  </data>
+  <data name="ArchitecturalRules_ClearConfirm_Title" xml:space="preserve">
+    <value>Confirm Clear</value>
+  </data>
+  <data name="ArchitecturalRules_GenerateConfirm_Message" xml:space="preserve">
+    <value>Are you sure you want to replace all existing rules with generated assembly-level rules?</value>
+  </data>
+  <data name="ArchitecturalRules_GenerateConfirm_Title" xml:space="preserve">
+    <value>Confirm Generate Rules</value>
+  </data>
+  <data name="Violation_PreviewCode_Tooltip" xml:space="preserve">
+    <value>Preview source code</value>
+  </data>
+  <data name="Violation_OpenInEditor_Tooltip" xml:space="preserve">
+    <value>Open in external editor</value>
   </data>
 </root>

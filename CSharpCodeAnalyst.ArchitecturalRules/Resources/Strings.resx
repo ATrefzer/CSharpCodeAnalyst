@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+    <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+                xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+        <xsd:import namespace="http://www.w3.org/XML/1998/namespace"/>
+        <xsd:element name="root" msdata:IsDataSet="true">
+            <xsd:complexType>
+                <xsd:choice maxOccurs="unbounded">
+                    <xsd:element name="metadata">
+                        <xsd:complexType>
+                            <xsd:sequence>
+                                <xsd:element name="value" type="xsd:string" minOccurs="0"/>
+                            </xsd:sequence>
+                            <xsd:attribute name="name" use="required" type="xsd:string"/>
+                            <xsd:attribute name="type" type="xsd:string"/>
+                            <xsd:attribute name="mimetype" type="xsd:string"/>
+                            <xsd:attribute ref="xml:space"/>
+                        </xsd:complexType>
+                    </xsd:element>
+                    <xsd:element name="assembly">
+                        <xsd:complexType>
+                            <xsd:attribute name="alias" type="xsd:string"/>
+                            <xsd:attribute name="name" type="xsd:string"/>
+                        </xsd:complexType>
+                    </xsd:element>
+                    <xsd:element name="data">
+                        <xsd:complexType>
+                            <xsd:sequence>
+                                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1"/>
+                                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2"/>
+                            </xsd:sequence>
+                            <xsd:attribute name="name" type="xsd:string" use="required" msdata:Ordinal="1"/>
+                            <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3"/>
+                            <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4"/>
+                            <xsd:attribute ref="xml:space"/>
+                        </xsd:complexType>
+                    </xsd:element>
+                    <xsd:element name="resheader">
+                        <xsd:complexType>
+                            <xsd:sequence>
+                                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1"/>
+                            </xsd:sequence>
+                            <xsd:attribute name="name" type="xsd:string" use="required"/>
+                        </xsd:complexType>
+                    </xsd:element>
+                </xsd:choice>
+            </xsd:complexType>
+        </xsd:element>
+    </xsd:schema>
+    <resheader name="resmimetype">
+        <value>text/microsoft-resx</value>
+    </resheader>
+    <resheader name="version">
+        <value>2.0</value>
+    </resheader>
+    <resheader name="reader">
+        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+    <resheader name="writer">
+        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+    </resheader>
+
+    <data name="Analyzer_ArchitecturalRules_PatternNoMatch" xml:space="preserve">
+        <value>Rule '{0}': the pattern '{1}' does not match any code element. The rule has no effect.</value>
+    </data>
+    <data name="Analyzer_ArchitecturalRules_MetricExceeded" xml:space="preserve">
+        <value>{0} rule violated: the measured value of the system is {1}, at most {2} is allowed.</value>
+    </data>
+    <data name="Analyzer_ArchitecturalRules_DependencyViolation" xml:space="preserve">
+        <value>{0} rule violated: {1} ({2} violation(s))</value>
+    </data>
+    <data name="Analyzer_ArchitecturalRules_CycleFound" xml:space="preserve">
+        <value>{0} rule violated: dependency cycle '{1}' between {2} code elements. The Cycles view shows the group under this name.</value>
+    </data>
+    <data name="Analyzer_ArchitecturalRules_ElementMetricExceeded" xml:space="preserve">
+        <value>{0} rule violated: {1} code element(s) exceed the limit of {2}.</value>
+    </data>
+    <data name="Analyzer_ArchitecturalRules_NoSourceMetrics" xml:space="preserve">
+        <value>Rule '{0}': no source metrics are available for this project. The rule cannot be checked.</value>
+    </data>
+    <data name="Analyzer_Empty_Rule" xml:space="preserve">
+        <value>Rule text cannot be empty</value>
+    </data>
+    <data name="ArchitecturalRules_MaxLines_Value" xml:space="preserve">
+        <value>{0} lines</value>
+    </data>
+    <data name="Cmd_NoRuleViolations" xml:space="preserve">
+        <value>No rule violations found.</value>
+    </data>
+    <data name="Cmd_ViolationsHeader" xml:space="preserve">
+        <value>Violations</value>
+    </data>
+    <data name="Cmd_WarningsHeader" xml:space="preserve">
+        <value>Warnings</value>
+    </data>
+    <data name="Cmd_RuleTypeLine" xml:space="preserve">
+        <value>- Rule Type: {0}</value>
+    </data>
+    <data name="Cmd_InvalidRelationship" xml:space="preserve">
+        <value>(!) Invalid relationship with missing elements.</value>
+    </data>
+</root>

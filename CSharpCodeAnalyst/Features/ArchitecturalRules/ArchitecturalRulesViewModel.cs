@@ -7,15 +7,14 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Input;
-using CSharpCodeAnalyst.Analyzers.ArchitecturalRules;
-using CSharpCodeAnalyst.Analyzers.ArchitecturalRules.Presentation;
-using CSharpCodeAnalyst.Analyzers.ArchitecturalRules.Rules;
+using CSharpCodeAnalyst.ArchitecturalRules;
+using CSharpCodeAnalyst.ArchitecturalRules.Rules;
 using CSharpCodeAnalyst.AnalyzerSdk.Contracts;
 using CSharpCodeAnalyst.AnalyzerSdk.Notifications;
 using CSharpCodeAnalyst.AnalyzerSdk.Wpf;
 using CSharpCodeAnalyst.CodeGraph.Metrics;
 using CSharpCodeAnalyst.Shared.Tabs;
-using AnalyzerStrings = CSharpCodeAnalyst.Analyzers.Resources.Strings;
+using AnalyzerStrings = CSharpCodeAnalyst.Resources.Strings;
 
 namespace CSharpCodeAnalyst.Features.ArchitecturalRules;
 
@@ -550,7 +549,7 @@ public sealed class ArchitecturalRulesViewModel : ITabViewModel
     {
         var rulesArg = string.IsNullOrEmpty(RulesFilePath) ? RulesPathPlaceholder : RulesFilePath;
         var commandLine =
-            $"CSharpCodeAnalyst.exe -validate -sln:\"{SolutionPathPlaceholder}\" -rules:\"{rulesArg}\" -log-console";
+            $"CSharpCodeAnalyst.Cli.exe -validate -sln:\"{SolutionPathPlaceholder}\" -rules:\"{rulesArg}\"";
 
         try
         {

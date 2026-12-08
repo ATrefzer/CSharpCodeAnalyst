@@ -1,5 +1,5 @@
 using CodeParserTests.Helper;
-using CSharpCodeAnalyst.Analyzers.ArchitecturalRules;
+using CSharpCodeAnalyst.ArchitecturalRules;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 
 namespace CodeParserTests.UnitTests.ArchitecturalRules;

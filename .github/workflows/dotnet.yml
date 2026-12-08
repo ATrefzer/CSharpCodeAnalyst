@@ -30,13 +30,26 @@ jobs:
       - name: Test
         run: dotnet test --no-build --configuration Release --verbosity normal
   
-      - name: Publish
+      - name: Publish Desktop App (win-x64)
         run: dotnet publish .\CSharpCodeAnalyst\CSharpCodeAnalyst.csproj -c Release -r win-x64 -o publish --self-contained false -p:PublishSingleFile=false -p:SatelliteResourceLanguages=en -p:Version=$env:BUILD_VERSION -p:FileVersion=$env:BUILD_VERSION -p:AssemblyVersion=$env:BUILD_VERSION -p:PackageVersion=$env:BUILD_VERSION
-        
+
+      # Bundle the CLI runner into the same Windows folder so both executables share the Roslyn
+      # and CodeGraph assemblies (and appsettings.json) without duplicating files.
+      - name: Bundle CLI Runner into Desktop Package (win-x64)
+        run: dotnet publish .\CSharpCodeAnalyst.Cli\CSharpCodeAnalyst.Cli.csproj -c Release -r win-x64 -o publish --self-contained false -p:PublishSingleFile=false -p:SatelliteResourceLanguages=en -p:Version=$env:BUILD_VERSION -p:FileVersion=$env:BUILD_VERSION -p:AssemblyVersion=$env:BUILD_VERSION -p:PackageVersion=$env:BUILD_VERSION
+
       - name: Zip Release
         run: Compress-Archive -Path publish/* -DestinationPath latest-release.zip
 
-      # CSharpCodeAnalyst.Linux (doxygen import on Linux): one self-contained file, see
+      # Standalone cross-platform CLI runner (framework-dependent, no RID): runs on Windows, Linux,
+      # and macOS via "dotnet CSharpCodeAnalyst.Cli.dll" using the .NET SDK already required by MSBuild.
+      - name: Publish Standalone CLI Runner (cross-platform)
+        run: dotnet publish .\CSharpCodeAnalyst.Cli\CSharpCodeAnalyst.Cli.csproj -c Release -o publish-cli -p:SatelliteResourceLanguages=en -p:Version=$env:BUILD_VERSION -p:FileVersion=$env:BUILD_VERSION -p:AssemblyVersion=$env:BUILD_VERSION -p:PackageVersion=$env:BUILD_VERSION
+
+      - name: Zip Standalone CLI Runner
+        run: Compress-Archive -Path publish-cli/* -DestinationPath CSharpCodeAnalyst.Cli.zip
+
+      # CSharpCodeAnalyst.Linux (doxygen/clangd import on Linux): one self-contained file, see
       # Documentation/command-line-arguments.md. The zip carries no executable bit - chmod +x after unpacking.
       - name: Publish CSharpCodeAnalyst.Linux (linux-x64)
         run: dotnet publish .\CSharpCodeAnalyst.Linux\CSharpCodeAnalyst.Linux.csproj -c Release -r linux-x64 -o publish-linux-x64 -p:Version=$env:BUILD_VERSION -p:FileVersion=$env:BUILD_VERSION -p:AssemblyVersion=$env:BUILD_VERSION -p:PackageVersion=$env:BUILD_VERSION
@@ -56,7 +69,7 @@ jobs:
       # Create or update Release with fix tag "latest"
       - name: Create Latest Release
         run: |
-          gh release create latest latest-release.zip CSharpCodeAnalyst.Linux-x64.zip `
+          gh release create latest latest-release.zip CSharpCodeAnalyst.Cli.zip CSharpCodeAnalyst.Linux-x64.zip `
             --title "v${{ env.BUILD_VERSION }} (Latest)" `
             --notes "Automated build **v${{ env.BUILD_VERSION }}**
           - Build number: ${{ github.run_number }}

@@ -7,6 +7,11 @@ public static class Initializer
 {
     public static void InitializeMsBuildLocator()
     {
+        if (MSBuildLocator.IsRegistered)
+        {
+            return;
+        }
+
         // Without the MSBuildLocator the Project.Documents list is empty!
         // Referencing MSBuild packages directly and copy to output is not reliable and causes
         // hard to find problems
@@ -56,6 +61,37 @@ public static class Initializer
     /// </summary>
     private static IEnumerable<string> EnumerateMsBuildCandidates()
     {
+        var dotnetRoot = Environment.GetEnvironmentVariable("DOTNET_ROOT");
+        if (!string.IsNullOrEmpty(dotnetRoot))
+        {
+            foreach (var sdkDirectory in EnumerateVersionDirectoriesDescending(Path.Combine(dotnetRoot, "sdk")))
+            {
+                yield return sdkDirectory;
+            }
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            string[] unixSdkRoots =
+            [
+                "/usr/share/dotnet/sdk",
+                "/usr/lib/dotnet/sdk",
+                "/usr/local/share/dotnet/sdk",
+                Path.Combine(home, ".dotnet", "sdk")
+            ];
+
+            foreach (var root in unixSdkRoots)
+            {
+                foreach (var sdkDirectory in EnumerateVersionDirectoriesDescending(root))
+                {
+                    yield return sdkDirectory;
+                }
+            }
+
+            yield break;
+        }
+
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
