@@ -72,7 +72,7 @@ public class Parser(ParserConfig config, IProgress<string>? progress = null)
 
         progress?.Report("Compiling project ...");
 
-        using var workspace = MSBuildWorkspace.Create();
+        using var workspace = CreateMsBuildWorkspace();
         workspace.RegisterWorkspaceFailedHandler(WorkspaceFailedHandler);
         var project = await workspace.OpenProjectAsync(projectPath);
 
@@ -101,7 +101,7 @@ public class Parser(ParserConfig config, IProgress<string>? progress = null)
 
         progress?.Report("Compiling solution ...");
 
-        using var workspace = MSBuildWorkspace.Create();
+        using var workspace = CreateMsBuildWorkspace();
         workspace.RegisterWorkspaceFailedHandler(WorkspaceFailedHandler);
         var solution = await workspace.OpenSolutionAsync(solutionPath);
 
@@ -109,6 +109,23 @@ public class Parser(ParserConfig config, IProgress<string>? progress = null)
         Trace.TraceInformation("Compiling: " + sw.Elapsed);
 
         return await ParseSolutionInternal(solution);
+    }
+
+    /// <summary>
+    ///     Creates an <see cref="MSBuildWorkspace" /> that can also open solutions containing
+    ///     <c>net*-windows</c> projects when running on Linux or macOS (avoiding NETSDK1100).
+    /// </summary>
+    private static MSBuildWorkspace CreateMsBuildWorkspace()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return MSBuildWorkspace.Create();
+        }
+
+        return MSBuildWorkspace.Create(new Dictionary<string, string>
+        {
+            ["EnableWindowsTargeting"] = "true"
+        });
     }
 
     /// <summary>

@@ -5,10 +5,25 @@ name: Architecture guardrails
 # state of main (or any branch) against architecture.rules.txt.
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "GitHub Actions runner OS"
+        type: choice
+        default: ubuntu-latest
+        options:
+          - ubuntu-latest
+          - windows-latest
+      cli_source:
+        description: "Where to get CSharpCodeAnalyst.Cli from"
+        type: choice
+        default: branch
+        options:
+          - branch
+          - release
 
 jobs:
   validate:
-    runs-on: windows-latest
+    runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
     permissions:
       security-events: write # Required to upload the SARIF report
       contents: read
@@ -26,7 +41,7 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Restore
-        run: dotnet restore CSharpCodeAnalyst.sln
+        run: dotnet restore CSharpCodeAnalyst.sln -p:EnableWindowsTargeting=true
 
       # Restore alone is not enough: MSBuildWorkspace's design-time build for the WPF
       # projects needs referenced projects' DLLs to physically exist (e.g.
@@ -34,9 +49,14 @@ jobs:
       # logs "Parser failures" for those projects but still exits 0 on an incomplete graph -
       # confirmed by reproducing it locally.
       - name: Build
-        run: dotnet build CSharpCodeAnalyst.sln --no-restore -c Debug
+        run: dotnet build CSharpCodeAnalyst.sln --no-restore -c Debug -p:EnableWindowsTargeting=true
+
+      - name: Publish C# Code Analyst CLI (from branch)
+        if: ${{ (inputs.cli_source || 'branch') == 'branch' }}
+        run: dotnet publish CSharpCodeAnalyst.Cli/CSharpCodeAnalyst.Cli.csproj -c Release -o tools/codeanalyst-cli -p:SatelliteResourceLanguages=en
 
       - name: Download C# Code Analyst CLI (latest release)
+        if: ${{ inputs.cli_source == 'release' }}
         shell: pwsh
         run: |
           $url = "https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest/download/CSharpCodeAnalyst.Cli.zip"
@@ -48,21 +68,23 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path $env:OUT_DIR | Out-Null
           $cliDll = Get-ChildItem tools/codeanalyst-cli -Filter CSharpCodeAnalyst.Cli.dll -Recurse | Select-Object -First 1
+          if (-not $cliDll) { throw "CSharpCodeAnalyst.Cli.dll not found in tools/codeanalyst-cli" }
 
+          $outDir = Join-Path $env:GITHUB_WORKSPACE $env:OUT_DIR
           $argList = @(
             $cliDll.FullName,
             "-validate",
-            "-sln:$env:GITHUB_WORKSPACE\CSharpCodeAnalyst.sln",
-            "-rules:$env:GITHUB_WORKSPACE\architecture.rules.txt",
+            "-sln:$(Join-Path $env:GITHUB_WORKSPACE 'CSharpCodeAnalyst.sln')",
+            "-rules:$(Join-Path $env:GITHUB_WORKSPACE 'architecture.rules.txt')",
             "-exclude-projects:.*Tests",
-            "-log-file:$env:GITHUB_WORKSPACE\$env:OUT_DIR\validation-log.txt",
-            "-out:$env:GITHUB_WORKSPACE\$env:OUT_DIR\validation-result.txt",
+            "-log-file:$(Join-Path $outDir 'validation-log.txt')",
+            "-out:$(Join-Path $outDir 'validation-result.txt')",
             # SARIF is what turns findings into annotations on the pull request. -source-root
             # is the directory the paths inside the report are made relative to, which for a
             # checkout is always the workspace - without it, absolute runner paths would match
             # no file in the repository and the alerts would be dropped silently.
             "-source-root:$env:GITHUB_WORKSPACE",
-            "-sarif:$env:GITHUB_WORKSPACE\$env:OUT_DIR\architecture.sarif"
+            "-sarif:$(Join-Path $outDir 'architecture.sarif')"
           )
 
           & dotnet @argList

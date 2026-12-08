@@ -97,10 +97,14 @@ public sealed class XamlFileLocator : IDisposable
     /// </summary>
     private IReadOnlyList<string> FromProjectFile(string projectFilePath)
     {
-        // Evaluated without global properties. The XAML item groups are not written per configuration in
-        // any project we have seen, and guessing the configuration Roslyn used would be worse than not
-        // setting one.
-        var collection = (ProjectCollection)(_collection ??= new ProjectCollection());
+        // Evaluated without configuration properties; on non-Windows hosts enable Windows targeting
+        // so net*-windows project files still evaluate instead of failing with NETSDK1100.
+        var collection = (ProjectCollection)(_collection ??= OperatingSystem.IsWindows()
+            ? new ProjectCollection()
+            : new ProjectCollection(new Dictionary<string, string>
+            {
+                ["EnableWindowsTargeting"] = "true"
+            }));
         var project = collection.LoadProject(projectFilePath);
 
         return project.AllEvaluatedItems
