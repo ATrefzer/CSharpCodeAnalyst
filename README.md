@@ -53,7 +53,7 @@ for the details.
 
 ## Download & Quick Start
 
-1. Download the latest release from the [Releases page](https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest) (`latest-release.zip` for Windows desktop + bundled `CSharpCodeAnalyst.Cli.exe`, or `CSharpCodeAnalyst.Cli.zip` for standalone cross-platform CI use)
+1. Download the latest release from the [Releases page](https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest) (`CSharpCodeAnalyst-win-x64.zip` for Windows desktop + bundled `CSharpCodeAnalyst.Cli.exe`, or `CSharpCodeAnalyst.Cli.zip` for standalone cross-platform CI use)
 2. Extract the zip and run `CSharpCodeAnalyst.exe`
 3. Go to **Home → Import → Import Visual Studio solution**
 

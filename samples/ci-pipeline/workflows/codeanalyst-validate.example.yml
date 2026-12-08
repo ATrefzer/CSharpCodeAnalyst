@@ -96,7 +96,7 @@ jobs:
           path: ${{ env.OUT_DIR }}/
 
       - name: Upload SARIF results
-        if: always()
+        if: success()
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: ${{ env.OUT_DIR }}/architecture.sarif

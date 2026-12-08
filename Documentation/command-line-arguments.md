@@ -3,7 +3,7 @@
 Validation of a C# solution against an architectural rules file is performed by **`CSharpCodeAnalyst.Cli`**, a dedicated cross-platform console runner (Windows, Linux, macOS).
 
 It ships in two ways:
-- **Included in `latest-release.zip` (Windows):** `CSharpCodeAnalyst.Cli.exe` sits directly next to `CSharpCodeAnalyst.exe` and shares its Roslyn and `CodeGraph` assemblies (no duplicated DLLs).
+- **Included in `CSharpCodeAnalyst-win-x64.zip` (Windows):** `CSharpCodeAnalyst.Cli.exe` sits directly next to `CSharpCodeAnalyst.exe` and shares its Roslyn and `CodeGraph` assemblies (no duplicated DLLs).
 - **Standalone `CSharpCodeAnalyst.Cli.zip` (Windows, Linux, macOS):** a compact, UI-free package without WPF or WebView2. Because Roslyn's `MSBuildWorkspace` requires an installed .NET SDK on the machine anyway, the standalone package is framework-dependent and runs identically on every OS via `dotnet CSharpCodeAnalyst.Cli.dll ...`.
 
 | Argument                  | Required | Description                                                                                             |

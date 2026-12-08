@@ -39,7 +39,7 @@ jobs:
         run: dotnet publish .\CSharpCodeAnalyst.Cli\CSharpCodeAnalyst.Cli.csproj -c Release -r win-x64 -o publish --self-contained false -p:PublishSingleFile=false -p:SatelliteResourceLanguages=en -p:Version=$env:BUILD_VERSION -p:FileVersion=$env:BUILD_VERSION -p:AssemblyVersion=$env:BUILD_VERSION -p:PackageVersion=$env:BUILD_VERSION
 
       - name: Zip Release
-        run: Compress-Archive -Path publish/* -DestinationPath latest-release.zip
+        run: Compress-Archive -Path publish/* -DestinationPath CSharpCodeAnalyst-win-x64.zip
 
       # Standalone cross-platform CLI runner (framework-dependent, no RID): runs on Windows, Linux,
       # and macOS via "dotnet CSharpCodeAnalyst.Cli.dll" using the .NET SDK already required by MSBuild.
@@ -69,7 +69,7 @@ jobs:
       # Create or update Release with fix tag "latest"
       - name: Create Latest Release
         run: |
-          gh release create latest latest-release.zip CSharpCodeAnalyst.Cli.zip CSharpCodeAnalyst.Linux-x64.zip `
+          gh release create latest CSharpCodeAnalyst-win-x64.zip CSharpCodeAnalyst.Cli.zip CSharpCodeAnalyst.Linux-x64.zip `
             --title "v${{ env.BUILD_VERSION }} (Latest)" `
             --notes "Automated build **v${{ env.BUILD_VERSION }}**
           - Build number: ${{ github.run_number }}
