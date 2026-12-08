@@ -9,16 +9,21 @@ on:
   # Manually trigger release
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
     env:
       BUILD_VERSION: 1.0.${{ github.run_number }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
       - name: Setup .NET
-        uses: actions/setup-dotnet@v5
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: 10.0.x
       - name: Restore dependencies
@@ -56,6 +61,14 @@ jobs:
 
       - name: Zip CSharpCodeAnalyst.Linux (linux-x64)
         run: Compress-Archive -Path publish-linux-x64/* -DestinationPath CSharpCodeAnalyst.Linux-x64.zip
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with:
+          subject-path: |
+            CSharpCodeAnalyst-win-x64.zip
+            CSharpCodeAnalyst.Cli.zip
+            CSharpCodeAnalyst.Linux-x64.zip
 
       # Delete existing "latest"-Release & Tag
       - name: Delete existing "latest" release if present

@@ -21,6 +21,9 @@ on:
           - branch
           - release
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ${{ inputs.runner || 'ubuntu-latest' }}
@@ -33,10 +36,10 @@ jobs:
     env:
       OUT_DIR: artifacts/codeanalyst
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: "10.0.x"
 
@@ -110,14 +113,14 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: architecture-validation
           path: ${{ env.OUT_DIR }}/
 
       - name: Upload SARIF results
         if: success()
-        uses: github/codeql-action/upload-sarif@v4
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           sarif_file: ${{ env.OUT_DIR }}/architecture.sarif
           category: architecture-guardrails
