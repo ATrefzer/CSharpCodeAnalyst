@@ -36,11 +36,11 @@
             dotnet list package (with include-transitive flag)
           Update this version when upgrading Microsoft.Build.Locator or related packages.
         -->
-        <PackageReference Include="Microsoft.Build.Framework" Version="18.7.1">
+        <PackageReference Include="Microsoft.Build.Framework" Version="18.12.2">
             <ExcludeAssets>runtime</ExcludeAssets>
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
-        <PackageReference Include="Microsoft.NET.StringTools" Version="18.7.1">
+        <PackageReference Include="Microsoft.NET.StringTools" Version="18.12.2">
             <ExcludeAssets>runtime</ExcludeAssets>
             <IncludeAssets>compile</IncludeAssets>
             <PrivateAssets>all</PrivateAssets>
