@@ -73,12 +73,9 @@ jobs:
           $outDir = Join-Path $env:GITHUB_WORKSPACE $env:OUT_DIR
           $argList = @(
             $cliDll.FullName,
-            "-validate",
             "-sln:$(Join-Path $env:GITHUB_WORKSPACE 'CSharpCodeAnalyst.sln')",
             "-rules:$(Join-Path $env:GITHUB_WORKSPACE 'architecture.rules.txt')",
             "-exclude-projects:.*Tests",
-            "-log-file:$(Join-Path $outDir 'validation-log.txt')",
-            "-out:$(Join-Path $outDir 'validation-result.txt')",
             # SARIF is what turns findings into annotations on the pull request. -source-root
             # is the directory the paths inside the report are made relative to, which for a
             # checkout is always the workspace - without it, absolute runner paths would match
@@ -87,12 +84,13 @@ jobs:
             "-sarif:$(Join-Path $outDir 'architecture.sarif')"
           )
 
-          & dotnet @argList
+          # Report goes to stdout (captured via Tee-Object into the artifact file while staying
+          # visible in the CI log); progress and errors go to stderr. $LASTEXITCODE stays dotnet's.
+          & dotnet @argList | Tee-Object -FilePath (Join-Path $outDir 'validation-result.txt')
 
-          # -validate exit codes: 0 = clean, 1 = violations, 2 = validation failed
-          # (load/parse error).
+          # Exit codes: 0 = clean, 1 = violations, 2 = validation failed (load/parse error).
           $code = $LASTEXITCODE
-          Write-Host "CSharpCodeAnalyst.Cli -validate exit code: $code"
+          Write-Host "CSharpCodeAnalyst.Cli exit code: $code"
 
           # Only a broken analysis fails the run. Violations are the finding, not a failure of
           # this workflow: they are uploaded as code scanning alerts, and that list is the signal

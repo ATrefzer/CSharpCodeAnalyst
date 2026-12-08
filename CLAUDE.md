@@ -4,8 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Platform & Runtime
 
-- Windows-only WPF application (`CSharpCodeAnalyst.csproj` targets `net10.0-windows`, `OutputType=WinExe`). Building / running on Linux/macOS is not supported.
-- Requires **.NET 10 SDK** (build) and the **.NET 10 Runtime** plus **MSBuild** from a Visual Studio or .NET SDK install (the parser loads solutions through `MSBuildWorkspace`).
+- Desktop app (`CSharpCodeAnalyst.csproj`) is a Windows-only WPF application (`net10.0-windows`, `OutputType=WinExe`).
+- Core libraries (`CodeGraph`, `CodeParser`, `ArchitecturalRules`, `Common`, `Importers.Doxygen`, `Importers.Clangd`, `Mcp`) and both console tools (`CSharpCodeAnalyst.Cli`, `CSharpCodeAnalyst.Linux`) target plain **`net10.0`** and run on Windows, Linux, and macOS.
+- Requires **.NET 10 SDK** (build and MSBuild for `MSBuildWorkspace`) and on Windows the **.NET 10 Desktop Runtime** for the WPF application. Building the solution on Linux works with `-p:EnableWindowsTargeting=true` (used by `.github/workflows/architecture-check.yml`).
 - Line endings: the repo is full of Windows-native WPF assets; do not reformat or convert CRLFs.
 
 ## Common commands
@@ -27,23 +28,31 @@ dotnet test --configuration Release
 dotnet test Tests/Tests.csproj --filter "FullyQualifiedName~CyclesApprovalTests"
 dotnet test Tests/Tests.csproj --filter "FullyQualifiedName=CodeParserTests.ApprovalTests.CyclesApprovalTests.MethodName"
 
-# Publish the WPF app (framework-dependent, win-x64, same flags as the release pipeline)
+# Publish the Windows desktop release + bundled CLI runner into one folder (no duplicate DLLs)
 dotnet publish .\CSharpCodeAnalyst\CSharpCodeAnalyst.csproj -c Release -r win-x64 -o publish `
   --self-contained false -p:PublishSingleFile=false -p:SatelliteResourceLanguages=en
+dotnet publish .\CSharpCodeAnalyst.Cli\CSharpCodeAnalyst.Cli.csproj -c Release -r win-x64 -o publish `
+  --self-contained false -p:PublishSingleFile=false -p:SatelliteResourceLanguages=en
 
-# Publish CSharpCodeAnalyst.Linux (doxygen import on Linux) as one self-contained, trimmed file
+# Publish standalone cross-platform CSharpCodeAnalyst.Cli (framework-dependent, no RID)
+dotnet publish .\CSharpCodeAnalyst.Cli\CSharpCodeAnalyst.Cli.csproj -c Release -o publish-cli `
+  -p:SatelliteResourceLanguages=en
+
+# Publish CSharpCodeAnalyst.Linux (doxygen/clangd import on Linux) as one self-contained, trimmed file
 dotnet publish .\CSharpCodeAnalyst.Linux\CSharpCodeAnalyst.Linux.csproj -c Release -r linux-x64 -o publish-linux
 ```
 
-Command-line (headless) validation mode — triggered when more than one CLI arg is passed, so `App.OnStartup` skips the UI and exits with a status code:
+Command-line (headless) validation is handled by the dedicated console runner `CSharpCodeAnalyst.Cli` (`OutputType=Exe`, cross-platform — report on `stdout`, progress/errors on `stderr`, `-validate` optional):
 
 ```
-CSharpCodeAnalyst.exe -validate -sln:<path.sln> -rules:<path.txt> [-log-console] [-log-file:<file>] [-out:<file>]
+CSharpCodeAnalyst.Cli.exe -sln:<path.sln> -rules:<path.txt> [-sarif:<file>] [-source-root:<dir>] [-quiet]
+# Or cross-platform (Linux / macOS / Windows) with the standalone package:
+dotnet CSharpCodeAnalyst.Cli.dll -sln:<path.sln> -rules:<path.txt> ...
 ```
 
 Exit codes: `0` = clean, `1` = violations, `2` = validation failed. See `Documentation/command-line-arguments.md`.
 
-Debug shortcut: passing a single arg `-load:<project.json>` auto-loads a saved project after the UI starts (see `App.LoadProjectFileFromCommandLineAsync`).
+Debug shortcut on the desktop app: passing `-load:<project.json>` to `CSharpCodeAnalyst.exe` auto-loads a saved project after the UI starts (see `App.LoadProjectFileFromCommandLineAsync`).
 
 ## Solution layout
 
@@ -51,7 +60,9 @@ The projects wired together in `CSharpCodeAnalyst.sln` (the load-bearing ones):
 
 - **`CodeGraph/`** — pure, UI-free domain model. Contains the `CodeElement` / `Relationship` / `CodeGraph` graph types (`Graph/`), graph algorithms (`Algorithms/Cycles`, `Algorithms/Metrics`, `Algorithms/Partitioning`), exporters (`Export/` — DGML, DSI, PlantUML, JSON), and `Exploration/CodeGraphExplorer` (traversal queries used from the UI context menus). No WPF dependencies — reference this project from tests and tools.
 - **`CodeParser/`** — Roslyn front-end that turns an `.sln` or `.csproj` into a `CodeGraph`. Entry point: `Parser.ParseAsync(path)`. Works in **two passes**: `HierarchyAnalyzer` finds code elements and parent/child links, then `RelationshipAnalyzer.AnalyzeRelationships` walks method and lambda bodies to build relationships (parallel by default; pass `maxDegreeOfParallelism: 1` for a single-threaded debug run). `Initializer.InitializeMsBuildLocator()` **must** be called once before any parse (both `App.StartUi` and the test fixture `Init` do this).
-- **`CSharpCodeAnalyst/`** — WPF front-end. Organized by feature under `Features/` (`CycleGroups`, `Graph`, `Tree`, `AdvancedSearch`, `Analyzers/ArchitecturalRules`, `Analyzers/EventRegistration`, `Ai`, `Import`, `Export`, `Metrics`, `Partitions`, `Refactoring`, `Gallery`, `Help`, `Info`). Cross-cutting infrastructure lives in `Shared/` (messaging, notifications, data grid, search, filter, WPF helpers). `Configuration/` holds `AppSettings` (from `appsettings.json`), `UserPreferences` (persisted to `userSettings.json`), and `AiCredentialStorage`. Persistence of saved projects is in `Persistence/` (JSON, with DTOs under `Dto/`).
+- **`CSharpCodeAnalyst.ArchitecturalRules/`** — UI-free architectural rules engine, plain `net10.0`, referencing only `CodeGraph`. Contains `RuleParser`, `RuleEngine`, `Rules/`, `PatternMatcher`, `BaselineGenerator`, `RuleCleaner`, `AssemblyRuleGenerator`, `ViolationsFormatter`, and `Sarif/` (SARIF 2.1.0 formatter). Shared by the desktop app (`Features/ArchitecturalRules/`) and `CSharpCodeAnalyst.Cli`.
+- **`CSharpCodeAnalyst.Cli/`** — cross-platform console runner (`net10.0`, `OutputType=Exe`) for headless `-validate` (Windows, Linux, macOS). References `CodeGraph`, `CodeParser`, and `ArchitecturalRules` with zero extra NuGet packages (reads optional `appsettings.json` directly via `System.Text.Json`). Because Roslyn's `MSBuildWorkspace` and `Microsoft.Build.Locator` require real DLLs on disk and an installed .NET SDK, it is published framework-dependent (never single-file): bundled right beside `CSharpCodeAnalyst.exe` in `latest-release.zip` (sharing all Roslyn/`CodeGraph` DLLs, adding ~240 KB; locally copied by `CopyCliHostFilesToOutput` in `CSharpCodeAnalyst.csproj`), and also shipped as a standalone portable `CSharpCodeAnalyst.Cli.zip`.
+- **`CSharpCodeAnalyst/`** — WPF front-end. Organized by feature under `Features/` (`ArchitecturalRules`, `CycleGroups`, `Graph`, `Tree`, `AdvancedSearch`, `Analyzers`, `Ai`, `Import`, `Export`, `Metrics`, `Partitions`, `Refactoring`, `Gallery`, `Help`, `Info`, `DsmMatrix`, `CodePreview`, `Mcp`). Cross-cutting infrastructure lives in `Shared/` (messaging, notifications, data grid, search, filter, WPF helpers including `Shared/UI/LineNumberGutter.cs`). `Configuration/` holds `AppSettings` (from `appsettings.json`), `UserPreferences` (persisted to `userSettings.json`), and `AiCredentialStorage`. Persistence of saved projects is in `Persistence/` (JSON, with DTOs under `Dto/`).
 - **`CSharpCodeAnalyst.Importers/`** — every import except the C# solution: doxygen (C++/Python/Java), clangd YAML (C++), Dart/Flutter, jdeps (Java, from bytecode) and the plain text format. UI-free apart from each importer's own configuration dialog; references only `CodeGraph` and `AnalyzerSdk`, never the Roslyn parser. See **Importers (how to add one)** below.
 - **`CSharpCodeAnalyst.Importers.Doxygen/`** — the doxygen import without its dialog, plain `net10.0`: `DoxygenRunner` (writes the Doxyfile, starts doxygen) and `DoxygenXmlConverter`. Same namespace as the dialog and `IImporter` wrapper in `CSharpCodeAnalyst.Importers/Doxygen/`, which reference it. References only `CodeGraph` and `Common`. Nothing that needs a dialog or `AnalyzerSdk` goes in here — it exists so that `CSharpCodeAnalyst.Linux` can run the import.
 - **`CSharpCodeAnalyst.Importers.Clangd/`** — the clangd YAML import without its dialog, plain `net10.0`, zero third-party packages: streaming two-pass `ClangdYamlReader` and `ClangdYamlConverter`. Same namespace as the dialog and `IImporter` wrapper in `CSharpCodeAnalyst.Importers/Clangd/`, shared with `CSharpCodeAnalyst.Linux`. References only `CodeGraph`.
@@ -70,7 +81,7 @@ The projects wired together in `CSharpCodeAnalyst.sln` (the load-bearing ones):
 ## Architectural notes worth knowing before editing
 
 ### MSBuild runtime trap (`Directory.Build.props`)
-Every project inherits a `Microsoft.Build.Framework` `PackageReference` with `ExcludeAssets="runtime"`. This is load-bearing: `Microsoft.Build.Locator` loads MSBuild from the installed SDK at runtime, and copying the NuGet-provided MSBuild DLLs into `bin/` causes `RPC_E_CALL_REJECTED` and other loader failures. When upgrading Roslyn / MSBuild packages, keep the exclusion in place and bump the version comment in `Directory.Build.props` to match the transitive version from `Microsoft.Build.Locator`.
+Every project inherits `Microsoft.Build.Framework` and `Microsoft.NET.StringTools` `PackageReference`s with `ExcludeAssets="runtime"` (plus compile-time-only `Microsoft.Build` in `CodeParser`). This is load-bearing: `Microsoft.Build.Locator` loads MSBuild from the installed SDK at runtime, and copying the NuGet-provided MSBuild DLLs into `bin/` causes `RPC_E_CALL_REJECTED` and other loader failures. Keep all three `Microsoft.Build*` / `Microsoft.NET.StringTools` packages on a **`net10.0`-compatible version** matching Roslyn's transitive `Microsoft.Build.Framework` requirement (e.g. `18.7.1` for Roslyn `5.12.0` — newer `18.12+` builds target `net11.0`/`net472` only and trigger `NU1701` restore warnings that `MSBuildWorkspace` surfaces as parser failures). Also avoid per-project `<PackageReference Update="Microsoft.Build.Framework">` overrides; keep the version central in `Directory.Build.props`.
 
 ### Parser: two passes, then global-namespace fixup
 `Parser.ParseSolutionInternal` runs `HierarchyAnalyzer` → `RelationshipAnalyzer` → `InsertGlobalNamespaceIfUsed`. The global-namespace insertion normalizes assemblies that contain types directly at the root (e.g. test assemblies with generated `Main`) so that cycle detection always has a shared ancestor above `Namespace` rather than at `Assembly`. Preserve this invariant if you touch the post-processing.
@@ -100,7 +111,7 @@ The UI is not built on a DI container. `App.StartUi` wires up singletons manuall
 The ~200-element soft limit (`AppSettings.WarningCodeElementLimit`) still applies; Cytoscape's canvas-based renderer handles it comfortably with `fcose` or `dagre` layouts.
 
 ### Analyzers (how to add one)
-Analyzers are the boxes under the **Analyzers** ribbon button. Each implements `IAnalyzer` (`CSharpCodeAnalyst.AnalyzerSdk/Contracts/IAnalyzer.cs`): `Id` / `Name` / `Description`, an `Analyze(CodeGraph)` that does the work, plus `GetPersistentData` / `SetPersistentData` / `IsDirty` / `DataChanged` (return `null` / no-op / `false` for a stateless analyzer — only the Architectural Rules analyzer actually persists). They live in `CSharpCodeAnalyst.Analyzers/<Feature>/` with the presentation VMs under `<Feature>/Presentation/`. The pure algorithm belongs one layer down in `CSharpCodeAnalyst.CodeGraph/Algorithms/Metrics/` (UI-free, unit-tested directly).
+Analyzers are the boxes under the **Analyzers** ribbon button. Each implements `IAnalyzer` (`CSharpCodeAnalyst.AnalyzerSdk/Contracts/IAnalyzer.cs`): `Id` / `Name` / `Description`, an `Analyze(CodeGraph)` that does the work, plus `GetPersistentData` / `SetPersistentData` / `IsDirty` / `DataChanged` (return `null` / no-op / `false` for a stateless analyzer). Architectural Rules is no longer an `IAnalyzer` — it has its own ribbon button, `CSharpCodeAnalyst.ArchitecturalRules` assembly, and `Features/ArchitecturalRules/` workspace tab. Remaining analyzers live in `CSharpCodeAnalyst.Analyzers/<Feature>/` with the presentation VMs under `<Feature>/Presentation/`. The pure algorithm belongs one layer down in `CSharpCodeAnalyst.CodeGraph/Algorithms/Metrics/` (UI-free, unit-tested directly).
 
 Data flow, end to end:
 1. **Algorithm** in `CodeGraph/Algorithms/...` takes the `CodeGraph` and returns a plain result object. Type-level analyses lift relationships to the containing type, deduplicate, and exclude `IsExternal` nodes (see `TypeDependencyAnalysis` / `SystemMetricsAnalysis` as the reference); reuse `Type.IsDependency()` to decide which edges count.
@@ -114,11 +125,11 @@ Data flow, end to end:
 
 ### Architectural rules (how to add one)
 
-Rules live in `CSharpCodeAnalyst.Analyzers/ArchitecturalRules/Rules/` under a two-level hierarchy. `DependencyRule` constrains relationships between code elements (`DENY` / `RESTRICT` / `ISOLATE` / `ALLOW`) and its violation is a set of relationships. `MetricRule` constrains a measured value; it splits into `SystemMetricRule` (one value for the whole graph, `Measure(SystemMetrics)`, violation carries that value) and `CodeElementMetricRule` (one value per element, `Measure(element, MetricStore)` returning `null` for "not applicable", violation carries the offending elements). Rules are immutable value objects parsed from one line of text — never give them a graph or a `MetricStore`; those belong to the run and are passed to `RuleEngine.Execute`.
+Rules live in `CSharpCodeAnalyst.ArchitecturalRules/Rules/` under a two-level hierarchy. `DependencyRule` constrains relationships between code elements (`DENY` / `RESTRICT` / `ISOLATE` / `ALLOW`) and its violation is a set of relationships. `MetricRule` constrains a measured value; it splits into `SystemMetricRule` (one value for the whole graph, `Measure(SystemMetrics)`, violation carries that value) and `CodeElementMetricRule` (one value per element, `Measure(element, MetricStore)` returning `null` for "not applicable", violation carries the offending elements). Rules are immutable value objects parsed from one line of text — never give them a graph or a `MetricStore`; those belong to the run and are passed to `RuleEngine.Execute`.
 
 A new **metric** rule costs exactly two things: a class deriving from the right base, and one entry in `RuleParser.MetricRuleFactories`. The parser has a single regex for the whole family (`KEYWORD = value`, or `KEYWORD: Pattern = value` for element rules), so it needs no change. The base class supplies the range check via `MinThreshold` / `MaxThreshold`, the floating-point tolerance in `IsViolated`, and the baseline rewrite via `CreateBaselineThreshold` / `CreateRuleText`. Implement `Keyword`, the bounds, `Measure`, `FormatValue` (the value *with* its unit) and `CreateDescription`. Thresholds are expressed in the rule's own unit (percent, lines) — convert from the metric's internal representation exactly once, inside `Measure`. When writing a threshold back (baseline), round **up**, otherwise the rule you just wrote is violated again.
 
-Then wire up the edges: `RuleEngine.Execute` for the evaluation, `RuleViolationViewModel` for the table row and detail lines, `ViolationsFormatter` for the CLI output, `RuleCleaner` if the rule can be dead, `BaselineGenerator.RelaxMetricRules` if it can be baselined, and strings in `Resources/Strings.resx` **plus** its hand-maintained `Strings.Designer.cs`. Document the rule in the "Supported rules" tables of `README.md`. `MaxCyclicityRule` and `MaxLinesRule` are the reference implementations of the two kinds.
+Then wire up the edges: `RuleEngine.Execute` for the evaluation, `CSharpCodeAnalyst/Features/ArchitecturalRules/RuleViolationViewModel.cs` for the UI violation card and detail lines, `ViolationsFormatter` and `SarifFormatter` for CLI/SARIF output, `RuleCleaner` if the rule can be dead, `BaselineGenerator.RelaxSystemMetricRules` if it can be baselined, and strings in `CSharpCodeAnalyst.ArchitecturalRules/Resources/Strings.resx` (engine/formatter) or `CSharpCodeAnalyst/Resources/Strings.resx` (UI) **plus** their `Strings.Designer.cs`. Document the rule in `Documentation/architectural-rules.md`. `MaxCyclicityRule` and `MaxLinesRule` are the reference implementations of the two kinds.
 
 ### Importers (how to add one)
 Every import except the C# solution lives in **`CSharpCodeAnalyst.Importers/`** (one assembly, one folder per source: `Doxygen/`, `Dart/`, `Jdeps/`, `PlainText/` — the same shape `CSharpCodeAnalyst.Analyzers` has). The doxygen runner/converter are the exception: they live in their own project `CSharpCodeAnalyst.Importers.Doxygen/` so `CSharpCodeAnalyst.Linux` can use them; `Importers/Doxygen/` keeps only the dialog and the `IImporter` wrapper. If another importer should become available on Linux, give its UI-free part its own `CSharpCodeAnalyst.Importers.<Source>` project the same way. External tools are started through `CSharpCodeAnalyst.Common.Processes.ProcessRunner`. How the doxygen converter works pass by pass, and why, is in `Documentation/Doxygen/doxygen-import-tutorial.md` — keep it in sync when the C++ mapping changes. An importer implements `Contracts/IImporter.cs`: `Id` / `Name` / `Description`, `IsAvailable(out reason)` for the external prerequisite, and `ImportAsync(IImportContext)` returning a `ParseResult` — or `null` when the user cancelled, which is not an error.

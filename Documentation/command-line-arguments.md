@@ -8,36 +8,39 @@ It ships in two ways:
 
 | Argument                  | Required | Description                                                                                             |
 | ------------------------- | :------- | ------------------------------------------------------------------------------------------------------- |
-| -validate                 | yes      | Run the validation against a rule file.                                                                 |
-| -sln:<file>               | yes      | Path to the C# solution file to validate.                                                               |
+| -sln:<file>               | yes      | Path to the C# solution (`.sln` / `.slnx`) or project (`.csproj`) to validate.                          |
 | -rules:<file>             | yes      | Path to the text file containing the rules to check.                                                    |
-| -out:<file>               | no       | Validation result is written to the given file, as readable text.                                       |
-| -sarif:<file>             | no       | Validation result is *additionally* written to the given file as SARIF 2.1.0. See below.                |
+| -sarif:<file>             | no       | Also write the validation result as SARIF 2.1.0 to this file. See below.                                |
 | -source-root:<dir>        | no       | The directory the code was checked out into. Only affects `-sarif`. Defaults to the solution directory. |
-| -log-file:<file>          | no       | Program output is also written to the given file.                                                       |
-| -log-console              | no       | Accepted for backwards compatibility; console output is written to stdout by default.                   |
-| -quiet                    | no       | Suppress normal stdout output (errors are still written to stderr).                                     |
+| -quiet                    | no       | Suppress progress/info messages on `stderr` (report still goes to `stdout`, errors to `stderr`).        |
 | -exclude-projects:<regex> | no       | Semicolon-separated regexes of project names to exclude (overrides `appsettings.json` if present).      |
 | -include-external[:bool]  | no       | Include external framework/NuGet types in the graph (overrides `appsettings.json` if present).          |
+| -validate                 | no       | Optional (validation is the default command when omitted).                                              |
 | -help                     | no       | Show the usage.                                                                                         |
 
-`-out`, `-sarif` and `-log-file` create the directory of the given path if it does not exist, so a CI script can point them straight into a fresh artifacts folder without a preceding `mkdir`.
+`-sarif` creates the directory of the given path if it does not exist, so a CI script can point it straight into a fresh artifacts folder without a preceding `mkdir`.
+
+## Streams (`stdout` vs. `stderr`)
+
+`CSharpCodeAnalyst.Cli` separates data from diagnostics:
+- **`stdout`** receives **only** the readable validation report. Redirect with `> result.txt` to save a clean report file, or pipe through `tee` / `Tee-Object` to both see it in CI logs and save it.
+- **`stderr`** receives progress, parser diagnostics, warnings, and errors (suppress info/progress lines with `-quiet`, or redirect with `2> run.log`).
 
 ## Examples
 
 Windows (using `CSharpCodeAnalyst.Cli.exe` from the desktop release):
 
 ```powershell
-CSharpCodeAnalyst.Cli.exe -validate -sln:d:\Repositories\MyApp\MyApp.sln -rules:d:\rules.txt -out:d:\analysis-result.txt
+CSharpCodeAnalyst.Cli.exe -sln:d:\Repositories\MyApp\MyApp.sln -rules:d:\rules.txt > d:\analysis-result.txt
 ```
 
 Linux / macOS / Windows (using the standalone `CSharpCodeAnalyst.Cli.zip`):
 
 ```bash
-dotnet CSharpCodeAnalyst.Cli.dll -validate -sln:./MyApp.sln -rules:./architecture.rules.txt -sarif:./artifacts/architecture.sarif
+dotnet CSharpCodeAnalyst.Cli.dll -sln:./MyApp.sln -rules:./architecture.rules.txt -sarif:./artifacts/architecture.sarif
 ```
 
-> **Linux note:** Pure `net10.0` / ASP.NET / class-library solutions validate directly on Linux (`ubuntu-latest`) as long as the .NET SDK is installed and the solution has been restored/built. Solutions containing `net10.0-windows` / WPF projects still require a Windows runner for full MSBuild evaluation.
+> **Linux / macOS note:** Pure `net10.0` / ASP.NET / class-library solutions validate directly on Linux (`ubuntu-latest`) or macOS as long as the .NET SDK is installed and the solution has been restored/built. On non-Windows hosts, `CSharpCodeAnalyst.Cli` also passes `EnableWindowsTargeting=true` to MSBuild automatically, so SDK-style solutions containing `net10.0-windows` / WPF projects can often be validated on Linux as well once restored and built with `-p:EnableWindowsTargeting=true`.
 
 ## Generating the command line
 
@@ -61,8 +64,8 @@ The Architectural Rules view has a **Command line** button (clipboard icon) that
 
 `-sarif:<file>` writes the same result as a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
 log, the format CI systems read to turn findings into annotations on a pull request. It does not
-replace `-out`: both can be used in the same run, and the text output stays the readable one for
-the CI log.
+replace `stdout`: the readable text report is still printed to `stdout` for the CI log while SARIF
+is written to the file in the same single run.
 
 What ends up in the file:
 
@@ -102,7 +105,6 @@ passed, and no consumer will match it.
   continue-on-error: true
   run: |
     dotnet "${{ github.workspace }}/tool/CSharpCodeAnalyst.Cli.dll" \
-      -validate \
       -sln:"${{ github.workspace }}/src/MySolution.sln" \
       -rules:"${{ github.workspace }}/architecture.rules.txt" \
       -source-root:"${{ github.workspace }}" \
@@ -143,7 +145,7 @@ dotnet publish .\CSharpCodeAnalyst.Linux\CSharpCodeAnalyst.Linux.csproj -c Relea
 
 Any other runtime identifier works as well (`linux-arm64`, `osx-arm64`, `win-x64`). The project switches on self-contained, single file and trimming as soon as a runtime identifier is given; the result is a single file of roughly 18 MB.
 
-> Unlike the C# import, this tool contains neither Roslyn nor MSBuild. That is what makes the single file possible: Roslyn's `MSBuildWorkspace` and `Microsoft.Build.Locator` look for files next to their DLLs, which do not exist inside a single-file bundle. The C# solution import is therefore not available in this tool.
+> Unlike the C# import, this tool contains neither Roslyn nor MSBuild. That is what makes the single file possible: Roslyn's `MSBuildWorkspace` and `Microsoft.Build.Locator` look for files next to their DLLs, which do not exist inside a single-file bundle. The C# solution import is therefore not available in this tool — to validate C# solutions on Linux, use **`CSharpCodeAnalyst.Cli`** above instead.
 
 ### Running `-doxygen`
 

@@ -549,7 +549,7 @@ public sealed class ArchitecturalRulesViewModel : ITabViewModel
     {
         var rulesArg = string.IsNullOrEmpty(RulesFilePath) ? RulesPathPlaceholder : RulesFilePath;
         var commandLine =
-            $"CSharpCodeAnalyst.Cli.exe -validate -sln:\"{SolutionPathPlaceholder}\" -rules:\"{rulesArg}\"";
+            $"CSharpCodeAnalyst.Cli.exe -sln:\"{SolutionPathPlaceholder}\" -rules:\"{rulesArg}\"";
 
         try
         {

@@ -19,7 +19,9 @@ internal sealed record SolutionParseOutput(
     string WarningsText);
 
 /// <summary>
-///     Validates a C# solution against an architectural rules file and writes text and/or SARIF output.
+///     Validates a C# solution against an architectural rules file.
+///     Follows standard CLI stream separation: the readable report goes to <c>stdout</c>, while
+///     progress, diagnostics, warnings, and errors go to <c>stderr</c>.
 /// </summary>
 internal sealed class ValidateCommand
 {
@@ -48,21 +50,19 @@ internal sealed class ValidateCommand
 
     public async Task<int> ExecuteAsync()
     {
-        using var log = LogSink.Create(_output, _error, _options.Quiet, _options.LogFile);
-
-        log.WriteInfo("Verify architectural rules.");
-        log.WriteInfo($"Solution file: {_options.SolutionFile}");
-        log.WriteInfo($"Rules file: {_options.RulesFile}");
+        WriteInfo("Verify architectural rules.");
+        WriteInfo($"Solution file: {_options.SolutionFile}");
+        WriteInfo($"Rules file: {_options.RulesFile}");
 
         if (!File.Exists(_options.SolutionFile))
         {
-            log.WriteError("Solution file not found.");
+            _error.WriteLine("Solution file not found.");
             return CommandLine.Failure;
         }
 
         if (!File.Exists(_options.RulesFile))
         {
-            log.WriteError("Rules file not found.");
+            _error.WriteLine("Rules file not found.");
             return CommandLine.Failure;
         }
 
@@ -73,46 +73,49 @@ internal sealed class ValidateCommand
         var settings = ResolveSettings();
 
         SolutionParseOutput parsed;
-        using (log.CaptureTrace())
+        using (CaptureTrace())
         {
             parsed = await _parseSolution(_options.SolutionFile, settings).ConfigureAwait(false);
         }
 
         if (!string.IsNullOrEmpty(parsed.FailuresText))
         {
-            log.WriteError("Parser failures:");
-            log.WriteError(parsed.FailuresText);
+            _error.WriteLine("Parser failures:");
+            _error.WriteLine(parsed.FailuresText);
         }
 
         if (!string.IsNullOrEmpty(parsed.WarningsText))
         {
-            log.WriteInfo("Parser warnings:");
-            log.WriteInfo(parsed.WarningsText);
+            WriteInfo("Parser warnings:");
+            WriteInfo(parsed.WarningsText);
         }
 
         if (parsed.HasFailures)
         {
-            log.WriteInfo($"Warning: {ParserFailuresWarning}");
+            _error.WriteLine($"Warning: {ParserFailuresWarning}");
         }
 
         var analysisResult = RuleEngine.Execute(rules, parsed.Graph, parsed.Metrics);
         var formatted = ViolationsFormatter.Format(parsed.Graph, analysisResult);
 
-        if (!string.IsNullOrEmpty(_options.OutFile))
-        {
-            EnsureDirectoryExists(_options.OutFile);
-            await File.WriteAllTextAsync(_options.OutFile, formatted, Encoding.UTF8).ConfigureAwait(false);
-        }
+        // Report goes cleanly to stdout so "> result.txt" or "| tee result.txt" captures only the report.
+        _output.WriteLine(formatted);
 
-        log.WriteLine(formatted);
-
-        await WriteSarifAsync(parsed.Graph, analysisResult, parsed.HasFailures, log).ConfigureAwait(false);
+        await WriteSarifAsync(parsed.Graph, analysisResult, parsed.HasFailures).ConfigureAwait(false);
 
         var exitCode = analysisResult.Violations.Count == 0
             ? CommandLine.Success
             : CommandLine.ViolationsFound;
-        log.WriteInfo($"Analysis complete. Result code: {exitCode}");
+        WriteInfo($"Analysis complete. Result code: {exitCode}");
         return exitCode;
+    }
+
+    private void WriteInfo(string message)
+    {
+        if (!_options.Quiet)
+        {
+            _error.WriteLine(message);
+        }
     }
 
     private CliSettings ResolveSettings()
@@ -128,8 +131,7 @@ internal sealed class ValidateCommand
     private async Task WriteSarifAsync(
         CodeGraph.Graph.CodeGraph graph,
         RuleAnalysisResult analysisResult,
-        bool hasParserFailures,
-        LogSink log)
+        bool hasParserFailures)
     {
         if (string.IsNullOrEmpty(_options.SarifFile))
         {
@@ -152,7 +154,7 @@ internal sealed class ValidateCommand
         EnsureDirectoryExists(_options.SarifFile);
         await File.WriteAllTextAsync(_options.SarifFile, sarif, new UTF8Encoding(false)).ConfigureAwait(false);
 
-        log.WriteInfo($"SARIF report written to: {_options.SarifFile}");
+        WriteInfo($"SARIF report written to: {_options.SarifFile}");
     }
 
     private static async Task<SolutionParseOutput> ParseSolutionWithRoslynAsync(string solutionPath, CliSettings settings)
@@ -191,101 +193,38 @@ internal sealed class ValidateCommand
         }
     }
 
-    /// <summary>
-    ///     Mirrors output to stdout/stderr (unless quiet) and an optional log file, and temporarily
-    ///     forwards <see cref="Trace" /> messages emitted by <c>CodeParser</c>.
-    /// </summary>
-    private sealed class LogSink : IDisposable
+    private IDisposable CaptureTrace()
     {
-        private readonly TextWriter _output;
-        private readonly TextWriter _error;
-        private readonly bool _quiet;
-        private readonly StreamWriter? _fileWriter;
+        var listener = new InfoTraceListener(this);
+        Trace.Listeners.Add(listener);
+        return new TraceRegistration(listener);
+    }
 
-        private LogSink(TextWriter output, TextWriter error, bool quiet, StreamWriter? fileWriter)
+    private sealed class InfoTraceListener(ValidateCommand owner) : TraceListener
+    {
+        public override void Write(string? message)
         {
-            _output = output;
-            _error = error;
-            _quiet = quiet;
-            _fileWriter = fileWriter;
-        }
-
-        public static LogSink Create(TextWriter output, TextWriter error, bool quiet, string? logFile)
-        {
-            StreamWriter? fileWriter = null;
-            if (!string.IsNullOrEmpty(logFile))
+            if (!string.IsNullOrEmpty(message) && !owner._options.Quiet)
             {
-                try
-                {
-                    EnsureDirectoryExists(logFile);
-                    fileWriter = new StreamWriter(logFile, append: false, Encoding.UTF8) { AutoFlush = true };
-                }
-                catch (Exception ex)
-                {
-                    // Losing the log file must not abort a validation that would otherwise run.
-                    error.WriteLine($"Warning: Could not open log file '{logFile}': {ex.Message}");
-                }
+                owner._error.Write(message);
             }
-
-            return new LogSink(output, error, quiet, fileWriter);
         }
 
-        public void WriteInfo(string message) => WriteLine(message);
-
-        public void WriteLine(string message)
+        public override void WriteLine(string? message)
         {
-            if (!_quiet)
+            if (message is not null)
             {
-                _output.WriteLine(message);
+                owner.WriteInfo(message);
             }
-
-            _fileWriter?.WriteLine(message);
         }
+    }
 
-        public void WriteError(string message)
-        {
-            _error.WriteLine(message);
-            _fileWriter?.WriteLine(message);
-        }
-
-        public IDisposable CaptureTrace()
-        {
-            var listener = new SinkTraceListener(this);
-            Trace.Listeners.Add(listener);
-            return new TraceRegistration(listener);
-        }
-
+    private sealed class TraceRegistration(TraceListener listener) : IDisposable
+    {
         public void Dispose()
         {
-            _fileWriter?.Dispose();
-        }
-
-        private sealed class SinkTraceListener(LogSink sink) : TraceListener
-        {
-            public override void Write(string? message)
-            {
-                if (!string.IsNullOrEmpty(message))
-                {
-                    sink.WriteLine(message);
-                }
-            }
-
-            public override void WriteLine(string? message)
-            {
-                if (message is not null)
-                {
-                    sink.WriteLine(message);
-                }
-            }
-        }
-
-        private sealed class TraceRegistration(TraceListener listener) : IDisposable
-        {
-            public void Dispose()
-            {
-                Trace.Listeners.Remove(listener);
-                listener.Dispose();
-            }
+            Trace.Listeners.Remove(listener);
+            listener.Dispose();
         }
     }
 }

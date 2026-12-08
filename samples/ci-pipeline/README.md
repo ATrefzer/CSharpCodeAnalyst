@@ -6,7 +6,7 @@ Copy what you need into your product repo. Nothing here is required for day-to-d
 
 1. Write `architecture.rules.txt` (see [`rules/example-layer.rules.txt`](rules/example-layer.rules.txt)).
 2. Drop [`workflows/codeanalyst-validate.example.yml`](workflows/codeanalyst-validate.example.yml) into your `.github/workflows/` and edit every line marked `# EDIT ME` in it (your solution path, rules path, default branch name).
-3. On a **Windows** runner with the **.NET 10 Desktop** runtime, the job restores, builds, downloads a release, runs `-validate`, and uploads both `validation-result.txt` and the SARIF report.
+3. On a **Linux, Windows, or macOS** runner with the **.NET 10 SDK**, the job restores, builds, downloads `CSharpCodeAnalyst.Cli.zip`, runs `-validate`, and uploads both `validation-result.txt` and the SARIF report.
 
 Or call the composite action from this repository (after you vendor or reference it). Three
 things it deliberately leaves to your own workflow, same as step 2 above:
@@ -23,13 +23,13 @@ things it deliberately leaves to your own workflow, same as step 2 above:
 ```yaml
 jobs:
   validate:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest # Also works on windows-latest and macos-latest
     permissions:
       security-events: write # Required to upload the SARIF report
       contents: read
     steps:
       - run: dotnet restore MyApp.sln            # EDIT ME - your solution's path
-      - run: dotnet build MyApp.sln --no-restore # EDIT ME - your solution's path
+      - run: dotnet build MyApp.sln --no-restore # EDIT ME - add -p:EnableWindowsTargeting=true on Linux if your solution includes WPF/Windows projects
 
       - id: codeanalyst
         uses: ./samples/ci-pipeline/action
@@ -74,7 +74,7 @@ check in branch protection. If you would rather fail the job itself, set the act
 
 ## Multi-source hub (optional)
 
-These scripts predate the SARIF export and read the **text** output of `-out`. They stay for
+These scripts predate the SARIF export and read the **text** report captured from `stdout`. They stay for
 setups that already depend on them; for anything new, read the SARIF file instead.
 
 ```text
@@ -95,10 +95,10 @@ Schema: [`schema/edge.schema.json`](schema/edge.schema.json).
 
 | Piece | Notes |
 |-------|--------|
-| Windows x64 runner | Code Analyst is `net10.0-windows` |
-| .NET 10 Desktop runtime | Headless still loads MSBuildWorkspace / desktop bits |
-| SDK on runner | Needed so MSBuildLocator can load your solution |
-| Python 3.10+ | Only if you use the parse/merge scripts |
+| Linux, Windows, or macOS runner | `CSharpCodeAnalyst.Cli` targets plain `net10.0` (`ubuntu-latest` is fastest/cheapest) |
+| .NET 10 SDK on runner | Runs `dotnet CSharpCodeAnalyst.Cli.dll` and provides MSBuild for `MSBuildLocator` |
+| `-p:EnableWindowsTargeting=true` | Only needed on Linux/macOS when restoring/building solutions that include `net10.0-windows` / WPF projects (`CSharpCodeAnalyst.Cli` sets it automatically for Roslyn) |
+| Python 3.10+ | Only if you use the legacy parse/merge scripts |
 
 ## Honesty bar
 

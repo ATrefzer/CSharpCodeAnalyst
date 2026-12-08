@@ -1,29 +1,24 @@
 namespace CSharpCodeAnalyst.Cli;
 
 /// <summary>
-///     Validated options for the <c>-validate</c> command.
+///     Validated options for architectural rule validation.
 /// </summary>
 internal sealed record ValidateOptions(
     string SolutionFile,
     string RulesFile,
-    string? OutFile,
     string? SarifFile,
     string? SourceRoot,
-    string? LogFile,
     bool Quiet,
     string? ProjectExcludeFilter,
     bool? IncludeExternalCode)
 {
     private static readonly HashSet<string> KnownKeys = new(StringComparer.OrdinalIgnoreCase)
     {
-        "validate",
+        "validate", // Optional: validation is the default command when omitted.
         "sln",
         "rules",
-        "out",
         "sarif",
         "source-root",
-        "log-file",
-        "log-console", // Accepted for backwards compatibility; stdout is enabled by default.
         "quiet",
         "exclude-projects",
         "include-external",
@@ -58,12 +53,6 @@ internal sealed record ValidateOptions(
             return false;
         }
 
-        if (arguments.Has("out") && arguments.Get("out") is null)
-        {
-            problem = "Argument -out requires a file path (-out:<file>).";
-            return false;
-        }
-
         if (arguments.Has("sarif") && arguments.Get("sarif") is null)
         {
             problem = "Argument -sarif requires a file path (-sarif:<file>).";
@@ -73,12 +62,6 @@ internal sealed record ValidateOptions(
         if (arguments.Has("source-root") && arguments.Get("source-root") is null)
         {
             problem = "Argument -source-root requires a directory path (-source-root:<dir>).";
-            return false;
-        }
-
-        if (arguments.Has("log-file") && arguments.Get("log-file") is null)
-        {
-            problem = "Argument -log-file requires a file path (-log-file:<file>).";
             return false;
         }
 
@@ -109,10 +92,8 @@ internal sealed record ValidateOptions(
         options = new ValidateOptions(
             SolutionFile: sln,
             RulesFile: rules,
-            OutFile: arguments.Get("out"),
             SarifFile: arguments.Get("sarif"),
             SourceRoot: arguments.Get("source-root"),
-            LogFile: arguments.Get("log-file"),
             Quiet: arguments.Has("quiet"),
             ProjectExcludeFilter: excludeFilter,
             IncludeExternalCode: includeExternal);

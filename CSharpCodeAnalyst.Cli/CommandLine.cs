@@ -19,23 +19,24 @@ internal static class CommandLine
                                 CSharpCodeAnalyst.Cli - architectural rules validator for C# solutions
 
                                 Usage:
-                                  CSharpCodeAnalyst.Cli -validate -sln:<solution_file> -rules:<rules_file> [options]
+                                  CSharpCodeAnalyst.Cli -sln:<file> -rules:<file> [options]
 
-                                Options:
-                                  -validate                   Validate a C# solution against architectural rules. Required.
-                                  -sln:<file>                 Path to the C# solution file (.sln). Required.
-                                  -rules:<file>               Path to the architectural rules text file. Required.
-                                  -out:<file>                 Write readable validation results to this file.
-                                  -sarif:<file>               Write validation results as SARIF 2.1.0 to this file.
+                                Required:
+                                  -sln:<file>                 Solution (.sln / .slnx) or project (.csproj) to validate.
+                                  -rules:<file>               Path to the architectural rules text file.
+
+                                Output (report goes to stdout; progress and errors go to stderr):
+                                  -sarif:<file>               Also write the report as SARIF 2.1.0 to this file.
                                   -source-root:<dir>          Repository checkout root for relative paths in -sarif.
                                                               Defaults to the solution directory.
-                                  -log-file:<file>            Write log and validation output to this file.
-                                  -log-console                Accepted for compatibility (stdout is on by default).
-                                  -quiet                      Suppress normal stdout output (errors still go to stderr).
+                                  -quiet                      Suppress progress/info messages on stderr.
+
+                                Parser options (override appsettings.json if present):
                                   -exclude-projects:<regex>   Semicolon-separated regexes of projects to exclude.
-                                                              Overrides appsettings.json if present.
                                   -include-external[:bool]    Include external framework/NuGet types in the graph.
-                                                              Overrides appsettings.json if present.
+
+                                General:
+                                  -validate                   Optional (validation is the default command).
                                   -help                       Show this text.
 
                                 Exit codes:
@@ -75,11 +76,6 @@ internal static class CommandLine
         {
             output.WriteLine(Usage);
             return args.Length == 0 ? Failure : Success;
-        }
-
-        if (!arguments.Has("validate"))
-        {
-            return Fail(error, "No command given. Use -validate.");
         }
 
         if (!ValidateOptions.TryParse(arguments, out var options, out var problem))

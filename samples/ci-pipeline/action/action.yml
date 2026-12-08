@@ -1,11 +1,12 @@
 name: csharp-code-analyst-validate
 description: >
   Download the C# Code Analyst CLI release and run headless -validate on a solution.
-  Works on Windows, Linux, and macOS runners (any runner with the .NET SDK installed;
-  WPF solutions still require Windows runners). Writes raw + parsed results to output-dir
-  when requested (does not upload them as a GitHub Actions artifact, and does not upload
-  the SARIF report either - add your own upload-artifact / upload-sarif steps for that,
-  see samples/ci-pipeline/README.md).
+  Works on Linux, Windows, and macOS runners (any runner with the .NET 10 SDK installed;
+  for solutions containing WPF/Windows projects on Linux, restore/build with
+  -p:EnableWindowsTargeting=true first). Writes raw + parsed results to output-dir when
+  requested (does not upload them as a GitHub Actions artifact, and does not upload the
+  SARIF report either - add your own upload-artifact / upload-sarif steps for that, see
+  samples/ci-pipeline/README.md).
 
 inputs:
   solution:
@@ -75,7 +76,6 @@ runs:
       shell: pwsh
       run: |
         $out = Join-Path "${{ inputs.output-dir }}" "validation-result.txt"
-        $log = Join-Path "${{ inputs.output-dir }}" "validation-log.txt"
         $sarif = Join-Path "${{ inputs.output-dir }}" "architecture.sarif"
 
         # The paths inside the SARIF report have to be relative to the checkout, or the
@@ -95,13 +95,10 @@ runs:
         }
 
         & dotnet $env:CODEANALYST_CLI_DLL `
-          "-validate" `
           "-sln:$sln" `
           "-rules:$rules" `
-          "-log-file:$log" `
-          "-out:$out" `
           "-source-root:$sourceRoot" `
-          "-sarif:$sarif"
+          "-sarif:$sarif" | Tee-Object -FilePath $out
 
         # -validate exit codes: 0 = clean, 1 = violations, 2 = validation failed (load/parse error).
         $code = $LASTEXITCODE

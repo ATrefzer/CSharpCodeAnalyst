@@ -65,7 +65,7 @@ public class ValidateCommandTests
         var error = new StringWriter();
 
         var code = await CommandLine.RunAsync(
-            ["-validate", "-sln:a.sln", "-rules:r.txt", "-bogus:123"],
+            ["-sln:a.sln", "-rules:r.txt", "-bogus:123"],
             output,
             error);
 
@@ -85,7 +85,7 @@ public class ValidateCommandTests
         var error = new StringWriter();
 
         var code = await CommandLine.RunAsync(
-            ["-validate", $"-sln:{Path.Combine(_tempDir, "missing.sln")}", $"-rules:{rulesPath}"],
+            [$"-sln:{Path.Combine(_tempDir, "missing.sln")}", $"-rules:{rulesPath}"],
             output,
             error,
             (_, _) =>
@@ -113,7 +113,7 @@ public class ValidateCommandTests
         var error = new StringWriter();
 
         var code = await CommandLine.RunAsync(
-            ["-validate", $"-sln:{slnPath}", $"-rules:{rulesPath}"],
+            [$"-sln:{slnPath}", $"-rules:{rulesPath}"],
             output,
             error,
             (_, _) =>
@@ -132,11 +132,10 @@ public class ValidateCommandTests
     }
 
     [Test]
-    public async Task CleanValidation_Returns0_AndWritesOutAndSarif()
+    public async Task CleanValidation_WithoutValidateFlag_WritesReportToStdoutAndProgressToStderr()
     {
         var slnPath = WriteFile("app.sln", "");
         var rulesPath = WriteFile("rules.txt", "DENY MyApp.Business.** -> MyApp.Data.**");
-        var outPath = Path.Combine(_tempDir, "out", "result.txt");
         var sarifPath = Path.Combine(_tempDir, "out", "report.sarif");
 
         var graph = new TestCodeGraph();
@@ -150,13 +149,10 @@ public class ValidateCommandTests
 
         var code = await CommandLine.RunAsync(
             [
-                "-validate",
                 $"-sln:{slnPath}",
                 $"-rules:{rulesPath}",
-                $"-out:{outPath}",
                 $"-sarif:{sarifPath}",
-                $"-source-root:{_tempDir}",
-                "-log-console"
+                $"-source-root:{_tempDir}"
             ],
             output,
             error,
@@ -166,10 +162,10 @@ public class ValidateCommandTests
         Assert.Multiple(() =>
         {
             Assert.That(code, Is.EqualTo(CommandLine.Success));
-            Assert.That(File.Exists(outPath), Is.True);
-            Assert.That(File.ReadAllText(outPath), Does.Contain("No rule violations found."));
+            Assert.That(output.ToString(), Does.Contain("No rule violations found."));
+            Assert.That(output.ToString(), Does.Not.Contain("Verify architectural rules."), "Progress belongs on stderr, not stdout");
+            Assert.That(error.ToString(), Does.Contain("Verify architectural rules."));
             Assert.That(File.Exists(sarifPath), Is.True);
-            Assert.That(error.ToString(), Is.Empty);
         });
 
         using var sarif = JsonDocument.Parse(await File.ReadAllTextAsync(sarifPath));
@@ -177,13 +173,11 @@ public class ValidateCommandTests
     }
 
     [Test]
-    public async Task ViolationsFound_Returns1_WritesSarif_AndRespectsQuietAndLogFile()
+    public async Task ViolationsFound_AcceptsOptionalValidateFlag_AndQuietSuppressesStderrProgressOnly()
     {
         var slnPath = WriteFile("app.sln", "");
         var rulesPath = WriteFile("rules.txt", "DENY MyApp.Business.** -> MyApp.Data.**");
-        var outPath = Path.Combine(_tempDir, "result.txt");
         var sarifPath = Path.Combine(_tempDir, "report.sarif");
-        var logPath = Path.Combine(_tempDir, "logs", "run.log");
 
         var graph = new TestCodeGraph();
         var business = graph.CreateNamespace("MyApp.Business");
@@ -203,10 +197,8 @@ public class ValidateCommandTests
                 "-validate",
                 $"-sln:{slnPath}",
                 $"-rules:{rulesPath}",
-                $"-out:{outPath}",
                 $"-sarif:{sarifPath}",
                 $"-source-root:{_tempDir}",
-                $"-log-file:{logPath}",
                 "-quiet"
             ],
             output,
@@ -217,10 +209,9 @@ public class ValidateCommandTests
         Assert.Multiple(() =>
         {
             Assert.That(code, Is.EqualTo(CommandLine.ViolationsFound));
-            Assert.That(output.ToString(), Is.Empty, "-quiet should suppress stdout");
-            Assert.That(File.Exists(logPath), Is.True);
-            Assert.That(File.ReadAllText(logPath), Does.Contain("OrderLogic"));
-            Assert.That(File.ReadAllText(outPath), Does.Contain("OrderRepo"));
+            Assert.That(output.ToString(), Does.Contain("OrderLogic"), "Report must still go to stdout under -quiet");
+            Assert.That(output.ToString(), Does.Contain("OrderRepo"));
+            Assert.That(error.ToString(), Is.Empty, "-quiet should suppress progress/info on stderr");
         });
 
         using var sarif = JsonDocument.Parse(await File.ReadAllTextAsync(sarifPath));
@@ -245,7 +236,7 @@ public class ValidateCommandTests
 
         CliSettings? capturedFromFile = null;
         await CommandLine.RunAsync(
-            ["-validate", $"-sln:{slnPath}", $"-rules:{rulesPath}"],
+            [$"-sln:{slnPath}", $"-rules:{rulesPath}"],
             new StringWriter(),
             new StringWriter(),
             (_, settings) =>
@@ -257,7 +248,7 @@ public class ValidateCommandTests
 
         CliSettings? capturedOverridden = null;
         await CommandLine.RunAsync(
-            ["-validate", $"-sln:{slnPath}", $"-rules:{rulesPath}", "-exclude-projects:.*Specs", "-include-external:false"],
+            [$"-sln:{slnPath}", $"-rules:{rulesPath}", "-exclude-projects:.*Specs", "-include-external:false"],
             new StringWriter(),
             new StringWriter(),
             (_, settings) =>
