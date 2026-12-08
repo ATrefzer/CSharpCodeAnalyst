@@ -3,7 +3,7 @@
 Parse C# Code Analyst headless validation text into multi-source pipeline edges.
 
 Input is produced by:
-  CSharpCodeAnalyst.exe -validate -sln:... -rules:... -out:validation-result.txt
+  CSharpCodeAnalyst.Cli -sln:... -rules:... > validation-result.txt
 
 Output:
   - JSONL edges (one per line) matching samples/ci-pipeline/schema/edge.schema.json
@@ -207,7 +207,7 @@ def write_jsonl(path: Path, rows: Iterable[dict[str, Any]]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--input", required=True, help="validation-result.txt from -out:")
+    p.add_argument("--input", required=True, help="validation-result.txt captured from CLI stdout")
     p.add_argument("--edges-out", required=True, help="JSONL edge output path")
     p.add_argument("--handoff-out", required=True, help="handoff summary JSON path")
     args = p.parse_args(argv)

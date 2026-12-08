@@ -37,9 +37,14 @@ This desktop app helps you explore, understand, and manage large C# codebases, e
 
 ## Requirements
 
+**Desktop application (`CSharpCodeAnalyst.exe`):**
 - **Windows** (x64)
-- **.NET 10 Runtime** (to run the application)
+- **.NET 10 Desktop Runtime** (to run the WPF application)
 - **.NET SDK or Visual Studio** (provides MSBuild to load your solution)
+
+**Command-line architectural rules runner (`CSharpCodeAnalyst.Cli`):**
+- **Windows, Linux, or macOS**
+- **.NET 10 SDK** (runs the CLI and provides MSBuild to load your solution)
 
 The solution you analyze must load with the **.NET SDK's MSBuild**. SDK-style projects work out of
 the box; some legacy .NET Framework projects (notably old-style WPF) may fail to load even though
@@ -48,7 +53,7 @@ for the details.
 
 ## Download & Quick Start
 
-1. Download the latest release from the [Releases page](https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest)
+1. Download the latest release from the [Releases page](https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest) (`latest-release.zip` for Windows desktop + bundled `CSharpCodeAnalyst.Cli.exe`, or `CSharpCodeAnalyst.Cli.zip` for standalone cross-platform CI use)
 2. Extract the zip and run `CSharpCodeAnalyst.exe`
 3. Go to **Home → Import → Import Visual Studio solution**
 
@@ -199,23 +204,23 @@ See [plain-text-graph-format.md](Documentation/plain-text-graph-format.md) for t
 
 ## Validate architectural rules
 
-Codebases tend to decay over time if no one monitors the boundaries. With **Architectural Rules**, you can define strict guardrails in a simple text file and automatically verify them in the UI or fail your build in a CI pipeline.
+Codebases tend to decay over time if no one monitors the boundaries. With **Architectural Rules**, you can define strict guardrails in a simple text file and automatically verify them in the UI or in your CI pipeline.
 
 For example, you can enforce clean layering or isolate specific components:
 
 ```text
-# Prevent the UI layer from bypassing the business layer
-DENY *.UI.* -> *.Data.*
+// Prevent the UI layer from bypassing the business layer
+DENY MyApp.UI.** -> MyApp.Data.**
 
-# Ensure domain logic has zero external dependencies
-ISOLATE *.Domain.*
+// Ensure domain logic has zero outgoing dependencies
+ISOLATE MyApp.Domain.**
 ```
-Click **Rules** in the ribbon to configure and test your rules interactively, or run them headless in CI to catch architectural drift on every pull request.
+Click **Rules** in the ribbon to configure and test your rules interactively, or run them headless on **Windows, Linux, or macOS** using `CSharpCodeAnalyst.Cli` (with optional SARIF 2.1.0 output for GitHub code scanning) to catch architectural drift on every pull request.
 
 ![](Documentation/Images/rule-configuration.png)
 
 - [Architectural Rules](Documentation/architectural-rules.md) – supported rule types, wildcards, and metric thresholds
-- [Command-line arguments](Documentation/command-line-arguments.md) – headless execution for build pipelines
+- [Command-line arguments](Documentation/command-line-arguments.md) – cross-platform `CSharpCodeAnalyst.Cli` runner & SARIF output
 - [GitHub Actions CI example](samples/ci-pipeline/README.md) – ready-to-use workflow sample
 
 ---

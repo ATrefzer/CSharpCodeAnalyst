@@ -1,5 +1,5 @@
 # Copy to your repo as .github/workflows/codeanalyst-validate.yml and edit paths.
-# Requires a Windows runner (.NET 10 Desktop runtime + SDK for MSBuildLocator).
+# Works on Linux (ubuntu-latest), Windows (windows-latest), and macOS with the .NET 10 SDK.
 #
 # (!) Replace every path below marked "EDIT ME" with your own before use.
 name: Architecture guardrails (C# Code Analyst)
@@ -11,7 +11,7 @@ on:
 
 jobs:
   validate:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     permissions:
       security-events: write # Required to upload the SARIF report
       contents: read
@@ -28,6 +28,7 @@ jobs:
         with:
           dotnet-version: "10.0.x"
 
+      # Add -p:EnableWindowsTargeting=true on Linux/macOS if your solution includes WPF / net*-windows projects.
       - name: Restore (helps MSBuild load multi-project solutions)
         run: dotnet restore MyApp.sln # EDIT ME - your solution's path
 
@@ -36,51 +37,40 @@ jobs:
       - name: Build
         run: dotnet build MyApp.sln --no-restore # EDIT ME - your solution's path
 
-      - name: Download C# Code Analyst
+      - name: Download C# Code Analyst CLI
         shell: pwsh
         run: |
-          $url = "https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest/download/latest-release.zip"
-          Invoke-WebRequest $url -OutFile codeanalyst.zip
-          Expand-Archive codeanalyst.zip -DestinationPath tools/codeanalyst -Force
+          $url = "https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest/download/CSharpCodeAnalyst.Cli.zip"
+          Invoke-WebRequest $url -OutFile codeanalyst-cli.zip
+          Expand-Archive codeanalyst-cli.zip -DestinationPath tools/codeanalyst-cli -Force
 
       - name: Validate architecture
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path $env:OUT_DIR | Out-Null
-          $exe = Get-ChildItem tools/codeanalyst -Filter CSharpCodeAnalyst.exe -Recurse | Select-Object -First 1
+          $cliDll = Get-ChildItem tools/codeanalyst-cli -Filter CSharpCodeAnalyst.Cli.dll -Recurse | Select-Object -First 1
+          if (-not $cliDll) { throw "CSharpCodeAnalyst.Cli.dll not found in release zip" }
 
+          $outDir = Join-Path $env:GITHUB_WORKSPACE $env:OUT_DIR
           $argList = @(
-            "-validate",
-            "-sln:$env:GITHUB_WORKSPACE\MyApp.sln",                    # EDIT ME - your solution's path
-            "-rules:$env:GITHUB_WORKSPACE\architecture.rules.txt",     # EDIT ME - your rules file's path
-            "-log-console",
-            "-log-file:$env:GITHUB_WORKSPACE\$env:OUT_DIR\validation-log.txt",
-            "-out:$env:GITHUB_WORKSPACE\$env:OUT_DIR\validation-result.txt",
+            $cliDll.FullName,
+            "-sln:$(Join-Path $env:GITHUB_WORKSPACE 'MyApp.sln')",                    # EDIT ME - your solution's path
+            "-rules:$(Join-Path $env:GITHUB_WORKSPACE 'architecture.rules.txt')",     # EDIT ME - your rules file's path
             # SARIF is what turns findings into code scanning alerts. -source-root is the
             # directory the paths inside the report are made relative to, which for a checkout
             # is always the workspace - without it, absolute runner paths would match no file
             # in the repository and the alerts would be dropped silently.
             "-source-root:$env:GITHUB_WORKSPACE",
-            "-sarif:$env:GITHUB_WORKSPACE\$env:OUT_DIR\architecture.sarif"
+            "-sarif:$(Join-Path $outDir 'architecture.sarif')"
           )
 
-          # CSharpCodeAnalyst.exe is a WinExe (GUI subsystem). The plain `& $exe args` call
-          # operator does not reliably wait or propagate the exit code when no console is
-          # attached (the normal case on a CI runner). Start-Process -Wait -PassThru is the
-          # reliable way to invoke it headlessly.
-          $proc = Start-Process -FilePath $exe.FullName -ArgumentList $argList -WorkingDirectory $exe.DirectoryName -NoNewWindow -Wait -PassThru `
-            -RedirectStandardOutput "$env:OUT_DIR\console-stdout.txt" `
-            -RedirectStandardError "$env:OUT_DIR\console-stderr.txt"
+          # Report goes to stdout (saved via Tee-Object while staying visible in the CI log);
+          # progress and errors go to stderr. $LASTEXITCODE remains dotnet's exit code.
+          & dotnet @argList | Tee-Object -FilePath (Join-Path $outDir 'validation-result.txt')
 
-          Get-Content "$env:OUT_DIR\console-stdout.txt" | Write-Host
-          if ((Get-Item "$env:OUT_DIR\console-stderr.txt").Length -gt 0) {
-            Get-Content "$env:OUT_DIR\console-stderr.txt" | Write-Host
-          }
-
-          # -validate exit codes: 0 = clean, 1 = violations, 2 = validation failed
-          # (load/parse error).
-          $code = $proc.ExitCode
-          Write-Host "CSharpCodeAnalyst -validate exit code: $code"
+          # Exit codes: 0 = clean, 1 = violations, 2 = validation failed (load/parse error).
+          $code = $LASTEXITCODE
+          Write-Host "CSharpCodeAnalyst.Cli exit code: $code"
 
           # Only a broken analysis fails the run. Violations are the finding, not a failure of
           # this workflow: they are uploaded as code scanning alerts, and that list is the signal
@@ -95,6 +85,8 @@ jobs:
           if ($code -eq 1) {
             Write-Host "::warning::Architecture violations found - see the code scanning alerts for details."
           }
+
+          exit 0
 
       - name: Upload results
         if: always()

@@ -1,7 +1,7 @@
 using System.Text.Json;
 using CodeParserTests.Helper;
-using CSharpCodeAnalyst.Analyzers.ArchitecturalRules;
-using CSharpCodeAnalyst.Analyzers.ArchitecturalRules.Sarif;
+using CSharpCodeAnalyst.ArchitecturalRules;
+using CSharpCodeAnalyst.ArchitecturalRules.Sarif;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.CodeGraph.Metrics;
 

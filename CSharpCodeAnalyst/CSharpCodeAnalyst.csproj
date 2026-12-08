@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
@@ -154,6 +154,7 @@
     <ItemGroup>
         <ProjectReference Include="..\CSharpCodeAnalyst.AnalyzerSdk\CSharpCodeAnalyst.AnalyzerSdk.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.Analyzers\CSharpCodeAnalyst.Analyzers.csproj" />
+        <ProjectReference Include="..\CSharpCodeAnalyst.ArchitecturalRules\CSharpCodeAnalyst.ArchitecturalRules.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.CodeGraph\CSharpCodeAnalyst.CodeGraph.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.CodeParser\CSharpCodeAnalyst.CodeParser.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.History\CSharpCodeAnalyst.History.csproj" />
@@ -165,6 +166,14 @@
         <ProjectReference Include="..\ThirdParty\DsmSuite\DsmSuite.DsmViewer.Application\DsmSuite.DsmViewer.Application.csproj" />
         <ProjectReference Include="..\ThirdParty\DsmSuite\DsmSuite.DsmViewer.Model\DsmSuite.DsmViewer.Model.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.Importers\CSharpCodeAnalyst.Importers.csproj" />
+        <!-- Build-order dependency only: the CLI runner is a separate console Exe whose entry-point
+             files are copied next to CSharpCodeAnalyst.exe below so both share the Roslyn/CodeGraph
+             assemblies without duplicating them. -->
+        <ProjectReference Include="..\CSharpCodeAnalyst.Cli\CSharpCodeAnalyst.Cli.csproj">
+            <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+            <OutputItemType>None</OutputItemType>
+            <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+        </ProjectReference>
     </ItemGroup>
 
 
@@ -199,10 +208,20 @@
         </None>
     </ItemGroup>
 
-    <ItemGroup>
-        <PackageReference Update="Microsoft.Build.Framework" Version="18.12.2">
-          <PrivateAssets>all</PrivateAssets>
-          <IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
-    </ItemGroup>
+    <!-- Place the CLI runner's own entry-point files right next to CSharpCodeAnalyst.exe during local
+         builds (its managed dependencies are a strict subset of this app's dependencies, so no DLLs
+         are duplicated). Release publishing in CI runs dotnet publish for both projects into the same
+         output directory so the win-x64 apphost and manifests match the published target. -->
+    <Target Name="CopyCliHostFilesToOutput" AfterTargets="Build">
+        <PropertyGroup>
+            <_CliBuildOutputDir>..\CSharpCodeAnalyst.Cli\bin\$(Configuration)\net10.0\</_CliBuildOutputDir>
+        </PropertyGroup>
+        <ItemGroup>
+            <_CliHostFiles Include="$(_CliBuildOutputDir)CSharpCodeAnalyst.Cli.exe" Condition="Exists('$(_CliBuildOutputDir)CSharpCodeAnalyst.Cli.exe')" />
+            <_CliHostFiles Include="$(_CliBuildOutputDir)CSharpCodeAnalyst.Cli.dll" Condition="Exists('$(_CliBuildOutputDir)CSharpCodeAnalyst.Cli.dll')" />
+            <_CliHostFiles Include="$(_CliBuildOutputDir)CSharpCodeAnalyst.Cli.deps.json" Condition="Exists('$(_CliBuildOutputDir)CSharpCodeAnalyst.Cli.deps.json')" />
+            <_CliHostFiles Include="$(_CliBuildOutputDir)CSharpCodeAnalyst.Cli.runtimeconfig.json" Condition="Exists('$(_CliBuildOutputDir)CSharpCodeAnalyst.Cli.runtimeconfig.json')" />
+        </ItemGroup>
+        <Copy SourceFiles="@(_CliHostFiles)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true" />
+    </Target>
 </Project>

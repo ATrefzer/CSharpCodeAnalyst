@@ -1,29 +1,50 @@
 # Command-line arguments
 
-Validation of a C# solution against a rule file can be done via command line.
+Validation of a C# solution against an architectural rules file is performed by **`CSharpCodeAnalyst.Cli`**, a dedicated cross-platform console runner (Windows, Linux, macOS).
 
-| Argument            | Required | Description                                                                                            |
-| ------------------- | :------- | ------------------------------------------------------------------------------------------------------ |
-| -validate           | yes      | Run the validation against a rule file.                                                                |
-| -sln:<file>         | yes      | Path to the C# solution file to validate.                                                              |
-| -rules:<file>       | yes      | Path to the text file containing the rules to check.                                                   |
-| -log-console        | no       | Program output is written to the console.                                                              |
-| -log-file:<file>    | no       | Program output is written to the given file.                                                           |
-| -out:<file>         | no       | Validation result is written to the given file, as readable text.                                      |
-| -sarif:<file>       | no       | Validation result is *additionally* written to the given file as SARIF 2.1.0. See below.               |
-| -source-root:<dir>  | no       | The directory the code was checked out into. Only affects `-sarif`. Defaults to the solution directory. |
+It ships in two ways:
+- **Included in `latest-release.zip` (Windows):** `CSharpCodeAnalyst.Cli.exe` sits directly next to `CSharpCodeAnalyst.exe` and shares its Roslyn and `CodeGraph` assemblies (no duplicated DLLs).
+- **Standalone `CSharpCodeAnalyst.Cli.zip` (Windows, Linux, macOS):** a compact, UI-free package without WPF or WebView2. Because Roslyn's `MSBuildWorkspace` requires an installed .NET SDK on the machine anyway, the standalone package is framework-dependent and runs identically on every OS via `dotnet CSharpCodeAnalyst.Cli.dll ...`.
 
-`-out`, `-sarif` and `-log-file` create the directory of the given path if it does not exist, so a CI script can point them straight into a fresh artifacts folder without a preceding `mkdir`.
+| Argument                  | Required | Description                                                                                             |
+| ------------------------- | :------- | ------------------------------------------------------------------------------------------------------- |
+| -sln:<file>               | yes      | Path to the C# solution (`.sln` / `.slnx`) or project (`.csproj`) to validate.                          |
+| -rules:<file>             | yes      | Path to the text file containing the rules to check.                                                    |
+| -sarif:<file>             | no       | Also write the validation result as SARIF 2.1.0 to this file. See below.                                |
+| -source-root:<dir>        | no       | The directory the code was checked out into. Only affects `-sarif`. Defaults to the solution directory. |
+| -quiet                    | no       | Suppress progress/info messages on `stderr` (report still goes to `stdout`, errors to `stderr`).        |
+| -exclude-projects:<regex> | no       | Semicolon-separated regexes of project names to exclude (overrides `appsettings.json` if present).      |
+| -include-external[:bool]  | no       | Include external framework/NuGet types in the graph (overrides `appsettings.json` if present).          |
+| -validate                 | no       | Optional (validation is the default command when omitted).                                              |
+| -help                     | no       | Show the usage.                                                                                         |
 
-## Example
+`-sarif` creates the directory of the given path if it does not exist, so a CI script can point it straight into a fresh artifacts folder without a preceding `mkdir`.
 
+## Streams (`stdout` vs. `stderr`)
+
+`CSharpCodeAnalyst.Cli` separates data from diagnostics:
+- **`stdout`** receives **only** the readable validation report. Redirect with `> result.txt` to save a clean report file, or pipe through `tee` / `Tee-Object` to both see it in CI logs and save it.
+- **`stderr`** receives progress, parser diagnostics, warnings, and errors (suppress info/progress lines with `-quiet`, or redirect with `2> run.log`).
+
+## Examples
+
+Windows (using `CSharpCodeAnalyst.Cli.exe` from the desktop release):
+
+```powershell
+CSharpCodeAnalyst.Cli.exe -sln:d:\Repositories\MyApp\MyApp.sln -rules:d:\rules.txt > d:\analysis-result.txt
 ```
-CSharpCodeAnalyst -validate -sln:d:\Repositories\CSharpCodeAnalyst\CSharpCodeAnalyst.sln -rules:d:\rules.txt -log-console -out:d:\analysis-result.txt
+
+Linux / macOS / Windows (using the standalone `CSharpCodeAnalyst.Cli.zip`):
+
+```bash
+dotnet CSharpCodeAnalyst.Cli.dll -sln:./MyApp.sln -rules:./architecture.rules.txt -sarif:./artifacts/architecture.sarif
 ```
+
+> **Linux / macOS note:** Pure `net10.0` / ASP.NET / class-library solutions validate directly on Linux (`ubuntu-latest`) or macOS as long as the .NET SDK is installed and the solution has been restored/built. On non-Windows hosts, `CSharpCodeAnalyst.Cli` also passes `EnableWindowsTargeting=true` to MSBuild automatically, so SDK-style solutions containing `net10.0-windows` / WPF projects can often be validated on Linux as well once restored and built with `-p:EnableWindowsTargeting=true`.
 
 ## Generating the command line
 
-The Architectural Rules dialog has a **Command line** button (clipboard icon) that copies a validation command line to the clipboard.
+The Architectural Rules view has a **Command line** button (clipboard icon) that copies a validation command line to the clipboard.
 
 ## Result Code
 
@@ -33,41 +54,18 @@ The Architectural Rules dialog has a **Command line** button (clipboard icon) th
 | 1    | Violation found                   |
 | 2    | Validation failed, see log output |
 
-## Running from CI / PowerShell scripts
+## Running from CI / scripts
 
-`CSharpCodeAnalyst.exe` is a WinExe (GUI subsystem), not a console app. When there is no console attached to the calling process — the normal situation on a CI runner — invoking it with the plain `&` call operator does not reliably wait for it to finish, and `$LASTEXITCODE`
-can come back empty instead of the real result code. This can make a CI step look green even when validation actually failed or crashed.
+`CSharpCodeAnalyst.Cli` is a true console application (`OutputType=Exe`), so stdout, stderr, pipes, output redirection and exit codes (`$LASTEXITCODE` in PowerShell, `$?` in bash) work natively with no `Start-Process` wrapper.
 
-Use `Start-Process -Wait -PassThru` instead, and read the exit code from the returned process
-object rather than `$LASTEXITCODE`:
-
-```powershell
-$proc = Start-Process -FilePath "C:\path\to\CSharpCodeAnalyst.exe" -ArgumentList @(
-  "-validate",
-  "-sln:C:\path\to\MySolution.sln",
-  "-rules:C:\path\to\architecture.rules.txt",
-  "-log-console",
-  "-out:C:\path\to\validation-result.txt"
-) -NoNewWindow -Wait -PassThru `
-  -RedirectStandardOutput "stdout.txt" `
-  -RedirectStandardError "stderr.txt"
-
-Get-Content "stdout.txt" | Write-Host   # surface -log-console output in the CI log
-$code = $proc.ExitCode
-if ($code -ne 0) { exit $code }         # propagate 1 (violations) / 2 (load error) to the CI step
-```
-
-`-Wait` blocks the script until the process actually exits, instead of returning as soon as it is launched. `-PassThru` returns the `System.Diagnostics.Process` object so `.ExitCode` can be read afterwards — without it `Start-Process` returns nothing.
-
-`appsettings.json` (if present) is resolved next to `CSharpCodeAnalyst.exe`, not relative to the process's current working directory, so this works regardless of which directory the CI step happens to run from. The file is optional for headless validation; if it is missing, built-in
-defaults are used.
+`appsettings.json` (if present next to the CLI, e.g. in the desktop release folder) is resolved relative to `AppContext.BaseDirectory`, not the process's current working directory. In the standalone CLI package no `appsettings.json` is required — built-in defaults are used unless overridden via `-exclude-projects` / `-include-external`.
 
 ## SARIF output
 
 `-sarif:<file>` writes the same result as a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
 log, the format CI systems read to turn findings into annotations on a pull request. It does not
-replace `-out`: both can be used in the same run, and the text output stays the readable one for
-the CI log.
+replace `stdout`: the readable text report is still printed to `stdout` for the CI log while SARIF
+is written to the file in the same single run.
 
 What ends up in the file:
 
@@ -105,19 +103,12 @@ passed, and no consumer will match it.
 - name: Validate architecture
   id: validate
   continue-on-error: true
-  shell: pwsh
   run: |
-    $proc = Start-Process -FilePath "${{ github.workspace }}\tool\CSharpCodeAnalyst.exe" -ArgumentList @(
-      "-validate",
-      "-sln:${{ github.workspace }}\src\MySolution.sln",
-      "-rules:${{ github.workspace }}\architecture.rules.txt",
-      # Where the checkout is - decides how the source paths INSIDE the report are written.
-      "-source-root:${{ github.workspace }}",
-      # Where the report file goes. Unrelated to the above; put it wherever you like.
-      "-sarif:${{ runner.temp }}\architecture.sarif",
-      "-log-console"
-    ) -NoNewWindow -Wait -PassThru
-    exit $proc.ExitCode
+    dotnet "${{ github.workspace }}/tool/CSharpCodeAnalyst.Cli.dll" \
+      -sln:"${{ github.workspace }}/src/MySolution.sln" \
+      -rules:"${{ github.workspace }}/architecture.rules.txt" \
+      -source-root:"${{ github.workspace }}" \
+      -sarif:"${{ runner.temp }}/architecture.sarif"
 
 - name: Upload SARIF
   uses: github/codeql-action/upload-sarif@v3
@@ -154,7 +145,7 @@ dotnet publish .\CSharpCodeAnalyst.Linux\CSharpCodeAnalyst.Linux.csproj -c Relea
 
 Any other runtime identifier works as well (`linux-arm64`, `osx-arm64`, `win-x64`). The project switches on self-contained, single file and trimming as soon as a runtime identifier is given; the result is a single file of roughly 18 MB.
 
-> Unlike the C# import, this tool contains neither Roslyn nor MSBuild. That is what makes the single file possible: Roslyn's `MSBuildWorkspace` and `Microsoft.Build.Locator` look for files next to their DLLs, which do not exist inside a single-file bundle. The C# solution import is therefore not available in this tool.
+> Unlike the C# import, this tool contains neither Roslyn nor MSBuild. That is what makes the single file possible: Roslyn's `MSBuildWorkspace` and `Microsoft.Build.Locator` look for files next to their DLLs, which do not exist inside a single-file bundle. The C# solution import is therefore not available in this tool — to validate C# solutions on Linux, use **`CSharpCodeAnalyst.Cli`** above instead.
 
 ### Running `-doxygen`
 

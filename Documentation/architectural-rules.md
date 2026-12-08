@@ -123,7 +123,7 @@ NOCYCLES MyApp.Domain
 MAXLINES MyApp.Business.** = 50
 ```
 
-The result of the analysis is shown in the table output for analyzers.
+The result of the analysis is shown directly in the **Results** pane next to the rules editor, with expandable violation cards, filtering, code preview, and jump-to-source links.
 
 If a pattern does not match any code element (for example due to a typo), the rule has no effect. The analysis reports a warning for every such pattern, making silently dead rules visible.
 
@@ -145,8 +145,7 @@ Over time, after refactoring or deleting baselined elements, some rules might no
 
 ## Command-line
 
-To integrate the tool into a build pipeline, you can call it without a user interface. You can find the syntax of the command-line here:
+To integrate rule validation into a build pipeline (on Windows, Linux, or macOS), use the dedicated **`CSharpCodeAnalyst.Cli`** runner (included next to `CSharpCodeAnalyst.exe` in the desktop release, and also shipped as a standalone `CSharpCodeAnalyst.Cli.zip`). It supports readable text output as well as SARIF 2.1.0 for pull-request annotations:
 
-[Command-line arguments](command-line-arguments.md)
-
-For multi-source CI packaging and an evidence-edge merge model, see [CI + multi-source evidence pipeline](ci-and-multi-source-pipeline.md).
+- [Command-line arguments](command-line-arguments.md)
+- [GitHub Actions CI sample](../samples/ci-pipeline/README.md)

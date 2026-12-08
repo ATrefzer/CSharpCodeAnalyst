@@ -4,7 +4,6 @@ using System.Windows;
 using CSharpCodeAnalyst.AnalyzerSdk.Messages;
 using CSharpCodeAnalyst.CodeGraph.Exploration;
 using CSharpCodeAnalyst.CodeParser.Parser;
-using CSharpCodeAnalyst.CommandLine;
 using CSharpCodeAnalyst.Configuration;
 using CSharpCodeAnalyst.Features.AdvancedSearch;
 using CSharpCodeAnalyst.Persistence.Json;
@@ -32,20 +31,9 @@ public partial class App
     {
         base.OnStartup(e);
 
-        // Check if command line arguments are provided
-        if (e.Args.Length > 1)
-        {
-            // Run in command-line mode.
-            // ConsoleHelper.EnsureConsole();
-            var exitCode = await CommandLineProcessor.ProcessCommandLine(e.Args);
-            Environment.Exit(exitCode);
-            return;
-        }
-
-        // Run in UI mode
         StartUi();
 
-        // Faster debugging
+        // Faster debugging: allow opening a saved project file directly via -load:<file>.
         await LoadProjectFileFromCommandLineAsync(e);
     }
 

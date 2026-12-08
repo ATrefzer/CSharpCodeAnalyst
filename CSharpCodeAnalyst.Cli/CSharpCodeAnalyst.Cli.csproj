@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!--
+      Cross-platform headless CLI runner for architectural rule validation (Windows, Linux, macOS).
+      Because Roslyn's MSBuildWorkspace and Microsoft.Build.Locator require real DLL files on disk
+      and an installed .NET SDK on the target machine, this tool is published framework-dependent
+      (not single-file / self-contained). On Windows it ships right alongside CSharpCodeAnalyst.exe
+      sharing the same Roslyn/CodeGraph DLLs; for CI and Linux it is also published as a compact
+      standalone package.
+    -->
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net10.0</TargetFramework>
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <RootNamespace>CSharpCodeAnalyst.Cli</RootNamespace>
+        <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\CSharpCodeAnalyst.ArchitecturalRules\CSharpCodeAnalyst.ArchitecturalRules.csproj" />
+        <ProjectReference Include="..\CSharpCodeAnalyst.CodeGraph\CSharpCodeAnalyst.CodeGraph.csproj" />
+        <ProjectReference Include="..\CSharpCodeAnalyst.CodeParser\CSharpCodeAnalyst.CodeParser.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Tests" />
+    </ItemGroup>
+
+</Project>

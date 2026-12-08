@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <TargetFramework>net10.0-windows</TargetFramework>
@@ -19,13 +19,6 @@
         <Resource Include="Resources\error.png" />
         <Resource Include="Resources\clipboard_32.png" />
         <Resource Include="Resources\search_32.png" />
-    </ItemGroup>
-
-    <ItemGroup>
-        <PackageReference Update="Microsoft.Build.Framework" Version="18.12.2">
-          <PrivateAssets>all</PrivateAssets>
-          <IncludeAssets>compile; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-        </PackageReference>
     </ItemGroup>
 
 </Project>

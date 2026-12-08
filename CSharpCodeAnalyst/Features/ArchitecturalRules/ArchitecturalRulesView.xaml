@@ -4,8 +4,8 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:arch="clr-namespace:CSharpCodeAnalyst.Features.ArchitecturalRules"
-             xmlns:presentation="clr-namespace:CSharpCodeAnalyst.Analyzers.ArchitecturalRules.Presentation;assembly=CSharpCodeAnalyst.Analyzers"
-             xmlns:analyzerResources="clr-namespace:CSharpCodeAnalyst.Analyzers.Resources;assembly=CSharpCodeAnalyst.Analyzers"
+             xmlns:ui="clr-namespace:CSharpCodeAnalyst.Shared.UI"
+             xmlns:resources="clr-namespace:CSharpCodeAnalyst.Resources"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance arch:ArchitecturalRulesViewModel}"
              d:DesignHeight="640" d:DesignWidth="1100"
@@ -239,39 +239,39 @@
                     <Border Style="{StaticResource ToolbarDividerStyle}" />
 
                     <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static analyzerResources:Strings.Rules_LoadFromFile}"
+                            Content="{x:Static resources:Strings.Rules_LoadFromFile}"
                             Command="{Binding LoadFileCommand}" />
                     <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static analyzerResources:Strings.Rules_SaveToFile}"
+                            Content="{x:Static resources:Strings.Rules_SaveToFile}"
                             Command="{Binding SaveFileCommand}" />
                     <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static analyzerResources:Strings.Rules_Clear}"
+                            Content="{x:Static resources:Strings.Rules_Clear}"
                             Command="{Binding ClearCommand}" />
 
                     <Border Style="{StaticResource ToolbarDividerStyle}" />
 
                     <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static analyzerResources:Strings.Rules_Generate}"
-                            ToolTip="{x:Static analyzerResources:Strings.Rules_Generate_Tooltip}"
+                            Content="{x:Static resources:Strings.Rules_Generate}"
+                            ToolTip="{x:Static resources:Strings.Rules_Generate_Tooltip}"
                             Command="{Binding GenerateRulesCommand}" />
                     <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static analyzerResources:Strings.Rules_RemoveUnused}"
-                            ToolTip="{x:Static analyzerResources:Strings.Rules_RemoveUnused_Tooltip}"
+                            Content="{x:Static resources:Strings.Rules_RemoveUnused}"
+                            ToolTip="{x:Static resources:Strings.Rules_RemoveUnused_Tooltip}"
                             Command="{Binding RemoveUnusedRulesCommand}" />
                     <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static analyzerResources:Strings.Rules_AcceptBaseline}"
-                            ToolTip="{x:Static analyzerResources:Strings.Rules_AcceptBaseline_Tooltip}"
+                            Content="{x:Static resources:Strings.Rules_AcceptBaseline}"
+                            ToolTip="{x:Static resources:Strings.Rules_AcceptBaseline_Tooltip}"
                             Command="{Binding AcceptBaselineCommand}" />
 
                     <Border Style="{StaticResource ToolbarDividerStyle}" />
 
                     <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            ToolTip="{x:Static analyzerResources:Strings.Rules_CopyCommandLine_Tooltip}"
+                            ToolTip="{x:Static resources:Strings.Rules_CopyCommandLine_Tooltip}"
                             Command="{Binding CopyCommandLineCommand}">
                         <StackPanel Orientation="Horizontal">
                             <Image Source="/CSharpCodeAnalyst.AnalyzerSdk;component/Resources/clipboard_32.png"
                                    Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
-                            <TextBlock Text="{x:Static analyzerResources:Strings.Rules_CopyCommandLine}"
+                            <TextBlock Text="{x:Static resources:Strings.Rules_CopyCommandLine}"
                                        VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
@@ -280,7 +280,7 @@
                 <Image DockPanel.Dock="Right"
                        Style="{StaticResource InfoStyle}"
                        VerticalAlignment="Center"
-                       ToolTip="{x:Static analyzerResources:Strings.ArchitectureRules_Info}" />
+                       ToolTip="{x:Static resources:Strings.ArchitectureRules_Info}" />
             </DockPanel>
         </Border>
 
@@ -340,8 +340,8 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
 
-                    <presentation:LineNumberGutter Grid.Column="0"
-                                                   TargetTextBox="{Binding ElementName=RulesTextBox}" />
+                    <ui:LineNumberGutter Grid.Column="0"
+                                         TargetTextBox="{Binding ElementName=RulesTextBox}" />
 
                     <TextBox Grid.Column="1"
                              x:Name="RulesTextBox"
@@ -583,7 +583,7 @@
                                 Margin="24"
                                 Visibility="{Binding IsClean, Converter={StaticResource BooleanToVisibilityConverter}}">
                         <Image Source="/Resources/check.png" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center" />
-                        <TextBlock Text="{x:Static analyzerResources:Strings.Analyzer_ArchitecturalRules_NoData}"
+                        <TextBlock Text="{x:Static resources:Strings.Analyzer_ArchitecturalRules_NoData}"
                                    Foreground="#166534"
                                    FontSize="13"
                                    FontWeight="SemiBold"
@@ -626,7 +626,7 @@
                             </Style>
                         </ListBox.ItemContainerStyle>
                         <ListBox.ItemTemplate>
-                            <DataTemplate DataType="{x:Type presentation:RuleViolationViewModel}">
+                            <DataTemplate DataType="{x:Type arch:RuleViolationViewModel}">
                                 <Border Background="White"
                                         BorderBrush="#DDE2E8"
                                         BorderThickness="1"
@@ -710,7 +710,7 @@
                                                 Visibility="{Binding IsExpanded, Converter={StaticResource BooleanToVisibilityConverter}}">
                                             <ItemsControl ItemsSource="{Binding Details}">
                                                 <ItemsControl.ItemTemplate>
-                                                    <DataTemplate DataType="{x:Type presentation:ViolationDetailViewModel}">
+                                                    <DataTemplate DataType="{x:Type arch:ViolationDetailViewModel}">
                                                         <Grid Margin="0,2">
                                                             <Grid.ColumnDefinitions>
                                                                 <ColumnDefinition Width="Auto" />
@@ -722,7 +722,7 @@
                                                                     Command="{Binding DataContext.PreviewCodeCommand,
                                                                         RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                                     CommandParameter="{Binding}"
-                                                                    ToolTip="{x:Static analyzerResources:Strings.Violation_PreviewCode_Tooltip}"
+                                                                    ToolTip="{x:Static resources:Strings.Violation_PreviewCode_Tooltip}"
                                                                     Padding="3,1"
                                                                     Margin="0,0,5,0"
                                                                     VerticalAlignment="Top"
@@ -744,7 +744,7 @@
 
                                                             <TextBlock Grid.Column="1"
                                                                        Text="{Binding Description}"
-                                                                       ToolTip="{x:Static analyzerResources:Strings.Violation_OpenInEditor_Tooltip}"
+                                                                       ToolTip="{x:Static resources:Strings.Violation_OpenInEditor_Tooltip}"
                                                                        Foreground="#0066CC"
                                                                        FontSize="12"
                                                                        TextWrapping="Wrap"

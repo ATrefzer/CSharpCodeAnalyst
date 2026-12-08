@@ -1,7 +1,7 @@
 using CodeParserTests.Helper;
-using CSharpCodeAnalyst.Analyzers.ArchitecturalRules;
-using CSharpCodeAnalyst.Analyzers.ArchitecturalRules.Presentation;
-using CSharpCodeAnalyst.Analyzers.ArchitecturalRules.Rules;
+using CSharpCodeAnalyst.ArchitecturalRules;
+using CSharpCodeAnalyst.Features.ArchitecturalRules;
+using CSharpCodeAnalyst.ArchitecturalRules.Rules;
 using CSharpCodeAnalyst.AnalyzerSdk.Messages;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Shared.Messages;
