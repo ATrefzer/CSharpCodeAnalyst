@@ -93,7 +93,7 @@ Expand the tree (or zoom out on the full matrix) and look at row and column dens
 
 ### 3.2 "What is this module's *real* public interface?"
 
-Documentation and `public` keywords tell you what a module *claims* to expose. The DSM shows what the rest of the codebase *actually* uses:
+`public` modifiers define what can be called from outside; the DSM shows what actually is called:
 
 1. Expand a namespace (e.g. `CSharpCodeAnalyst.AnalyzerSdk` or `CodeParser`) to see its classes.
 2. Ignore everything inside its own diagonal block — that is internal traffic.
