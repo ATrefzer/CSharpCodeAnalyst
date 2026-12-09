@@ -6,7 +6,7 @@
 
 ## Why Use a Matrix When You Already Have a Graph?
 
-A node-and-edge graph is intuitive at 15 elements and unreadable at 500. Edges cross, layouts shift when you add one node, and it is hard to tell whether you are looking at the whole system or just a dense corner of it.
+A node-and-edge graph is intuitive at 15 elements and unreadable at 500. Edges cross, automatic layouts rearrange existing nodes whenever the graph changes (destroying your mental map), and it is hard to tell whether you are looking at the whole system or just a dense corner of it.
 
 A Dependency Structure Matrix (DSM) trades intuitive arrows for scalability. Every element gets one row and one column. There are no crossing lines, the layout is deterministic, and a codebase of a thousand types fits on a single screen.
 
@@ -87,7 +87,7 @@ Expand the tree (or zoom out on the full matrix) and look at row and column dens
 * **The foundation (full row, empty column).** Many use it, it uses nothing — e.g. `CodeGraph` (153, 1, 47, 86, 11) and `Common.Util`. **Start reading here** to understand the core domain model.
   *Watch out for dumping grounds:* a domain core like `CodeGraph` is supposed to look like this. A `Common.Util` that grew into a bin for "didn't know where to put it" is a disguised coupling amplifier. Test: expand it. If it decomposes into unrelated sub-clusters (logging, string helpers, file I/O) used by *different* consumers, it is three modules masquerading as one.
 * **The orchestrator (empty row, full column).** Uses everything, used by no one — e.g. `CSharpCodeAnalyst` (column 1: 14, 9, 9, 24, 89, 153, …). **Read this second** to see how the pieces are wired together. At the application root, this shape is expected. In the middle of domain logic, an orchestrator "service" with an empty row and full column often holds logic that belongs in the modules it calls.
-* **The interface package (thin, targeted row, nearly empty column).** `Contracts` and `AnalyzerSdk` sit here: heavy weights, but only from the specific consumers the architecture intends (`AnalyzerSdk` is used by `CSharpCodeAnalyst` with 89 and `Analyzers` with 87). The weight alone says nothing; the location says everything.
+* The **interface package** (few populated cells in its row, almost empty column). Contracts and AnalyzerSdk fit this pattern: they have high dependency counts, but only in the columns of their intended consumers (AnalyzerSdk is used by CSharpCodeAnalyst with 89 and Analyzers with 87). High numbers here are healthy because they are concentrated in the right places rather than scattered across the codebase.
 * **The god class (full row AND full column — a cross).** Used by many *and* uses many. Visually, horizontal and vertical entries cross on the diagonal. This is a **change amplifier**: the full column gives it many reasons to change, and the full row radiates every change upward to many callers. Rarely visible at the assembly level; look for it at the class level behind names like `Manager`, `Context`, `Engine`, or `Helper`.
 * **The island (empty row, empty column).** Used by nobody, uses nothing. Usually dead code, a plugin loaded via reflection (static analysis cannot see it), or an entry point the parser missed.
 
