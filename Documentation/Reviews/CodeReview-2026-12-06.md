@@ -4,27 +4,37 @@ Hier ist die gesammelte Übersicht aller noch offenen Punkte — sortiert nach *
 
 ### 1. Exploration & Funktions-Features
 1. **Notizen in der Gallery**
+   LATER
    - Freitext-Notizen pro gespeichertem Graph-Ausschnitt (`GraphSession.Notes`, in der Projekt-JSON persistiert + mehrzeiliges Feld im `GalleryEditor`), um Architektur-Erkenntnisse oder offene Fragen direkt am jeweiligen Graph festzuhalten.
 2. **Optionaler Missing-Neighbor-Indikator auf dem Canvas** *(per Option schaltbar: schnell vs. Komfort)*
+   DONE
    - Dezenter Hinweis am Knoten (z. B. `+4`), wie viele direkte Nachbarn aus dem Gesamtmodell noch nicht auf dem Canvas liegen — über einen vorab gebauten Reverse-Adjazenz-Index schnell berechenbar (`< 1 ms`) und jederzeit abschaltbar.
 3. **Ausbau der Advanced-Search-Queries**
+   LATER
    - Perspektivisch eine kleine **Query-Sprache / eigene gespeicherte Queries** direkt auf dem neuen `ICodeGraphQuery`-Fundament.
 
 ---
 
 ### 2. UI / UX & visuelles Design
 4. **Ruhige Suchfelder mit Placeholder-Text statt `LightYellow`**
+   DONE
    - Die Suchfelder in *Tree View*, *Advanced Search* und der *Graph-Suche* (`WebSearchBox`) vereinheitlichen: neutraler heller Hintergrund, dezente Borders/Fokus-Rahmen und hilfreicher Placeholder-Text (z. B. *„Filter elements (e.g. Service type:class)…“*), gebündelt in einer zentralen `Theme.xaml`.
 5. **Empty State / Startseite ohne geladenes Projekt**
+   NO, die Seite ist nicht weiß, da stehen die shortcuts.
    - Beim Start ohne Solution statt leerem weißem Canvas eine ruhige Startansicht mit Direkt-Buttons (*Import Solution…*, *Load Project…*) und klickbarer Liste der *Recent Projects*.
 6. **Visuelle Modernisierung (Vektor-Icons & .NET 10 WPF Fluent Theme)** *(größeres Design-Experiment)*
+   NO, gefällt mir so
    - Gemischte Bitmap-Icons schrittweise durch HiDPI-scharfe Vektor-Icons ersetzen und ggf. das in .NET 10 eingebaute WPF-Fluent-Theme (`ThemeMode="Light"` / `"Dark"` / `"System"`) testen (dabei Zusammenspiel mit `RibbonWindow` prüfen).
 7. **Canvas-Steuerung weiter straffen** *(optional)*
+   LATER, guter Punkt, muss ich diskutieren.
    - Prüfen, ob häufig genutzte Canvas-Optionen (z. B. *Hide*, *Undo* oder *Layout/Highlighting*) zusätzlich direkt in der Canvas-Toolbar sinnvoll wären.
 
 ---
 
 ### 3. Kleine Aufräum- & Architektur-Punkte
+
+LATER
+
 8. **Hardcodierte Tab-Header in `Strings.resx` ziehen:** `Header="Tree View"` und `Header="Advanced Search"` in [MainWindow.xaml](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst/MainWindow.xaml#L504-L510).
 9. **`MainViewModel` schrittweise entschlacken:** [MainViewModel.cs](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst/MainViewModel.cs) (~1.400 Zeilen) bei Gelegenheit nach dem Vorbild von `HistoryViewModel` weiter in kleinere Teil-ViewModels/Services aufteilen (z. B. Export, MCP, Snapshot).
 10. *(Bewusst zurückgestellt)* **`RibbonWindow`-Überhang im Maximiert-Modus** oben am Fenstertitel.
@@ -79,22 +89,27 @@ Ich habe mir das gesamte Subsystem unter `CSharpCodeAnalyst.Analyzers/Architectu
 ### 2. Architektur- & Code-Verbesserungspotenziale
 
 1. **Performance-Flaschenhals in [PatternMatcher.cs](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.Analyzers/ArchitecturalRules/PatternMatcher.cs#L76-L95) bei Baselines**
+   JA, mache ich aber von Hand
    - `FindByFullName` scannt bei **jedem einzelnen Pattern** linear über alle `codeGraph.Nodes.Values` (inkl. Regex `TypeParameterLists.Replace`).
    - Bei einer realen Baseline mit 300 `ALLOW`-Zeilen (= 600 Patterns) auf einer Solution mit 20.000 Knoten sind das **12 Millionen Knoten-Prüfungen** pro Lauf.
    - **Fix-Idee:** Einmal pro `RuleEngine`-Lauf ein `Dictionary<string, List<CodeElement>>` für exakte und generikfreie `FullName`s aufbauen → $O(N + P)$ statt $O(N \cdot P)$ (leicht 100× schneller).
-
+   
 2. **`Violation` als „Fat Union“-Klasse** ([Violation.cs](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.Analyzers/ArchitecturalRules/Violation.cs#L16-L90))
+   JA, mache ich aber von Hand
    - Eine Klasse hält 4 disjunkte Nutzdaten-Felder (`ViolatingRelationships`, `CycleElements`/`CycleName`, `MetricValue`, `ViolatingElements`), von denen immer nur genau eines gefüllt ist.
    - Alle Konsumenten (`BaselineGenerator`, `RuleViolationViewModel`, `ViolationsFormatter`, `SarifFormatter`) müssen per `if`/`is`-Abfragen raten, welche Form vorliegt. Eine kleine Vererbungshierarchie (`DependencyViolation`, `CycleViolation`, `SystemMetricViolation`, `ElementMetricViolation`) wäre deutlich typsicherer.
-
+   
 3. **Wissen über Regelarten ist über 5–6 Stellen verstreut**
+   JA, mache ich aber von Hand
    - Neue Regeltypen berühren aktuell `RuleParser`, `RuleEngine` (`.OfType<...>()`-Ketten in [L58-L65](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.Analyzers/ArchitecturalRules/RuleEngine.cs#L58-L65)), `RuleCleaner` ([L68-L100](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.Analyzers/ArchitecturalRules/RuleCleaner.cs#L68-L100)), `BaselineGenerator` und `SarifFormatter.RuleDescriptions` ([L49-L64](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.Analyzers/ArchitecturalRules/Sarif/SarifFormatter.cs#L49-L64)).
    - Wenn Metadaten (Keyword, Beschreibung, Baseline-/Cleanup-Verhalten) näher an den Regelklassen selbst liegen, driftet bei Erweiterungen nichts auseinander.
-
+   
 4. **UI/CLI-Vermischung in [Analyzer.cs](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.Analyzers/ArchitecturalRules/Analyzer.cs#L45)**
+   DONE
    - Der CLI-Pfad instanziiert denselben WPF-`Analyzer`, weshalb im Konstruktor ein expliziter `Application.Current.CheckAccess()`-Workaround nötig ist. Ein kleiner UI-freier Runner (`RuleParser` + `RuleEngine`) für die CLI würde die beiden Pfade sauber entkoppeln.
-
+   
 5. **Parser bricht beim ersten Fehler ab** ([RuleParser.cs](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.Analyzers/ArchitecturalRules/RuleParser.cs#L116-L119))
+   EGAL, vielleicht später. Die Regeldatei ist ja nicht riesig und kann schnell geprüft werden.
    - Bei größeren Regeldateien (oder im CI) wäre es angenehmer, alle Syntaxfehler gesammelt mit Zeilennummern zu melden statt Zeile für Zeile neu starten zu müssen.
 
 ---
