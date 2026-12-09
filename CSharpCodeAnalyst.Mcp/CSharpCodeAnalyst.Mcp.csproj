@@ -22,7 +22,7 @@
           System.Net.HttpListener from the base runtime. Keep it this way: pulling in the ASP.NET
           package, even transitively, brings the framework requirement back.
         -->
-        <PackageReference Include="ModelContextProtocol.Core" Version="2.4.0" />
+        <PackageReference Include="ModelContextProtocol.Core" Version="2.4.1" />
     </ItemGroup>
 
     <ItemGroup>
