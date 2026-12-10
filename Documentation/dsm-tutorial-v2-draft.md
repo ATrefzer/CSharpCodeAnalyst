@@ -15,18 +15,6 @@ That makes the DSM and the **Code Graph Explorer** complementary rather than com
 * **Use the DSM to scan the whole system** — spot cycles, oversized modules, leaking internals, misplaced classes, and stray dependencies.
 * **Use the Code Graph Explorer to inspect a small slice** — once the DSM points to 5 or 15 suspicious types, trace exact call chains, inheritance paths, or explicit layers in the graph.
 
-Here is a concrete example of the difference. Suppose you want to know which types from `CSharpCodeAnalyst.AnalyzerSdk` the `CSharpCodeAnalyst` application actually uses.
-
-In the DSM, you expand `AnalyzerSdk` and read down a single column (`1 CSharpCodeAnalyst`). In one glance you see both what is used (`IAnalyzer`, `IPublisher`, `SearchExpressionFactory`, `IExpression`, …) and what stays completely unused from outside (`FullNameSearch`, `NameSearch`, `Term`, `PascalCaseSearch`):
-
-![](Images/public-interface.png)
-
-In the Code Graph Explorer, answering the same question takes two steps: add both assemblies, click **"Complete relationships (deep)"** on the graph tool bar (which pulls in any relationship between the two assemblies), then run **"Focus on outgoing (deep)"** on `CSharpCodeAnalyst` to trim everything else away:
-
-![](Images/public-interface-graph.png)
-
-Both views give the same answer. The matrix is faster for *"what touches what across the system?"*; the graph is better for *"how does A reach B through C?"*.
-
 All screenshots come from the **DSM** tab of **C# Code Analyst**. **Appendix A** documents what is in the matrix, what its colours mean, and how to navigate it.
 
 ---
@@ -47,6 +35,20 @@ Two reading directions follow directly:
 **If you keep mixing up rows and columns:** click any **row header** in C# Code Analyst. A coloured bar appears on the right edge of every related row header — **green** means *"uses my selection"*, **blue** means *"used by my selection"*, **orange** means *"both"*. You do not need to memorize the convention to start exploring.
 
 *Note on external literature:* roughly half of DSM tools and books use the mirrored convention (row uses column). If a matrix elsewhere appears backwards, check its convention first.
+
+### Applying the rule: DSM vs. Graph on one concrete question
+
+Suppose you want to know which types from `CSharpCodeAnalyst.AnalyzerSdk` the `CSharpCodeAnalyst` application actually uses.
+
+With the reading rule in mind, expand `AnalyzerSdk` and scan down column `1 CSharpCodeAnalyst` (*"What do I use?"*). In one glance you see both what is used (`IAnalyzer`, `IPublisher`, `SearchExpressionFactory`, `IExpression`, …) and what stays completely unused from outside (`FullNameSearch`, `NameSearch`, `Term`, `PascalCaseSearch`):
+
+![](Images/public-interface.png)
+
+In the Code Graph Explorer, answering the same question takes two steps: add both assemblies, click **"Complete relationships (deep)"** on the graph toolbar (which pulls in relationships in both directions between the two assemblies), then run **"Focus on outgoing (deep)"** on `CSharpCodeAnalyst` to remove the reverse direction and keep only what the application uses:
+
+![](Images/public-interface-graph.png)
+
+Both views give the same answer. The matrix is faster for *"what touches what across the system?"*; the graph is better for *"how does A reach B through C?"*.
 
 ---
 
@@ -87,7 +89,7 @@ Expand the tree (or zoom out on the full matrix) and look at row and column dens
 * **The foundation (full row, empty column).** Many use it, it uses nothing — e.g. `CodeGraph` (153, 1, 47, 86, 11) and `Common.Util`. **Start reading here** to understand the core domain model.
   *Watch out for dumping grounds:* a domain core like `CodeGraph` is supposed to look like this. A `Common.Util` that grew into a bin for "didn't know where to put it" is a disguised coupling amplifier. Test: expand it. If it decomposes into unrelated sub-clusters (logging, string helpers, file I/O) used by *different* consumers, it is three modules masquerading as one.
 * **The orchestrator (empty row, full column).** Uses everything, used by no one — e.g. `CSharpCodeAnalyst` (column 1: 14, 9, 9, 24, 89, 153, …). **Read this second** to see how the pieces are wired together. At the application root, this shape is expected. In the middle of domain logic, an orchestrator "service" with an empty row and full column often holds logic that belongs in the modules it calls.
-* The **interface package** (few populated cells in its row, almost empty column). Contracts and AnalyzerSdk fit this pattern: they have high dependency counts, but only in the columns of their intended consumers (AnalyzerSdk is used by CSharpCodeAnalyst with 89 and Analyzers with 87). High numbers here are healthy because they are concentrated in the right places rather than scattered across the codebase.
+* **The interface package (few populated cells in its row, almost empty column).** `Contracts` and `AnalyzerSdk` fit this pattern: they have high dependency counts, but only in the columns of their intended consumers (`AnalyzerSdk` is used by `CSharpCodeAnalyst` with 89 and `Analyzers` with 87). High numbers here are healthy because they are concentrated in the right places rather than scattered across the codebase.
 * **The god class (full row AND full column — a cross).** Used by many *and* uses many. Visually, horizontal and vertical entries cross on the diagonal. This is a **change amplifier**: the full column gives it many reasons to change, and the full row radiates every change upward to many callers. Rarely visible at the assembly level; look for it at the class level behind names like `Manager`, `Context`, `Engine`, or `Helper`.
 * **The island (empty row, empty column).** Used by nobody, uses nothing. Usually dead code, a plugin loaded via reflection (static analysis cannot see it), or an entry point the parser missed.
 
@@ -212,6 +214,7 @@ Try answering these four questions on `Images/full.png` and `Images/zoomed.png` 
 
 <details>
 <summary>Answer</summary>
+
 `CSharpCodeAnalyst` is the application at the top of the dependency chain. Any entry in its row would mean a library depends back on the application, inverting the dependency direction and making the library unusable on its own.
 
 </details>
