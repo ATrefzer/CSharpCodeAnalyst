@@ -1650,4 +1650,19 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   <data name="Violation_OpenInEditor_Tooltip" xml:space="preserve">
     <value>Open in external editor</value>
   </data>
+  <data name="FeatureMap_Label" xml:space="preserve">
+    <value>Feature Map</value>
+  </data>
+  <data name="FeatureMap_Tooltip" xml:space="preserve">
+    <value>Explore feature reachability with a codebase Macro-Map spotlight, 2D Subway swimlanes, and Expanding Trace Columns.</value>
+  </data>
+  <data name="FeatureMap_TabHeader" xml:space="preserve">
+    <value>Feature Map</value>
+  </data>
+  <data name="BuildingFeatureMap_Message" xml:space="preserve">
+    <value>Building Feature Map ...</value>
+  </data>
+  <data name="ExploreInFeatureMap_MenuItem" xml:space="preserve">
+    <value>Explore in Feature Map</value>
+  </data>
 </root>

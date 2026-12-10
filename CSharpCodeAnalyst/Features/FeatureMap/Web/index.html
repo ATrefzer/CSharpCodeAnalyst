@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Feature Map</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app" class="app-shell">
+    <!-- Top Control Bar -->
+    <header class="toolbar">
+        <div class="toolbar-group picker-group">
+            <button id="btn-back" class="icon-btn" title="Zurück im Verlauf" disabled>&#8592;</button>
+            <button id="btn-forward" class="icon-btn" title="Vorwärts im Verlauf" disabled>&#8594;</button>
+            <div class="search-wrap">
+                <span class="search-icon" aria-hidden="true">&#9733;</span>
+                <input id="start-search"
+                       type="text"
+                       autocomplete="off"
+                       spellcheck="false"
+                       placeholder="Startpunkt suchen (z.B. MainWindow)..." />
+                <button id="btn-clear-start" class="clear-btn hidden" title="Startpunkt zurücksetzen">&times;</button>
+                <div id="search-dropdown" class="search-dropdown hidden"></div>
+            </div>
+        </div>
+
+        <div class="toolbar-sep"></div>
+
+        <!-- Direction -->
+        <div class="toolbar-group segmented" role="group" aria-label="Richtung">
+            <button class="seg-btn active" data-dir="outgoing" title="Ausgehende Abhängigkeiten ab Startpunkt (Was berührt mein Feature?)">
+                Outgoing &rarr;
+            </button>
+            <button class="seg-btn" data-dir="incoming" title="Eingehende Abhängigkeiten (Wer erreicht mich? / Blast Radius)">
+                &larr; Incoming
+            </button>
+            <button class="seg-btn" data-dir="both" title="Beide Richtungen (Zyklen / gegenseitige Erreichbarkeit in Rot)">
+                &harr; Beide
+            </button>
+        </div>
+
+        <!-- Hop Depth -->
+        <div class="toolbar-group hop-group" title="Maximale Hop-Tiefe der Scheinwerfer-Welle">
+            <label for="hop-slider" class="ctrl-label">Hops</label>
+            <input id="hop-slider" type="range" min="1" max="8" value="3" />
+            <span id="hop-value" class="hop-badge">3</span>
+            <label class="mini-check" title="Unbegrenzte Tiefe (gesamte erreichbare Hülle)">
+                <input id="hop-unlimited" type="checkbox" />
+                <span>&infin;</span>
+            </label>
+        </div>
+
+        <div class="toolbar-sep"></div>
+
+        <!-- Geheimwaffen -->
+        <div class="toolbar-group">
+            <button id="btn-bridge"
+                    class="pill-toggle active"
+                    title="Interface-Durchstich: Folgt bei Interfaces automatisch den konkreten Implementierungen (IService ⇢ ServiceImpl)">
+                <span class="dot bridge-dot"></span>I &rarr; Impl
+            </button>
+            <button id="btn-utilities"
+                    class="pill-toggle active"
+                    title="Utility-Rauschen wegfalten: Typen mit sehr hohem Fan-In aus der Pfadsuche heraushalten">
+                <span class="dot util-dot"></span>Utilities falten <span id="util-count" class="count-chip">0</span>
+            </button>
+        </div>
+
+        <div class="toolbar-spacer"></div>
+
+        <!-- Pane Layout -->
+        <div class="toolbar-group segmented" role="group" aria-label="Layout">
+            <button class="seg-btn active" data-layout="split" title="Landkarte oben + Fluss unten">Split</button>
+            <button class="seg-btn" data-layout="map" title="Nur Codebase-Landkarte">Karte</button>
+            <button class="seg-btn" data-layout="flow" title="Nur U-Bahn-Plan / Trace Columns">Fluss</button>
+        </div>
+    </header>
+
+    <!-- Active Muted/Excluded Nodes Bar (shown only when user excluded nodes) -->
+    <div id="muted-bar" class="muted-bar hidden">
+        <span class="muted-label">Ausgeblendet:</span>
+        <div id="muted-chips" class="muted-chips"></div>
+        <button id="btn-clear-muted" class="link-btn">Alle einblenden</button>
+    </div>
+
+    <!-- Main Split Workspace -->
+    <main id="workspace" class="workspace layout-split">
+        <!-- TOP PANE: Macro-Map + Hop-Wave Spotlight -->
+        <section id="map-pane" class="pane map-pane">
+            <div class="pane-header">
+                <div class="pane-left">
+                    <span class="pane-title">Landkarte</span>
+                    <nav id="map-breadcrumbs" class="breadcrumbs"></nav>
+                </div>
+
+                <div id="kpi-summary" class="kpi-summary"></div>
+
+                <div class="pane-right">
+                    <div class="segmented compact" role="group" aria-label="Kartentyp">
+                        <button class="seg-btn active" data-mapstyle="icicle" title="Icicle-Chart (Assemblies → Namespaces → Typen)">Icicle</button>
+                        <button class="seg-btn" data-mapstyle="treemap" title="Squarified Treemap (Grundriss der Codebase)">Treemap</button>
+                    </div>
+                    <div class="segmented compact" role="group" aria-label="Flächenmaß">
+                        <button class="seg-btn active" data-weight="loc" id="btn-weight-loc" title="Fläche nach Lines of Code">LOC</button>
+                        <button class="seg-btn" data-weight="members" title="Fläche nach Anzahl Member">Member</button>
+                        <button class="seg-btn" data-weight="equal" title="Alle Typen gleich groß">Gleich</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="map-stage" class="map-stage">
+                <svg id="map-svg" class="map-svg"></svg>
+                <div id="map-empty" class="empty-state hidden">Keine internen Typen im Modell.</div>
+
+                <!-- Legend Pill (top-right) -->
+                <div id="map-legend" class="map-legend"></div>
+
+                <!-- Floating Shortest-Path Story Bar (bottom of map on hover/select) -->
+                <div id="path-story" class="path-story hidden">
+                    <div id="path-story-steps" class="path-story-steps"></div>
+                    <div id="path-story-actions" class="path-story-actions"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Resizable Horizontal Splitter -->
+        <div id="pane-splitter" class="pane-splitter" title="Ziehen zum Ändern der Größe"></div>
+
+        <!-- BOTTOM PANE: Subway Swimlanes & Expanding Trace Columns -->
+        <section id="flow-pane" class="pane flow-pane">
+            <div class="pane-header">
+                <div class="pane-left">
+                    <div class="segmented compact" role="group" aria-label="Fluss-Ansicht">
+                        <button class="seg-btn active" data-flowmode="subway" title="Feature-U-Bahn-Plan: 2D-Swimlanes (Modul × Hop)">
+                            U-Bahn-Plan
+                        </button>
+                        <button class="seg-btn" data-flowmode="trace" title="Expanding Trace Columns (Miller-Columns zum gezielten Durchhangeln)">
+                            Trace Columns
+                        </button>
+                    </div>
+
+                    <!-- Subway-specific controls -->
+                    <div id="subway-controls" class="inline-controls">
+                        <div class="segmented compact" role="group" aria-label="Swimlanes">
+                            <button class="seg-btn active" data-laneby="assembly" title="Swimlanes nach Assemblies">Assemblies</button>
+                            <button class="seg-btn" data-laneby="namespace" title="Swimlanes nach Namespaces">Namespaces</button>
+                        </div>
+                        <label class="mini-check" title="Rückwärtskanten und Zyklen (Hop ≥ Ziel-Hop) als rote Bögen anzeigen">
+                            <input id="chk-back-edges" type="checkbox" checked />
+                            <span>Rückkanten</span>
+                        </label>
+                        <label class="mini-check" title="Nur den Pfad zum aktuell ausgewählten Typ isolieren">
+                            <input id="chk-focus-selected" type="checkbox" />
+                            <span>Nur Fokus-Pfad</span>
+                        </label>
+                    </div>
+
+                    <!-- Trace-specific controls -->
+                    <div id="trace-controls" class="inline-controls hidden">
+                        <span id="trace-summary" class="trace-summary"></span>
+                        <button id="btn-trace-reset" class="small-btn" title="Spalten auf Startpunkt zurücksetzen">Zurücksetzen</button>
+                    </div>
+                </div>
+
+                <div class="pane-right">
+                    <button id="btn-send-explorer"
+                            class="action-btn"
+                            title="Aktuellen Pfad / erkundete Typen in den Code Explorer (Cytoscape) übernehmen"
+                            disabled>
+                        &#8599; In Code Explorer
+                    </button>
+                </div>
+            </div>
+
+            <!-- Subway Canvas -->
+            <div id="subway-stage" class="flow-stage subway-stage">
+                <div id="subway-prompt" class="empty-state">
+                    Wähle oben einen Startpunkt oder klicke auf einen Typ in der Landkarte, um die Scheinwerfer-Welle zu starten.
+                </div>
+                <div id="subway-scroll" class="subway-scroll hidden">
+                    <svg id="subway-svg" class="subway-svg"></svg>
+                </div>
+                <div id="subway-utilities-drawer" class="utilities-drawer hidden"></div>
+            </div>
+
+            <!-- Trace Columns Canvas -->
+            <div id="trace-stage" class="flow-stage trace-stage hidden">
+                <div id="trace-prompt" class="empty-state">
+                    Wähle oben einen Startpunkt oder klicke auf einen Typ in der Landkarte, um die Trace Columns zu starten.
+                </div>
+                <div id="trace-scroll" class="trace-scroll hidden">
+                    <svg id="trace-connectors" class="trace-connectors"></svg>
+                    <div id="trace-columns" class="trace-columns"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Floating Hover Tooltip -->
+    <div id="tooltip" class="tooltip hidden"></div>
+
+    <!-- Custom Context Menu -->
+    <div id="context-menu" class="context-menu hidden"></div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

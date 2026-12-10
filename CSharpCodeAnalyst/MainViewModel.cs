@@ -13,6 +13,7 @@ using CSharpCodeAnalyst.AnalyzerSdk.Messages;
 using CSharpCodeAnalyst.AnalyzerSdk.Notifications;
 using CSharpCodeAnalyst.AnalyzerSdk.Wpf;
 using CSharpCodeAnalyst.CodeGraph.Algorithms.Cycles;
+using CSharpCodeAnalyst.CodeGraph.Algorithms.FeatureMap;
 using CSharpCodeAnalyst.CodeGraph.Algorithms.Partitioning;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.CodeGraph.Declarations;
@@ -171,6 +172,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         FindCyclesCommand = new WpfCommand(OnFindCycles);
         ShowArchitecturalRulesCommand = new WpfCommand(OnShowArchitecturalRules);
         ShowDsmCommand = new WpfCommand(OnShowDsm);
+        ShowFeatureMapCommand = new WpfCommand(OnShowFeatureMap);
         AiAdviseCommand = new WpfCommand(OnAiAdvise);
         ExecuteAnalyzerCommand = new WpfCommand<string>(OnExecuteAnalyzer);
 
@@ -317,6 +319,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public ICommand FindCyclesCommand { get; }
     public ICommand ShowArchitecturalRulesCommand { get; }
     public ICommand ShowDsmCommand { get; }
+    public ICommand ShowFeatureMapCommand { get; }
     public ICommand AiAdviseCommand { get; }
     public ICommand ExportToDsiCommand { get; }
     public ICommand SearchCommand { get; }
@@ -891,6 +894,87 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         if (matrix is not null)
         {
             ShowDsmTab("dsm_id", Strings.Dsm_TabHeader, matrix);
+        }
+    }
+
+    private async void OnShowFeatureMap()
+    {
+        await OpenFeatureMapAsync(initialStartTypeId: null);
+    }
+
+    public async void HandleExploreInFeatureMapRequest(ExploreInFeatureMapRequest request)
+    {
+        if (_codeGraph is null)
+        {
+            return;
+        }
+
+        var startTypeId = FeatureMapModelBuilder.ResolveContainingInternalTypeId(_codeGraph, request.Element.Id);
+        await OpenFeatureMapAsync(startTypeId);
+    }
+
+    private async Task OpenFeatureMapAsync(string? initialStartTypeId)
+    {
+        if (_codeGraph is null)
+        {
+            return;
+        }
+
+        const string tabId = "feature_map_id";
+        var existing = DynamicTabs.OfType<FeatureMapTabViewModel>().FirstOrDefault(t => t.Id == tabId);
+        if (existing is not null && ReferenceEquals(existing.CodeGraph, _codeGraph))
+        {
+            if (initialStartTypeId is not null)
+            {
+                existing.RequestStartType(initialStartTypeId);
+            }
+
+            DynamicTabActivated?.Invoke(existing);
+            return;
+        }
+
+        FeatureMapModel? model = null;
+        var codeGraph = _codeGraph;
+        var metricStore = _metricStore;
+        try
+        {
+            IsLoading = true;
+            LoadMessage = Strings.BuildingFeatureMap_Message;
+            await Task.Run(() => { model = FeatureMapModelBuilder.Build(codeGraph, metricStore); });
+        }
+        catch (Exception ex)
+        {
+            _ui.ShowError(string.Format(Strings.OperationFailed_Message, ex.Message));
+        }
+        finally
+        {
+            LoadMessage = string.Empty;
+            IsLoading = false;
+        }
+
+        if (model is null)
+        {
+            return;
+        }
+
+        if (existing is null)
+        {
+            var tab = new FeatureMapTabViewModel(
+                tabId,
+                Strings.FeatureMap_TabHeader,
+                model,
+                codeGraph,
+                _messaging,
+                () => SelectedRightTabIndex = TabIndices.Right.WebView,
+                initialStartTypeId);
+            tab.CloseCommand = new WpfCommand(() => DynamicTabs.Remove(tab));
+            DynamicTabs.Add(tab);
+            DynamicTabActivated?.Invoke(tab);
+        }
+        else
+        {
+            existing.UpdateModel(model, codeGraph, initialStartTypeId);
+            DynamicTabActivated?.Invoke(existing);
         }
     }
 

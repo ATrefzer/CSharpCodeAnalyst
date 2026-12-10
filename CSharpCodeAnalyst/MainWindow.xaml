@@ -199,6 +199,14 @@
                             <ToolTip Content="{x:Static resources:Strings.Dsm_Tooltip}" />
                         </RibbonButton.ToolTip>
                     </RibbonButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.FeatureMap_Label}"
+                                  LargeImageSource="/Resources/route_32.png"
+                                  Command="{Binding ShowFeatureMapCommand}" KeyTip="FM">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.FeatureMap_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
                 </RibbonGroup>
 
                 <RibbonGroup Header="{x:Static resources:Strings.CodeExplorer_Header}"

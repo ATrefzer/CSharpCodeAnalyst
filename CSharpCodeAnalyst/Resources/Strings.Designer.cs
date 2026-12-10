@@ -1511,5 +1511,20 @@ namespace CSharpCodeAnalyst.Resources {
         public static string WebView_TabHeader {
             get { return ResourceManager.GetString("WebView_TabHeader", resourceCulture); }
         }
+        public static string FeatureMap_Label {
+            get { return ResourceManager.GetString("FeatureMap_Label", resourceCulture); }
+        }
+        public static string FeatureMap_Tooltip {
+            get { return ResourceManager.GetString("FeatureMap_Tooltip", resourceCulture); }
+        }
+        public static string FeatureMap_TabHeader {
+            get { return ResourceManager.GetString("FeatureMap_TabHeader", resourceCulture); }
+        }
+        public static string BuildingFeatureMap_Message {
+            get { return ResourceManager.GetString("BuildingFeatureMap_Message", resourceCulture); }
+        }
+        public static string ExploreInFeatureMap_MenuItem {
+            get { return ResourceManager.GetString("ExploreInFeatureMap_MenuItem", resourceCulture); }
+        }
     }
 }

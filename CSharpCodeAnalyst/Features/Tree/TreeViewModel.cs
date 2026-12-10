@@ -50,6 +50,7 @@ public class TreeViewModel : INotifyPropertyChanged
         CollapseTreeCommand = new WpfCommand(CollapseTree);
         ClearSearchCommand = new WpfCommand(() => _ = ClearSearchAsync());
         AddNodeToGraphCommand = new WpfCommand(AddNodesToGraph, CanAddNodesToGraph);
+        ExploreInFeatureMapCommand = new WpfCommand(ExploreInFeatureMap, CanExploreInFeatureMap);
         CopyToClipboardCommand = new WpfCommand(OnCopyToClipboard, CanCopyToClipboard);
         PreviewCodeCommand = new WpfCommand(PreviewCode, CanPreviewCode);
         JumpToCodeCommand = new WpfCommand(JumpToCode, CanJumpToCode);
@@ -168,6 +169,7 @@ public class TreeViewModel : INotifyPropertyChanged
 
     public ICommand SearchCommand { get; }
     public ICommand AddNodeToGraphCommand { get; private set; }
+    public ICommand ExploreInFeatureMapCommand { get; }
     public ICommand DeleteFromModelCommand { get; }
     public ICommand CopyToClipboardCommand { get; private set; }
     public ICommand PreviewCodeCommand { get; }
@@ -394,6 +396,36 @@ public class TreeViewModel : INotifyPropertyChanged
         else
         {
             _messaging.Publish(new AddNodeToGraphRequest(elements, addCollapsed: false));
+        }
+    }
+
+    private bool CanExploreInFeatureMap()
+    {
+        if (GetSingleSelectedItem() is not { CodeElement: { IsExternal: false } element })
+        {
+            return false;
+        }
+
+        // Enabled for any internal type or any member contained inside an internal type.
+        var current = element;
+        while (current is not null)
+        {
+            if (current.IsType())
+            {
+                return !current.IsExternal;
+            }
+
+            current = current.Parent;
+        }
+
+        return false;
+    }
+
+    private void ExploreInFeatureMap()
+    {
+        if (GetSingleSelectedItem() is { CodeElement: { } element })
+        {
+            _messaging.Publish(new ExploreInFeatureMapRequest(element));
         }
     }
 

@@ -161,6 +161,7 @@ public partial class App
         messaging.Subscribe<CycleCalculationComplete>(viewModel.HandleCycleCalculationComplete);
         messaging.Subscribe<ShowPartitionsRequest>(viewModel.HandleShowPartitionsRequest);
         messaging.Subscribe<ShowCycleGroupRequest>(viewModel.HandleShowCycleGroupRequest);
+        messaging.Subscribe<ExploreInFeatureMapRequest>(viewModel.HandleExploreInFeatureMapRequest);
         messaging.Subscribe<OpenSourceLocationRequest>(r => SourceLocationNavigator.Open(r.Location));
 
 

@@ -186,6 +186,8 @@
                 <ContextMenu>
                     <MenuItem Header="{x:Static resources:Strings.AddToGraph_MenuItem}"
                               Command="{Binding AddNodeToGraphCommand}" />
+                    <MenuItem Header="{x:Static resources:Strings.ExploreInFeatureMap_MenuItem}"
+                              Command="{Binding ExploreInFeatureMapCommand}" />
 
                     <Separator />
 

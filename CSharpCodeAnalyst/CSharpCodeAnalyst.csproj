@@ -149,6 +149,10 @@
         <Content Include="Features\WebGraph\Web\**\*">
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </Content>
+        <!-- Feature Map View assets, served offline by WebView2 from the output directory. -->
+        <Content Include="Features\FeatureMap\Web\**\*">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
     </ItemGroup>
 
     <ItemGroup>
