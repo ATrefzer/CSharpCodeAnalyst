@@ -177,6 +177,7 @@
             <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
             <OutputItemType>None</OutputItemType>
             <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+            <GlobalPropertiesToRemove>TargetFramework;RuntimeIdentifier;SelfContained</GlobalPropertiesToRemove>
         </ProjectReference>
     </ItemGroup>
 
