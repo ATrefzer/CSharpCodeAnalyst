@@ -485,8 +485,6 @@ public partial class FeatureMapView : UserControl
             ["sameHopEdgesTooltip"] = Strings.FeatureMap_SameHopEdgesTooltip,
             ["backEdges"] = Strings.FeatureMap_BackEdges,
             ["backEdgesTooltip"] = Strings.FeatureMap_BackEdgesTooltip,
-            ["focusPath"] = Strings.FeatureMap_FocusPath,
-            ["focusPathTooltip"] = Strings.FeatureMap_FocusPathTooltip,
             ["resetTrace"] = Strings.FeatureMap_ResetTrace,
             ["sendToExplorer"] = Strings.FeatureMap_SendToExplorer,
             ["noInternalTypes"] = Strings.FeatureMap_NoInternalTypes,

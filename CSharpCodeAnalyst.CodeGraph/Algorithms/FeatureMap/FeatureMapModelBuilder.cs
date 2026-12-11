@@ -321,14 +321,7 @@ public static class FeatureMapModelBuilder
             return "(global)";
         }
 
-        var full = string.Join(".", segments);
-
-        if (full.StartsWith(assemblyName + ".", StringComparison.Ordinal))
-        {
-            return full[(assemblyName.Length + 1)..];
-        }
-
-        return full;
+        return string.Join(".", segments);
     }
 
     /// <summary>

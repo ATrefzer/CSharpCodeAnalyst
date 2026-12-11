@@ -147,7 +147,7 @@ public sealed class FeatureMapEngine
             .ThenBy(u => u.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var subwayEdges = BuildSubwayEdges(primaryDist, query);
+        var subwayEdges = BuildSubwayEdges(primaryDist, outRes.Distances, inRes.Distances, query);
 
         return new FeatureMapSpotlight
         {
@@ -318,6 +318,8 @@ public sealed class FeatureMapEngine
     /// </summary>
     private List<FeatureMapSubwayEdge> BuildSubwayEdges(
         IReadOnlyDictionary<string, int> distances,
+        IReadOnlyDictionary<string, int> outDistances,
+        IReadOnlyDictionary<string, int> inDistances,
         FeatureMapQuery query)
     {
         var edges = new List<FeatureMapSubwayEdge>();
@@ -336,7 +338,10 @@ public sealed class FeatureMapEngine
                     continue;
                 }
 
-                AddSubwayEdge(sourceId, edge.TargetId, sourceHop, targetHop, edge.IsBridge, edge.Kinds, edge.Weight, query.Direction, seen, edges);
+                AddSubwayEdge(
+                    sourceId, edge.TargetId, sourceHop, targetHop,
+                    edge.IsBridge, edge.Kinds, edge.Weight,
+                    query.Direction, outDistances, inDistances, seen, edges);
             }
 
             if (query.UseInterfaceBridge && _bridgeOut.TryGetValue(sourceId, out var implIds))
@@ -348,7 +353,10 @@ public sealed class FeatureMapEngine
                         continue;
                     }
 
-                    AddSubwayEdge(sourceId, implId, sourceHop, implHop, isBridge: true, ["Implements"], weight: 1, query.Direction, seen, edges);
+                    AddSubwayEdge(
+                        sourceId, implId, sourceHop, implHop,
+                        isBridge: true, ["Implements"], weight: 1,
+                        query.Direction, outDistances, inDistances, seen, edges);
                 }
             }
         }
@@ -365,19 +373,44 @@ public sealed class FeatureMapEngine
         IReadOnlyList<string> kinds,
         int weight,
         FeatureMapDirection mode,
+        IReadOnlyDictionary<string, int> outDistances,
+        IReadOnlyDictionary<string, int> inDistances,
         HashSet<(string From, string To, bool IsBridge)> seen,
         List<FeatureMapSubwayEdge> targetList)
     {
-        // In Incoming mode, traversal progresses from provider (lower hop, left) to consumer (higher hop, right).
-        // So the visual progression pair (from -> to) reverses, while ArrowPointsToFrom = true preserves
-        // the real dependency arrow pointing from consumer (right) back to provider (left)!
+        // Determine whether this edge progresses along the Incoming wave (provider on left, consumer on right,
+        // arrow pointing back left toward provider) or along the Outgoing wave (consumer on left, provider on right).
+        var treatAsIncoming = mode == FeatureMapDirection.Incoming;
+        if (mode == FeatureMapDirection.Both && !isBridge)
+        {
+            var isOutForward = false;
+            var isOutBackward = false;
+            if (outDistances.TryGetValue(depSourceId, out var os) &&
+                outDistances.TryGetValue(depTargetId, out var ot))
+            {
+                isOutForward = ot > os;
+                isOutBackward = ot < os;
+            }
+
+            var isInForward = inDistances.TryGetValue(depTargetId, out var it) &&
+                              inDistances.TryGetValue(depSourceId, out var isrc) &&
+                              isrc > it;
+
+            // In Both mode, an incoming caller (e.g. Caller@Hop1 -> Start@Hop0) is a normal incoming
+            // edge, NOT a backward cycle edge — unless both endpoints already form a cycle in Outgoing.
+            if (isInForward && !isOutForward && !isOutBackward)
+            {
+                treatAsIncoming = true;
+            }
+        }
+
         string fromId;
         string toId;
         int fromHop;
         int toHop;
         bool arrowPointsToFrom;
 
-        if (mode == FeatureMapDirection.Incoming)
+        if (treatAsIncoming)
         {
             fromId = depTargetId;
             toId = depSourceId;

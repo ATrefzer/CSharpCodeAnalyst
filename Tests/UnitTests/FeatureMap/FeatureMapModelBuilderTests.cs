@@ -65,7 +65,7 @@ public class FeatureMapModelBuilderTests
         Assert.That(vmInfo.FanIn, Is.EqualTo(0));
         Assert.That(svcInfo.FanIn, Is.EqualTo(1));
         Assert.That(svcInfo.FanOut, Is.EqualTo(0));
-        Assert.That(vmInfo.NamespaceName, Is.EqualTo("Features"));
+        Assert.That(vmInfo.NamespaceName, Is.EqualTo("MyApp.Features"));
     }
 
     [Test]

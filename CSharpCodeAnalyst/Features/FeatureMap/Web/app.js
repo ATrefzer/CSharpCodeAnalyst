@@ -46,7 +46,6 @@ const state = {
     laneBy: 'assembly',
     showSameHopEdges: false,
     showBackEdges: true,
-    focusSelectedOnly: false,
     expandedCells: new Set(),
     utilPopoverOpen: false,
 
@@ -93,7 +92,6 @@ const el = {
     btnTraceReset: document.getElementById('btn-trace-reset'),
     chkSameHop: document.getElementById('chk-same-hop'),
     chkBackEdges: document.getElementById('chk-back-edges'),
-    chkFocusSelected: document.getElementById('chk-focus-selected'),
     btnSendExplorer: document.getElementById('btn-send-explorer'),
 
     subwayStage: document.getElementById('subway-stage'),
@@ -349,33 +347,66 @@ function renderAll() {
     updateSendExplorerButton();
 }
 
+// Leave debounce prevents micro-flicker when crossing narrow gaps between cards/tiles.
+let hoverLeaveTimer = 0;
+
+function cancelHoverLeave() {
+    if (hoverLeaveTimer) {
+        clearTimeout(hoverLeaveTimer);
+        hoverLeaveTimer = 0;
+    }
+}
+
+function scheduleHoverLeave() {
+    cancelHoverLeave();
+    hoverLeaveTimer = setTimeout(() => {
+        hoverLeaveTimer = 0;
+        state.hoveredTypeId = null;
+        state.hoveredContainer = null;
+        state.hoveredEdge = null;
+        if (!state.selectedTypeId) {
+            renderTreemapPathOverlay(el.mapSvg, state);
+            if (state.flowMode === 'subway') applySubwayHighlight(el.subwaySvg, state, null);
+        }
+        renderGlobalFooter();
+    }, 110);
+}
+
+function clearSelection() {
+    if (!state.selectedTypeId && !state.selectedEdgeKey) return;
+    state.selectedTypeId = null;
+    state.selectedEdgeKey = null;
+    renderTreemapPathOverlay(el.mapSvg, state);
+    if (state.flowMode === 'subway') applySubwayHighlight(el.subwaySvg, state, state.hoveredTypeId);
+    renderGlobalFooter();
+    updateSendExplorerButton();
+}
+
 function renderTreemap() {
     renderTreemapView(el.mapSvg, el.mapStage, state, {
         onHoverType: (id) => {
+            cancelHoverLeave();
             state.hoveredTypeId = id;
             state.hoveredContainer = null;
             state.hoveredEdge = null;
-            renderTreemapPathOverlay(el.mapSvg, state);
-            if (state.flowMode === 'subway') {
-                const subFocus = state.spotlight?.primaryDistances?.[id] !== undefined ? id : state.selectedTypeId;
-                applySubwayHighlight(el.subwaySvg, state, subFocus);
+            // Pin-Lock: only preview path/subway highlights while nothing is pinned.
+            if (!state.selectedTypeId) {
+                renderTreemapPathOverlay(el.mapSvg, state);
+                if (state.flowMode === 'subway') {
+                    const subFocus = state.spotlight?.primaryDistances?.[id] !== undefined ? id : null;
+                    applySubwayHighlight(el.subwaySvg, state, subFocus);
+                }
             }
             renderGlobalFooter();
         },
         onHoverContainer: (kind, name, stats) => {
+            cancelHoverLeave();
             state.hoveredTypeId = null;
             state.hoveredEdge = null;
             state.hoveredContainer = { kind, name, stats };
             renderGlobalFooter();
         },
-        onLeave: () => {
-            state.hoveredTypeId = null;
-            state.hoveredContainer = null;
-            state.hoveredEdge = null;
-            renderTreemapPathOverlay(el.mapSvg, state);
-            if (state.flowMode === 'subway') applySubwayHighlight(el.subwaySvg, state, state.selectedTypeId);
-            renderGlobalFooter();
-        },
+        onLeave: scheduleHoverLeave,
         onClickType: (id) => {
             if (!state.startTypeId) {
                 setStartType(id, true);
@@ -419,31 +450,30 @@ function renderFlowPane() {
 
         renderSubwayView(el.subwaySvg, el.subwayScroll, state, {
             onHoverType: (id) => {
+                cancelHoverLeave();
                 state.hoveredTypeId = id;
                 state.hoveredEdge = null;
                 state.hoveredContainer = null;
-                renderTreemapPathOverlay(el.mapSvg, state);
+                if (!state.selectedTypeId) {
+                    renderTreemapPathOverlay(el.mapSvg, state);
+                }
                 renderGlobalFooter();
             },
             onHoverEdge: (edge) => {
+                cancelHoverLeave();
                 state.hoveredEdge = edge;
                 state.hoveredTypeId = null;
                 state.hoveredContainer = null;
                 renderGlobalFooter();
             },
             onHoverLane: (kind, name, count) => {
+                cancelHoverLeave();
                 state.hoveredTypeId = null;
                 state.hoveredEdge = null;
                 state.hoveredContainer = { kind, name, stats: { total: count, reached: count }, isLane: true };
                 renderGlobalFooter();
             },
-            onLeave: () => {
-                state.hoveredTypeId = null;
-                state.hoveredEdge = null;
-                state.hoveredContainer = null;
-                renderTreemapPathOverlay(el.mapSvg, state);
-                renderGlobalFooter();
-            },
+            onLeave: scheduleHoverLeave,
             onClickType: (id) => selectType(id),
             onDblClickType: (id) => setStartType(id, true),
             onClickEdge: (edge, edgeKey) => {
@@ -529,17 +559,14 @@ function renderFlowPane() {
 }
 
 function selectType(id) {
+    cancelHoverLeave();
     state.selectedTypeId = id;
     state.selectedEdgeKey = null;
     postToHost({ type: 'selectElement', id });
     renderTreemapPathOverlay(el.mapSvg, state);
     if (state.flowMode === 'subway') {
-        if (state.focusSelectedOnly) {
-            renderFlowPane();
-        } else {
-            // Stable selection: never re-sort or re-render cards on click!
-            applySubwayHighlight(el.subwaySvg, state, id);
-        }
+        // Stable selection: never re-sort or re-render cards on click!
+        applySubwayHighlight(el.subwaySvg, state, id);
     }
     renderGlobalFooter();
     updateSendExplorerButton();
@@ -665,13 +692,15 @@ function renderFooterUtilitiesChip() {
 }
 
 function renderFooterPathRow() {
-    const hoveredReached = state.hoveredTypeId && state.spotlight?.primaryDistances?.[state.hoveredTypeId] !== undefined
-        ? state.hoveredTypeId
-        : null;
+    // Pin-Lock: pinned target stays calmly in Footer Row 2 while hovering other items.
     const pinnedTarget = state.selectedTypeId && state.selectedTypeId !== state.startTypeId
         ? state.selectedTypeId
         : null;
-    const focusId = hoveredReached || pinnedTarget;
+    const hoveredReached = !pinnedTarget && state.hoveredTypeId &&
+        state.spotlight?.primaryDistances?.[state.hoveredTypeId] !== undefined
+        ? state.hoveredTypeId
+        : null;
+    const focusId = pinnedTarget || hoveredReached;
     const path = reconstructShortestPath(state.spotlight, focusId);
     el.footerPathSteps.innerHTML = '';
 
@@ -1089,10 +1118,6 @@ function initEvents() {
         state.showBackEdges = el.chkBackEdges.checked;
         renderFlowPane();
     });
-    el.chkFocusSelected.addEventListener('change', () => {
-        state.focusSelectedOnly = el.chkFocusSelected.checked;
-        renderFlowPane();
-    });
     el.btnTraceReset.addEventListener('click', () => {
         resetTraceColumns();
         renderFlowPane();
@@ -1142,6 +1167,10 @@ function initEvents() {
         if (state.flowMode === 'trace') drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll);
     });
 
+    // Clicking empty canvas background in Treemap or Subway releases any active pin
+    el.mapSvg.addEventListener('click', () => clearSelection());
+    el.subwaySvg.addEventListener('click', () => clearSelection());
+
     window.addEventListener('click', () => {
         el.contextMenu.classList.add('hidden');
         if (state.utilPopoverOpen) {
@@ -1154,12 +1183,7 @@ function initEvents() {
             el.contextMenu.classList.add('hidden');
             state.utilPopoverOpen = false;
             if (state.selectedTypeId || state.selectedEdgeKey) {
-                state.selectedTypeId = null;
-                state.selectedEdgeKey = null;
-                renderTreemapPathOverlay(el.mapSvg, state);
-                if (state.flowMode === 'subway') applySubwayHighlight(el.subwaySvg, state, null);
-                renderGlobalFooter();
-                updateSendExplorerButton();
+                clearSelection();
             } else {
                 renderFooterUtilitiesChip();
             }

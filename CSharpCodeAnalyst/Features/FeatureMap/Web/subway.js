@@ -16,20 +16,7 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
         return;
     }
 
-    let visibleIds = new Set(Object.keys(sp.primaryDistances));
-    if (state.focusSelectedOnly && state.selectedTypeId && visibleIds.has(state.selectedTypeId)) {
-        const path = reconstructShortestPath(sp, state.selectedTypeId);
-        if (path) {
-            const focused = new Set(path.nodes);
-            for (const e of sp.subwayEdges) {
-                if (e.fromId === state.selectedTypeId || e.toId === state.selectedTypeId) {
-                    focused.add(e.fromId);
-                    focused.add(e.toId);
-                }
-            }
-            visibleIds = focused;
-        }
-    }
+    const visibleIds = new Set(Object.keys(sp.primaryDistances));
 
     // Group types by (lane, hop)
     const lanesMap = new Map();
@@ -43,7 +30,7 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
 
         const laneId = state.laneBy === 'namespace' ? t.namespaceId : t.assemblyId;
         const laneName = state.laneBy === 'namespace'
-            ? `${t.assemblyName} · ${t.namespaceName}`
+            ? formatNamespaceLaneName(t)
             : t.assemblyName;
 
         let lane = lanesMap.get(laneId);
@@ -299,11 +286,12 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
         }
 
         g.addEventListener('mouseenter', () => {
-            applySubwayHighlight(svg, state, id);
+            if (!state.selectedTypeId) {
+                applySubwayHighlight(svg, state, id);
+            }
             callbacks.onHoverType(id);
         });
         g.addEventListener('mouseleave', () => {
-            applySubwayHighlight(svg, state, state.selectedTypeId);
             callbacks.onLeave();
         });
         g.addEventListener('click', (ev) => {
@@ -339,8 +327,8 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
         nodeLayer.appendChild(g);
     }
 
-    // Preserve active selection highlight immediately after render
-    applySubwayHighlight(svg, state, state.hoveredTypeId || state.selectedTypeId);
+    // Preserve active highlight (pinned selection wins over hover)
+    applySubwayHighlight(svg, state, state.selectedTypeId || state.hoveredTypeId);
 }
 
 /**
@@ -392,14 +380,29 @@ export function applySubwayHighlight(svg, state, focusId) {
     });
 }
 
+function formatNamespaceLaneName(t) {
+    if (!t.namespaceName || t.namespaceName === '(global)') {
+        return `(global) (${t.assemblyName})`;
+    }
+    if (t.namespaceName === t.assemblyName || t.namespaceName.startsWith(t.assemblyName + '.')) {
+        return t.namespaceName;
+    }
+    return `${t.namespaceName} (${t.assemblyName})`;
+}
+
 function buildEdgePath(e, sPos, tPos, slotIdx) {
     if (e.category === 'forward') {
         const x1 = sPos.x + sPos.w;
         const y1 = sPos.y + sPos.h / 2;
         const x2 = tPos.x;
         const y2 = tPos.y + tPos.h / 2;
-        const dx = Math.max(24, (x2 - x1) * 0.48);
-        return `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+        // Short straight horizontal stubs at both ends guarantee strictly horizontal arrowheads
+        // even when a curve spans hundreds of vertical pixels between swimlanes.
+        const stub = Math.min(10, Math.max(4, (x2 - x1) * 0.2));
+        const sx = x1 + stub;
+        const ex = x2 - stub;
+        const dx = Math.max(12, (ex - sx) * 0.5);
+        return `M ${x1} ${y1} L ${sx} ${y1} C ${sx + dx} ${y1}, ${ex - dx} ${y2}, ${ex} ${y2} L ${x2} ${y2}`;
     }
 
     if (e.category === 'sameHop') {

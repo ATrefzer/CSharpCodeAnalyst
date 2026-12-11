@@ -121,13 +121,16 @@ export function renderTreemapPathOverlay(svg, state) {
         if (selRect) selRect.classList.add('selected');
     }
 
-    const hoveredReached = state.hoveredTypeId && state.spotlight?.primaryDistances?.[state.hoveredTypeId] !== undefined
-        ? state.hoveredTypeId
-        : null;
+    // Pin-Lock: when a target type is pinned (clicked), keep its path locked calmly on screen
+    // instead of jumping as the cursor moves across other tiles. Without a pin, hover previews live.
     const pinnedTarget = state.selectedTypeId && state.selectedTypeId !== state.startTypeId
         ? state.selectedTypeId
         : null;
-    const focusId = hoveredReached || pinnedTarget;
+    const hoveredReached = !pinnedTarget && state.hoveredTypeId &&
+        state.spotlight?.primaryDistances?.[state.hoveredTypeId] !== undefined
+        ? state.hoveredTypeId
+        : null;
+    const focusId = pinnedTarget || hoveredReached;
     const path = reconstructShortestPath(state.spotlight, focusId);
     if (!path || path.nodes.length < 2) return;
 

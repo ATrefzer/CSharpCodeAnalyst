@@ -129,6 +129,32 @@ public class FeatureMapEngineTests
     }
 
     [Test]
+    public void ComputeSpotlight_BothMode_DistinguishesNormalIncomingCallerFromCycleBackEdge()
+    {
+        var asm = _graph.CreateAssembly("App");
+        var ns = _graph.CreateNamespace("Core", asm);
+        var start = _graph.CreateClass("Center", ns);
+        var caller = _graph.CreateClass("PureCaller", ns);
+        var cyclic = _graph.CreateClass("CyclicPeer", ns);
+
+        Rel(caller, start, RelationshipType.Calls); // pure incoming caller -> NOT a cycle
+        Rel(start, cyclic, RelationshipType.Calls); // outgoing
+        Rel(cyclic, start, RelationshipType.Calls); // return edge -> real cycle!
+
+        var engine = FeatureMapModelBuilder.BuildEngine(_graph);
+        var spotlight = engine.ComputeSpotlight(new FeatureMapQuery(start.Id, FeatureMapDirection.Both, MaxHops: 2));
+
+        Assert.That(spotlight, Is.Not.Null);
+
+        var callerEdge = spotlight!.SubwayEdges.Single(e => e.DependencySourceId == caller.Id && e.DependencyTargetId == start.Id);
+        Assert.That(callerEdge.Category, Is.EqualTo("forward"), "Pure incoming caller must not be flagged as a red back-edge");
+        Assert.That(callerEdge.ArrowPointsToFrom, Is.True);
+
+        var cycleReturnEdge = spotlight.SubwayEdges.Single(e => e.DependencySourceId == cyclic.Id && e.DependencyTargetId == start.Id);
+        Assert.That(cycleReturnEdge.Category, Is.EqualTo("backward"), "Cycle return edge must be flagged as backward");
+    }
+
+    [Test]
     public void GetEdgeRelationships_ReturnsUnderlyingMemberRelationshipsForNormalAndBridgeEdges()
     {
         var asm = _graph.CreateAssembly("App");

@@ -1770,12 +1770,6 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   <data name="FeatureMap_BackEdgesTooltip" xml:space="preserve">
     <value>Show backward / cycle edges pointing to an earlier hop in red</value>
   </data>
-  <data name="FeatureMap_FocusPath" xml:space="preserve">
-    <value>Focus path</value>
-  </data>
-  <data name="FeatureMap_FocusPathTooltip" xml:space="preserve">
-    <value>Show only the path to the currently selected type and its direct neighbors</value>
-  </data>
   <data name="FeatureMap_ResetTrace" xml:space="preserve">
     <value>Reset</value>
   </data>

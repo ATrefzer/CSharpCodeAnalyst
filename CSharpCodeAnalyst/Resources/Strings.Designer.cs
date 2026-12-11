@@ -1631,12 +1631,6 @@ namespace CSharpCodeAnalyst.Resources {
         public static string FeatureMap_BackEdgesTooltip {
             get { return ResourceManager.GetString("FeatureMap_BackEdgesTooltip", resourceCulture); }
         }
-        public static string FeatureMap_FocusPath {
-            get { return ResourceManager.GetString("FeatureMap_FocusPath", resourceCulture); }
-        }
-        public static string FeatureMap_FocusPathTooltip {
-            get { return ResourceManager.GetString("FeatureMap_FocusPathTooltip", resourceCulture); }
-        }
         public static string FeatureMap_ResetTrace {
             get { return ResourceManager.GetString("FeatureMap_ResetTrace", resourceCulture); }
         }
