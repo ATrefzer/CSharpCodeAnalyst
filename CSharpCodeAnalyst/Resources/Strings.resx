@@ -1665,4 +1665,187 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   <data name="ExploreInFeatureMap_MenuItem" xml:space="preserve">
     <value>Explore in Feature Map</value>
   </data>
+  <data name="FeatureMap_SearchPlaceholder" xml:space="preserve">
+    <value>Find start type (e.g. MainWindow)...</value>
+  </data>
+  <data name="FeatureMap_BackTooltip" xml:space="preserve">
+    <value>Back in navigation history</value>
+  </data>
+  <data name="FeatureMap_ForwardTooltip" xml:space="preserve">
+    <value>Forward in navigation history</value>
+  </data>
+  <data name="FeatureMap_ClearStartTooltip" xml:space="preserve">
+    <value>Clear start type</value>
+  </data>
+  <data name="FeatureMap_DirectionOutgoing" xml:space="preserve">
+    <value>Outgoing (Uses) →</value>
+  </data>
+  <data name="FeatureMap_DirectionOutgoingTooltip" xml:space="preserve">
+    <value>Follow outgoing dependencies from the start type ("What does this feature use?")</value>
+  </data>
+  <data name="FeatureMap_DirectionIncoming" xml:space="preserve">
+    <value>← Incoming (Used by)</value>
+  </data>
+  <data name="FeatureMap_DirectionIncomingTooltip" xml:space="preserve">
+    <value>Follow incoming dependencies to the start type ("Who depends on or reaches this type? / Blast radius")</value>
+  </data>
+  <data name="FeatureMap_DirectionBoth" xml:space="preserve">
+    <value>↔ Both (Cycles)</value>
+  </data>
+  <data name="FeatureMap_DirectionBothTooltip" xml:space="preserve">
+    <value>Show both outgoing (blue) and incoming (green) reachability; mutually reachable types (cycles) are highlighted in red</value>
+  </data>
+  <data name="FeatureMap_HopsLabel" xml:space="preserve">
+    <value>Hops</value>
+  </data>
+  <data name="FeatureMap_HopsUnlimitedTooltip" xml:space="preserve">
+    <value>Unlimited hop depth (full reachable closure)</value>
+  </data>
+  <data name="FeatureMap_InterfaceBridgeLabel" xml:space="preserve">
+    <value>I → Impl</value>
+  </data>
+  <data name="FeatureMap_InterfaceBridgeTooltip" xml:space="preserve">
+    <value>Interface bridge: automatically follow interfaces to their concrete implementations (IService ⇢ ServiceImpl)</value>
+  </data>
+  <data name="FeatureMap_FoldUtilitiesLabel" xml:space="preserve">
+    <value>Fold utilities</value>
+  </data>
+  <data name="FeatureMap_FoldUtilitiesTooltip" xml:space="preserve">
+    <value>Stop traversal at high fan-in utility types ({0} types with Fan-In ≥ {1}) so shared helpers do not flood the map</value>
+  </data>
+  <data name="FeatureMap_FoldUtilitiesNoneTooltip" xml:space="preserve">
+    <value>No high fan-in utility types detected in this model</value>
+  </data>
+  <data name="FeatureMap_LayoutSplit" xml:space="preserve">
+    <value>Split</value>
+  </data>
+  <data name="FeatureMap_LayoutMap" xml:space="preserve">
+    <value>Map</value>
+  </data>
+  <data name="FeatureMap_LayoutFlow" xml:space="preserve">
+    <value>Flow</value>
+  </data>
+  <data name="FeatureMap_HiddenLabel" xml:space="preserve">
+    <value>Hidden:</value>
+  </data>
+  <data name="FeatureMap_ShowAllButton" xml:space="preserve">
+    <value>Show all</value>
+  </data>
+  <data name="FeatureMap_MapTitle" xml:space="preserve">
+    <value>Treemap</value>
+  </data>
+  <data name="FeatureMap_SolutionRoot" xml:space="preserve">
+    <value>Solution</value>
+  </data>
+  <data name="FeatureMap_WeightLoc" xml:space="preserve">
+    <value>LOC</value>
+  </data>
+  <data name="FeatureMap_WeightMembers" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="FeatureMap_WeightEqual" xml:space="preserve">
+    <value>Equal</value>
+  </data>
+  <data name="FeatureMap_FlowSubway" xml:space="preserve">
+    <value>Subway</value>
+  </data>
+  <data name="FeatureMap_FlowTrace" xml:space="preserve">
+    <value>Trace Columns</value>
+  </data>
+  <data name="FeatureMap_LaneAssemblies" xml:space="preserve">
+    <value>Assemblies</value>
+  </data>
+  <data name="FeatureMap_LaneNamespaces" xml:space="preserve">
+    <value>Namespaces</value>
+  </data>
+  <data name="FeatureMap_SameHopEdges" xml:space="preserve">
+    <value>Same-hop</value>
+  </data>
+  <data name="FeatureMap_SameHopEdgesTooltip" xml:space="preserve">
+    <value>Show peer dependencies between types at the same hop distance</value>
+  </data>
+  <data name="FeatureMap_BackEdges" xml:space="preserve">
+    <value>Back edges</value>
+  </data>
+  <data name="FeatureMap_BackEdgesTooltip" xml:space="preserve">
+    <value>Show backward / cycle edges pointing to an earlier hop in red</value>
+  </data>
+  <data name="FeatureMap_FocusPath" xml:space="preserve">
+    <value>Focus path</value>
+  </data>
+  <data name="FeatureMap_FocusPathTooltip" xml:space="preserve">
+    <value>Show only the path to the currently selected type and its direct neighbors</value>
+  </data>
+  <data name="FeatureMap_ResetTrace" xml:space="preserve">
+    <value>Reset</value>
+  </data>
+  <data name="FeatureMap_SendToExplorer" xml:space="preserve">
+    <value>Send to Code Explorer</value>
+  </data>
+  <data name="FeatureMap_NoInternalTypes" xml:space="preserve">
+    <value>No internal types in the current model.</value>
+  </data>
+  <data name="FeatureMap_SelectStartPrompt" xml:space="preserve">
+    <value>Pick a start type above or click any tile in the treemap to start the spotlight wave.</value>
+  </data>
+  <data name="FeatureMap_FooterIdleHint" xml:space="preserve">
+    <value>Hover or click any type to inspect details and shortest path. Right-click for actions.</value>
+  </data>
+  <data name="FeatureMap_LegendStart" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="FeatureMap_LegendUnreached" xml:space="preserve">
+    <value>Unreached</value>
+  </data>
+  <data name="FeatureMap_LegendUtility" xml:space="preserve">
+    <value>Folded utility</value>
+  </data>
+  <data name="FeatureMap_LegendCycle" xml:space="preserve">
+    <value>Cycle</value>
+  </data>
+  <data name="FeatureMap_LegendOutgoing" xml:space="preserve">
+    <value>Outgoing</value>
+  </data>
+  <data name="FeatureMap_LegendIncoming" xml:space="preserve">
+    <value>Incoming</value>
+  </data>
+  <data name="FeatureMap_CtxSetStart" xml:space="preserve">
+    <value>★ Set as start type</value>
+  </data>
+  <data name="FeatureMap_CtxSendType" xml:space="preserve">
+    <value>↗ Add type to Code Explorer</value>
+  </data>
+  <data name="FeatureMap_CtxSendPath" xml:space="preserve">
+    <value>↗ Send shortest path ({0}) to Code Explorer</value>
+  </data>
+  <data name="FeatureMap_CtxLocateInTree" xml:space="preserve">
+    <value>Locate in tree</value>
+  </data>
+  <data name="FeatureMap_CtxPreviewCode" xml:space="preserve">
+    <value>Preview code</value>
+  </data>
+  <data name="FeatureMap_CtxOpenInEditor" xml:space="preserve">
+    <value>Open in editor</value>
+  </data>
+  <data name="FeatureMap_CtxHideForExploration" xml:space="preserve">
+    <value>✕ Hide from exploration</value>
+  </data>
+  <data name="FeatureMap_UtilitiesTouched" xml:space="preserve">
+    <value>{0} utilities folded</value>
+  </data>
+  <data name="FeatureMap_ImplementationsGroup" xml:space="preserve">
+    <value>⇢ Implementations</value>
+  </data>
+  <data name="FeatureMap_SharedUtilitiesToggle" xml:space="preserve">
+    <value>{0} shared utilities</value>
+  </data>
+  <data name="FeatureMap_MoreTypesInCell" xml:space="preserve">
+    <value>+ {0} more</value>
+  </data>
+  <data name="FeatureMap_NoFurtherNeighbors" xml:space="preserve">
+    <value>No further dependencies (leaf).</value>
+  </data>
+  <data name="FeatureMap_NoMatchingType" xml:space="preserve">
+    <value>No matching type found</value>
+  </data>
 </root>

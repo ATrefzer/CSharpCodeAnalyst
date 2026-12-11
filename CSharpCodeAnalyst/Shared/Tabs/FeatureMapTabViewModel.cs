@@ -7,16 +7,16 @@ using CSharpCodeAnalyst.CodeGraph.Algorithms.FeatureMap;
 namespace CSharpCodeAnalyst.Shared.Tabs;
 
 /// <summary>
-///     Dynamic tab view model for the Feature Map view (Macro-Map with Hop-Wave Spotlight,
-///     2D Subway Swimlanes, and Expanding Trace Columns). Holds the current type-level model
-///     and relays start-element requests from the tree or ribbon to the hosted WebView2 control.
+///     Dynamic tab view model for the Feature Map view (Treemap Spotlight, 2D Subway Swimlanes,
+///     and Expanding Trace Columns). Owns the <see cref="FeatureMapEngine" /> and current query
+///     state so future contextual ribbon controls can bind directly to this view model.
 /// </summary>
 public sealed class FeatureMapTabViewModel : ITabViewModel
 {
     public FeatureMapTabViewModel(
         string id,
         string title,
-        FeatureMapModel model,
+        FeatureMapEngine engine,
         CodeGraph.Graph.CodeGraph codeGraph,
         IPublisher publisher,
         Action activateCodeExplorerTab,
@@ -24,11 +24,11 @@ public sealed class FeatureMapTabViewModel : ITabViewModel
     {
         Id = id;
         Title = title;
-        Model = model;
+        Engine = engine;
         CodeGraph = codeGraph;
         Publisher = publisher;
         ActivateCodeExplorerTab = activateCodeExplorerTab;
-        RequestedStartTypeId = initialStartTypeId;
+        CurrentQuery = new FeatureMapQuery(initialStartTypeId);
     }
 
     public string Id { get; }
@@ -50,7 +50,7 @@ public sealed class FeatureMapTabViewModel : ITabViewModel
 
     public ICommand? CloseCommand { get; set; }
 
-    public FeatureMapModel Model { get; private set; }
+    public FeatureMapEngine Engine { get; private set; }
 
     public CodeGraph.Graph.CodeGraph CodeGraph { get; private set; }
 
@@ -58,7 +58,7 @@ public sealed class FeatureMapTabViewModel : ITabViewModel
 
     public Action ActivateCodeExplorerTab { get; }
 
-    public string? RequestedStartTypeId { get; private set; }
+    public FeatureMapQuery CurrentQuery { get; private set; }
 
     public event Action? ModelUpdated;
 
@@ -66,21 +66,22 @@ public sealed class FeatureMapTabViewModel : ITabViewModel
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public void UpdateModel(FeatureMapModel model, CodeGraph.Graph.CodeGraph codeGraph, string? startTypeId = null)
+    public void UpdateEngine(FeatureMapEngine engine, CodeGraph.Graph.CodeGraph codeGraph, string? startTypeId = null)
     {
-        Model = model;
+        Engine = engine;
         CodeGraph = codeGraph;
-        if (startTypeId is not null)
-        {
-            RequestedStartTypeId = startTypeId;
-        }
-
+        CurrentQuery = new FeatureMapQuery(startTypeId);
         ModelUpdated?.Invoke();
+    }
+
+    public void UpdateQuery(FeatureMapQuery query)
+    {
+        CurrentQuery = query;
     }
 
     public void RequestStartType(string typeId)
     {
-        RequestedStartTypeId = typeId;
+        CurrentQuery = CurrentQuery with { StartTypeId = typeId };
         StartTypeRequested?.Invoke(typeId);
     }
 

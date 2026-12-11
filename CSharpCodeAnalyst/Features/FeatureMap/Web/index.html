@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,16 +11,17 @@
     <!-- Top Control Bar -->
     <header class="toolbar">
         <div class="toolbar-group picker-group">
-            <button id="btn-back" class="icon-btn" title="Zurück im Verlauf" disabled>&#8592;</button>
-            <button id="btn-forward" class="icon-btn" title="Vorwärts im Verlauf" disabled>&#8594;</button>
+            <button id="btn-back" class="icon-btn" data-i18n-title="backTooltip" title="Back" disabled>&#8592;</button>
+            <button id="btn-forward" class="icon-btn" data-i18n-title="forwardTooltip" title="Forward" disabled>&#8594;</button>
             <div class="search-wrap">
                 <span class="search-icon" aria-hidden="true">&#9733;</span>
                 <input id="start-search"
                        type="text"
                        autocomplete="off"
                        spellcheck="false"
-                       placeholder="Startpunkt suchen (z.B. MainWindow)..." />
-                <button id="btn-clear-start" class="clear-btn hidden" title="Startpunkt zurücksetzen">&times;</button>
+                       data-i18n-placeholder="searchPlaceholder"
+                       placeholder="Find start type..." />
+                <button id="btn-clear-start" class="clear-btn hidden" data-i18n-title="clearStartTooltip" title="Clear start type">&times;</button>
                 <div id="search-dropdown" class="search-dropdown hidden"></div>
             </div>
         </div>
@@ -28,24 +29,18 @@
         <div class="toolbar-sep"></div>
 
         <!-- Direction -->
-        <div class="toolbar-group segmented" role="group" aria-label="Richtung">
-            <button class="seg-btn active" data-dir="outgoing" title="Ausgehende Abhängigkeiten ab Startpunkt (Was berührt mein Feature?)">
-                Outgoing &rarr;
-            </button>
-            <button class="seg-btn" data-dir="incoming" title="Eingehende Abhängigkeiten (Wer erreicht mich? / Blast Radius)">
-                &larr; Incoming
-            </button>
-            <button class="seg-btn" data-dir="both" title="Beide Richtungen (Zyklen / gegenseitige Erreichbarkeit in Rot)">
-                &harr; Beide
-            </button>
+        <div class="toolbar-group segmented" role="group" aria-label="Direction">
+            <button class="seg-btn active" data-dir="outgoing" data-i18n="dirOutgoing" data-i18n-title="dirOutgoingTooltip">Outgoing (Uses) &rarr;</button>
+            <button class="seg-btn" data-dir="incoming" data-i18n="dirIncoming" data-i18n-title="dirIncomingTooltip">&larr; Incoming (Used by)</button>
+            <button class="seg-btn" data-dir="both" data-i18n="dirBoth" data-i18n-title="dirBothTooltip">&harr; Both (Cycles)</button>
         </div>
 
         <!-- Hop Depth -->
-        <div class="toolbar-group hop-group" title="Maximale Hop-Tiefe der Scheinwerfer-Welle">
-            <label for="hop-slider" class="ctrl-label">Hops</label>
+        <div class="toolbar-group hop-group">
+            <label for="hop-slider" class="ctrl-label" data-i18n="hopsLabel">Hops</label>
             <input id="hop-slider" type="range" min="1" max="8" value="3" />
             <span id="hop-value" class="hop-badge">3</span>
-            <label class="mini-check" title="Unbegrenzte Tiefe (gesamte erreichbare Hülle)">
+            <label class="mini-check" data-i18n-title="hopsUnlimitedTooltip">
                 <input id="hop-unlimited" type="checkbox" />
                 <span>&infin;</span>
             </label>
@@ -53,17 +48,16 @@
 
         <div class="toolbar-sep"></div>
 
-        <!-- Geheimwaffen -->
+        <!-- Interface Bridge & Fold Utilities -->
         <div class="toolbar-group">
-            <button id="btn-bridge"
-                    class="pill-toggle active"
-                    title="Interface-Durchstich: Folgt bei Interfaces automatisch den konkreten Implementierungen (IService ⇢ ServiceImpl)">
-                <span class="dot bridge-dot"></span>I &rarr; Impl
+            <button id="btn-bridge" class="pill-toggle active" data-i18n-title="interfaceBridgeTooltip">
+                <span class="dot bridge-dot"></span>
+                <span data-i18n="interfaceBridgeLabel">I &rarr; Impl</span>
             </button>
-            <button id="btn-utilities"
-                    class="pill-toggle active"
-                    title="Utility-Rauschen wegfalten: Typen mit sehr hohem Fan-In aus der Pfadsuche heraushalten">
-                <span class="dot util-dot"></span>Utilities falten <span id="util-count" class="count-chip">0</span>
+            <button id="btn-utilities" class="pill-toggle active">
+                <span class="dot util-dot"></span>
+                <span data-i18n="foldUtilitiesLabel">Fold utilities</span>
+                <span id="util-count" class="count-chip">0</span>
             </button>
         </div>
 
@@ -71,123 +65,105 @@
 
         <!-- Pane Layout -->
         <div class="toolbar-group segmented" role="group" aria-label="Layout">
-            <button class="seg-btn active" data-layout="split" title="Landkarte oben + Fluss unten">Split</button>
-            <button class="seg-btn" data-layout="map" title="Nur Codebase-Landkarte">Karte</button>
-            <button class="seg-btn" data-layout="flow" title="Nur U-Bahn-Plan / Trace Columns">Fluss</button>
+            <button class="seg-btn active" data-layout="split" data-i18n="layoutSplit">Split</button>
+            <button class="seg-btn" data-layout="map" data-i18n="layoutMap">Map</button>
+            <button class="seg-btn" data-layout="flow" data-i18n="layoutFlow">Flow</button>
         </div>
     </header>
 
-    <!-- Active Muted/Excluded Nodes Bar (shown only when user excluded nodes) -->
+    <!-- Hidden / Muted Nodes Bar -->
     <div id="muted-bar" class="muted-bar hidden">
-        <span class="muted-label">Ausgeblendet:</span>
+        <span class="muted-label" data-i18n="hiddenLabel">Hidden:</span>
         <div id="muted-chips" class="muted-chips"></div>
-        <button id="btn-clear-muted" class="link-btn">Alle einblenden</button>
+        <button id="btn-clear-muted" class="link-btn" data-i18n="showAllButton">Show all</button>
     </div>
 
     <!-- Main Split Workspace -->
     <main id="workspace" class="workspace layout-split">
-        <!-- TOP PANE: Macro-Map + Hop-Wave Spotlight -->
+        <!-- TOP PANE: Treemap + Hop-Wave Spotlight -->
         <section id="map-pane" class="pane map-pane">
             <div class="pane-header">
                 <div class="pane-left">
-                    <span class="pane-title">Landkarte</span>
+                    <span class="pane-title" data-i18n="mapTitle">Treemap</span>
                     <nav id="map-breadcrumbs" class="breadcrumbs"></nav>
                 </div>
 
                 <div id="kpi-summary" class="kpi-summary"></div>
 
                 <div class="pane-right">
-                    <div class="segmented compact" role="group" aria-label="Kartentyp">
-                        <button class="seg-btn active" data-mapstyle="icicle" title="Icicle-Chart (Assemblies → Namespaces → Typen)">Icicle</button>
-                        <button class="seg-btn" data-mapstyle="treemap" title="Squarified Treemap (Grundriss der Codebase)">Treemap</button>
-                    </div>
-                    <div class="segmented compact" role="group" aria-label="Flächenmaß">
-                        <button class="seg-btn active" data-weight="loc" id="btn-weight-loc" title="Fläche nach Lines of Code">LOC</button>
-                        <button class="seg-btn" data-weight="members" title="Fläche nach Anzahl Member">Member</button>
-                        <button class="seg-btn" data-weight="equal" title="Alle Typen gleich groß">Gleich</button>
+                    <div id="map-legend" class="inline-legend"></div>
+                    <div class="segmented compact" role="group" aria-label="Area weight">
+                        <button class="seg-btn active" data-weight="loc" id="btn-weight-loc" data-i18n="weightLoc">LOC</button>
+                        <button class="seg-btn" data-weight="members" data-i18n="weightMembers">Members</button>
+                        <button class="seg-btn" data-weight="equal" data-i18n="weightEqual">Equal</button>
                     </div>
                 </div>
             </div>
 
             <div id="map-stage" class="map-stage">
                 <svg id="map-svg" class="map-svg"></svg>
-                <div id="map-empty" class="empty-state hidden">Keine internen Typen im Modell.</div>
-
-                <!-- Legend Pill (top-right) -->
-                <div id="map-legend" class="map-legend"></div>
-
-                <!-- Floating Shortest-Path Story Bar (bottom of map on hover/select) -->
-                <div id="path-story" class="path-story hidden">
-                    <div id="path-story-steps" class="path-story-steps"></div>
-                    <div id="path-story-actions" class="path-story-actions"></div>
-                </div>
+                <div id="map-empty" class="empty-state hidden" data-i18n="noInternalTypes">No internal types in the current model.</div>
             </div>
         </section>
 
         <!-- Resizable Horizontal Splitter -->
-        <div id="pane-splitter" class="pane-splitter" title="Ziehen zum Ändern der Größe"></div>
+        <div id="pane-splitter" class="pane-splitter"></div>
 
         <!-- BOTTOM PANE: Subway Swimlanes & Expanding Trace Columns -->
         <section id="flow-pane" class="pane flow-pane">
             <div class="pane-header">
                 <div class="pane-left">
-                    <div class="segmented compact" role="group" aria-label="Fluss-Ansicht">
-                        <button class="seg-btn active" data-flowmode="subway" title="Feature-U-Bahn-Plan: 2D-Swimlanes (Modul × Hop)">
-                            U-Bahn-Plan
-                        </button>
-                        <button class="seg-btn" data-flowmode="trace" title="Expanding Trace Columns (Miller-Columns zum gezielten Durchhangeln)">
-                            Trace Columns
-                        </button>
+                    <div class="segmented compact" role="group" aria-label="Flow view">
+                        <button class="seg-btn active" data-flowmode="subway" data-i18n="flowSubway">Subway</button>
+                        <button class="seg-btn" data-flowmode="trace" data-i18n="flowTrace">Trace Columns</button>
                     </div>
 
-                    <!-- Subway-specific controls -->
+                    <!-- Subway controls -->
                     <div id="subway-controls" class="inline-controls">
                         <div class="segmented compact" role="group" aria-label="Swimlanes">
-                            <button class="seg-btn active" data-laneby="assembly" title="Swimlanes nach Assemblies">Assemblies</button>
-                            <button class="seg-btn" data-laneby="namespace" title="Swimlanes nach Namespaces">Namespaces</button>
+                            <button class="seg-btn active" data-laneby="assembly" data-i18n="laneAssemblies">Assemblies</button>
+                            <button class="seg-btn" data-laneby="namespace" data-i18n="laneNamespaces">Namespaces</button>
                         </div>
-                        <label class="mini-check" title="Rückwärtskanten und Zyklen (Hop ≥ Ziel-Hop) als rote Bögen anzeigen">
-                            <input id="chk-back-edges" type="checkbox" checked />
-                            <span>Rückkanten</span>
+                        <label class="mini-check" data-i18n-title="sameHopEdgesTooltip">
+                            <input id="chk-same-hop" type="checkbox" />
+                            <span data-i18n="sameHopEdges">Same-hop</span>
                         </label>
-                        <label class="mini-check" title="Nur den Pfad zum aktuell ausgewählten Typ isolieren">
+                        <label class="mini-check" data-i18n-title="backEdgesTooltip">
+                            <input id="chk-back-edges" type="checkbox" checked />
+                            <span data-i18n="backEdges">Back edges</span>
+                        </label>
+                        <label class="mini-check" data-i18n-title="focusPathTooltip">
                             <input id="chk-focus-selected" type="checkbox" />
-                            <span>Nur Fokus-Pfad</span>
+                            <span data-i18n="focusPath">Focus path</span>
                         </label>
                     </div>
 
-                    <!-- Trace-specific controls -->
+                    <!-- Trace controls -->
                     <div id="trace-controls" class="inline-controls hidden">
                         <span id="trace-summary" class="trace-summary"></span>
-                        <button id="btn-trace-reset" class="small-btn" title="Spalten auf Startpunkt zurücksetzen">Zurücksetzen</button>
+                        <button id="btn-trace-reset" class="small-btn" data-i18n="resetTrace">Reset</button>
                     </div>
                 </div>
 
                 <div class="pane-right">
-                    <button id="btn-send-explorer"
-                            class="action-btn"
-                            title="Aktuellen Pfad / erkundete Typen in den Code Explorer (Cytoscape) übernehmen"
-                            disabled>
-                        &#8599; In Code Explorer
-                    </button>
+                    <button id="btn-send-explorer" class="action-btn" disabled>&#8599; Send to Code Explorer</button>
                 </div>
             </div>
 
             <!-- Subway Canvas -->
             <div id="subway-stage" class="flow-stage subway-stage">
-                <div id="subway-prompt" class="empty-state">
-                    Wähle oben einen Startpunkt oder klicke auf einen Typ in der Landkarte, um die Scheinwerfer-Welle zu starten.
+                <div id="subway-prompt" class="empty-state" data-i18n="selectStartPrompt">
+                    Pick a start type above or click any tile in the treemap to start the spotlight wave.
                 </div>
                 <div id="subway-scroll" class="subway-scroll hidden">
                     <svg id="subway-svg" class="subway-svg"></svg>
                 </div>
-                <div id="subway-utilities-drawer" class="utilities-drawer hidden"></div>
             </div>
 
             <!-- Trace Columns Canvas -->
             <div id="trace-stage" class="flow-stage trace-stage hidden">
-                <div id="trace-prompt" class="empty-state">
-                    Wähle oben einen Startpunkt oder klicke auf einen Typ in der Landkarte, um die Trace Columns zu starten.
+                <div id="trace-prompt" class="empty-state" data-i18n="selectStartPrompt">
+                    Pick a start type above or click any tile in the treemap to start the spotlight wave.
                 </div>
                 <div id="trace-scroll" class="trace-scroll hidden">
                     <svg id="trace-connectors" class="trace-connectors"></svg>
@@ -197,13 +173,24 @@
         </section>
     </main>
 
-    <!-- Floating Hover Tooltip -->
-    <div id="tooltip" class="tooltip hidden"></div>
+    <!-- Fixed Global Footer (always visible in Split, Map & Flow; replaces all floating tooltips & overlays) -->
+    <footer id="global-footer" class="global-footer">
+        <div class="footer-row footer-info-row">
+            <div id="footer-element-info" class="footer-element-info"></div>
+            <div class="footer-right-area">
+                <button id="btn-util-popover" class="util-footer-chip hidden"></button>
+                <div id="util-popover" class="util-popover hidden"></div>
+            </div>
+        </div>
+        <div id="footer-path-row" class="footer-row footer-path-row">
+            <div id="footer-path-steps" class="footer-path-steps"></div>
+        </div>
+    </footer>
 
-    <!-- Custom Context Menu -->
+    <!-- Context Menu -->
     <div id="context-menu" class="context-menu hidden"></div>
 </div>
 
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

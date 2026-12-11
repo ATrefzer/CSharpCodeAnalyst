@@ -1,25 +1,31 @@
+using CSharpCodeAnalyst.CodeGraph.Colors;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.CodeGraph.Metrics;
 
 namespace CSharpCodeAnalyst.CodeGraph.Algorithms.FeatureMap;
 
 /// <summary>
-///     Builds a <see cref="FeatureMapModel" /> from a <see cref="Graph.CodeGraph" /> and optional
-///     <see cref="MetricStore" />.
+///     Builds a <see cref="FeatureMapModel" /> (and <see cref="FeatureMapEngine" />) from a
+///     <see cref="Graph.CodeGraph" /> and optional <see cref="MetricStore" />.
 ///     <para>
 ///         Follows the same type-lifting semantics as <see cref="Metrics.TypeGraph" />: only internal
 ///         types are included, fine-grained member relationships are lifted to their containing types,
 ///         self-edges and non-dependency relationships are dropped, and parallel edges are aggregated
-///         with their count and distinct relationship kinds.
+///         with their count and prioritized relationship kinds.
 ///     </para>
 /// </summary>
 public static class FeatureMapModelBuilder
 {
     private const int MinTypesForUtilityDetection = 12;
     private const int MinUtilityFanInFloor = 6;
-    private const double UtilityPercentile = 0.94;
+    private const double MaxUtilityRatio = 0.06;
 
     public static FeatureMapModel Build(Graph.CodeGraph graph, MetricStore? metricStore = null)
+    {
+        return BuildEngine(graph, metricStore).Model;
+    }
+
+    public static FeatureMapEngine BuildEngine(Graph.CodeGraph graph, MetricStore? metricStore = null)
     {
         ArgumentNullException.ThrowIfNull(graph);
 
@@ -30,7 +36,7 @@ public static class FeatureMapModelBuilder
 
         if (internalTypes.Count == 0)
         {
-            return new FeatureMapModel
+            var emptyModel = new FeatureMapModel
             {
                 Types = [],
                 Edges = [],
@@ -38,13 +44,15 @@ public static class FeatureMapModelBuilder
                 DefaultUtilityFanInThreshold = int.MaxValue,
                 HasLocMetrics = false
             };
+            return new FeatureMapEngine(emptyModel, new Dictionary<(string, string), List<Relationship>>());
         }
 
         var typeIds = internalTypes.Select(t => t.Id).ToHashSet();
 
         // Aggregate fine-grained dependency relationships onto (sourceType -> targetType) pairs,
-        // and simultaneously collect interface implementation bridges (interface -> implementer).
+        // keep the underlying relationships for edge inspection, and collect interface bridges.
         var edgeAccumulators = new Dictionary<(string Source, string Target), EdgeAccumulator>();
+        var rawRelationships = new Dictionary<(string Source, string Target), List<Relationship>>();
         var bridgeSet = new HashSet<(string InterfaceId, string ImplementationId)>();
 
         foreach (var relationship in graph.GetAllRelationships())
@@ -71,10 +79,12 @@ public static class FeatureMapModelBuilder
             {
                 acc = new EdgeAccumulator();
                 edgeAccumulators[key] = acc;
+                rawRelationships[key] = [];
             }
 
             acc.Weight++;
             acc.Kinds.Add(relationship.Type);
+            rawRelationships[key].Add(relationship);
 
             if (relationship.Type == RelationshipType.Implements &&
                 targetType.ElementType == CodeElementType.Interface)
@@ -95,7 +105,8 @@ public static class FeatureMapModelBuilder
             fanIn[targetId]++;
 
             var kinds = acc.Kinds
-                .OrderBy(k => k)
+                .OrderBy(GetRelationshipPriority)
+                .ThenBy(k => k.ToString(), StringComparer.Ordinal)
                 .Select(k => k.ToString())
                 .ToList();
 
@@ -120,6 +131,8 @@ public static class FeatureMapModelBuilder
             var assemblyName = assembly?.Name ?? "(Default)";
             var namespaceId = ns?.Id ?? $"{assemblyId}::__global__";
             var namespaceName = FormatNamespaceName(ns, assemblyName);
+            var fullName = FormatCleanFullName(type, assemblyName);
+            var colorHex = $"#{ColorDefinitions.GetRbgOf(type.ElementType):X6}";
 
             var typeFanIn = fanIn[type.Id];
             var typeFanOut = fanOut[type.Id];
@@ -127,8 +140,9 @@ public static class FeatureMapModelBuilder
             types.Add(new FeatureMapType(
                 Id: type.Id,
                 Name: type.Name,
-                FullName: type.GetFullPath(omitGlobalNamespace: true),
+                FullName: fullName,
                 ElementType: type.ElementType.ToString(),
+                ColorHex: colorHex,
                 AssemblyId: assemblyId,
                 AssemblyName: assemblyName,
                 NamespaceId: namespaceId,
@@ -147,7 +161,7 @@ public static class FeatureMapModelBuilder
             .Select(b => new FeatureMapBridge(b.InterfaceId, b.ImplementationId))
             .ToList();
 
-        return new FeatureMapModel
+        var model = new FeatureMapModel
         {
             Types = types,
             Edges = edges,
@@ -155,6 +169,8 @@ public static class FeatureMapModelBuilder
             DefaultUtilityFanInThreshold = utilityThreshold,
             HasLocMetrics = hasAnyLoc
         };
+
+        return new FeatureMapEngine(model, rawRelationships);
     }
 
     /// <summary>
@@ -168,6 +184,31 @@ public static class FeatureMapModelBuilder
         return type is { IsExternal: false } ? type.Id : null;
     }
 
+    /// <summary>
+    ///     Explicit priority order when a pair of types shares multiple relationship kinds, so the
+    ///     most informative runtime/structural link leads (e.g. Calls before Uses).
+    /// </summary>
+    internal static int GetRelationshipPriority(RelationshipType type)
+    {
+        return type switch
+        {
+            RelationshipType.Calls => 0,
+            RelationshipType.Creates => 1,
+            RelationshipType.Implements => 2,
+            RelationshipType.Inherits => 3,
+            RelationshipType.Invokes => 4,
+            RelationshipType.Overrides => 5,
+            RelationshipType.Uses => 6,
+            RelationshipType.UsesAttribute => 7,
+            _ => 8
+        };
+    }
+
+    /// <summary>
+    ///     Picks the smallest fan-in threshold &gt;= <see cref="MinUtilityFanInFloor" /> such that at
+    ///     most ~6 % of all types are classified as utilities. Bumping past ties ensures a common
+    ///     small fan-in (e.g. 6) cannot sweep hundreds of ordinary types into the utility bucket.
+    /// </summary>
     private static int ComputeUtilityThreshold(IEnumerable<int> fanInValues)
     {
         var sorted = fanInValues.OrderBy(v => v).ToList();
@@ -176,9 +217,37 @@ public static class FeatureMapModelBuilder
             return int.MaxValue;
         }
 
-        var index = Math.Clamp((int)Math.Floor((sorted.Count - 1) * UtilityPercentile), 0, sorted.Count - 1);
-        var percentileValue = sorted[index];
-        return Math.Max(percentileValue, MinUtilityFanInFloor);
+        var maxUtilities = Math.Max(1, (int)Math.Floor(sorted.Count * MaxUtilityRatio));
+        var candidateIndex = Math.Clamp(sorted.Count - maxUtilities, 0, sorted.Count - 1);
+        var candidate = Math.Max(sorted[candidateIndex], MinUtilityFanInFloor);
+
+        // If ties at 'candidate' would push the utility count above our cap, bump past the tie.
+        while (CountAtLeast(sorted, candidate) > maxUtilities)
+        {
+            candidate++;
+        }
+
+        return CountAtLeast(sorted, candidate) == 0 ? int.MaxValue : candidate;
+    }
+
+    private static int CountAtLeast(List<int> sortedAscending, int threshold)
+    {
+        var lo = 0;
+        var hi = sortedAscending.Count;
+        while (lo < hi)
+        {
+            var mid = lo + (hi - lo) / 2;
+            if (sortedAscending[mid] < threshold)
+            {
+                lo = mid + 1;
+            }
+            else
+            {
+                hi = mid;
+            }
+        }
+
+        return sortedAscending.Count - lo;
     }
 
     private static CodeElement? FindContainingType(Graph.CodeGraph graph, string elementId)
@@ -208,6 +277,18 @@ public static class FeatureMapModelBuilder
         return null;
     }
 
+    private static string FormatCleanFullName(CodeElement type, string assemblyName)
+    {
+        var raw = type.GetFullPath(omitGlobalNamespace: true);
+        var doubledPrefix = assemblyName + "." + assemblyName + ".";
+        if (raw.StartsWith(doubledPrefix, StringComparison.Ordinal))
+        {
+            return raw[(assemblyName.Length + 1)..];
+        }
+
+        return raw;
+    }
+
     private static string FormatNamespaceName(CodeElement? ns, string assemblyName)
     {
         if (ns is null)
@@ -221,7 +302,6 @@ public static class FeatureMapModelBuilder
             return "(global)";
         }
 
-        // Collect all namespace segments from assembly down to this namespace.
         var segments = new List<string>();
         var current = ns;
         while (current is not null && current.ElementType == CodeElementType.Namespace)
@@ -243,8 +323,6 @@ public static class FeatureMapModelBuilder
 
         var full = string.Join(".", segments);
 
-        // Trim redundant assembly prefix when it matches exactly so labels stay compact inside
-        // their assembly lane (e.g. "CSharpCodeAnalyst.Features.Graph" -> "Features.Graph").
         if (full.StartsWith(assemblyName + ".", StringComparison.Ordinal))
         {
             return full[(assemblyName.Length + 1)..];

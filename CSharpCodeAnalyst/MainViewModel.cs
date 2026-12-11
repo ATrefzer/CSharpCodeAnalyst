@@ -933,14 +933,14 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        FeatureMapModel? model = null;
+        FeatureMapEngine? engine = null;
         var codeGraph = _codeGraph;
         var metricStore = _metricStore;
         try
         {
             IsLoading = true;
             LoadMessage = Strings.BuildingFeatureMap_Message;
-            await Task.Run(() => { model = FeatureMapModelBuilder.Build(codeGraph, metricStore); });
+            await Task.Run(() => { engine = FeatureMapModelBuilder.BuildEngine(codeGraph, metricStore); });
         }
         catch (Exception ex)
         {
@@ -952,7 +952,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             IsLoading = false;
         }
 
-        if (model is null)
+        if (engine is null)
         {
             return;
         }
@@ -962,7 +962,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             var tab = new FeatureMapTabViewModel(
                 tabId,
                 Strings.FeatureMap_TabHeader,
-                model,
+                engine,
                 codeGraph,
                 _messaging,
                 () => SelectedRightTabIndex = TabIndices.Right.WebView,
@@ -973,7 +973,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         }
         else
         {
-            existing.UpdateModel(model, codeGraph, initialStartTypeId);
+            existing.UpdateEngine(engine, codeGraph, initialStartTypeId);
             DynamicTabActivated?.Invoke(existing);
         }
     }
