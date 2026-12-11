@@ -4,6 +4,12 @@ import { svgEl, escapeHtml, truncate, iconImgHtml, formatKindsBadge, formatStrin
  * Renders Expanding Trace Columns (Miller-Columns) using neighbor lists computed in C#.
  */
 export function renderTraceView(columnsContainer, connectorsSvg, scrollContainer, state, callbacks) {
+    // Preserve vertical scroll per column and horizontal scroll so clicking a row far down
+    // never jumps back to the top.
+    const prevColScrollTops = [...columnsContainer.querySelectorAll('.trace-col-body')].map(b => b.scrollTop);
+    const prevScrollLeft = scrollContainer.scrollLeft;
+    const prevColCount = prevColScrollTops.length;
+
     columnsContainer.innerHTML = '';
 
     if (!state.startTypeId || !state.typesById.has(state.startTypeId)) {
@@ -19,6 +25,23 @@ export function renderTraceView(columnsContainer, connectorsSvg, scrollContainer
         const prevSelected = state.traceColumns[colIdx - 1]?.selectedIds || [];
         if (!col.neighbors) continue;
         columnsContainer.appendChild(buildNeighborColumn(colIdx, prevSelected, col, state, callbacks));
+    }
+
+    // Restore each existing column's scrollTop before drawing connectors.
+    const newBodies = [...columnsContainer.querySelectorAll('.trace-col-body')];
+    newBodies.forEach((body, idx) => {
+        if (idx < prevColScrollTops.length) {
+            body.scrollTop = prevColScrollTops[idx];
+        }
+    });
+    scrollContainer.scrollLeft = prevScrollLeft;
+
+    // If a brand-new column opened to the right, gently bring it into view horizontally.
+    if (newBodies.length > prevColCount) {
+        const maxScroll = Math.max(0, scrollContainer.scrollWidth - scrollContainer.clientWidth);
+        if (maxScroll > scrollContainer.scrollLeft) {
+            scrollContainer.scrollLeft = maxScroll;
+        }
     }
 
     requestAnimationFrame(() => drawTraceConnectors(columnsContainer, connectorsSvg, scrollContainer));

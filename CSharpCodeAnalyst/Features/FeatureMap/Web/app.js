@@ -565,8 +565,20 @@ function selectType(id) {
     postToHost({ type: 'selectElement', id });
     renderTreemapPathOverlay(el.mapSvg, state);
     if (state.flowMode === 'subway') {
-        // Stable selection: never re-sort or re-render cards on click!
-        applySubwayHighlight(el.subwaySvg, state, id);
+        // Check if any ancestor along the shortest path is currently hidden inside a "+ N more" pill.
+        // Only re-render Subway when a hidden path ancestor needs to be surfaced; otherwise highlight in place.
+        const path = reconstructShortestPath(state.spotlight, id);
+        const hasHiddenPathNode = Boolean(path && path.nodes.some(nid =>
+            !el.subwaySvg.querySelector(`.station-group[data-type-id="${CSS.escape(nid)}"]`)));
+        if (hasHiddenPathNode) {
+            const prevTop = el.subwayScroll.scrollTop;
+            const prevLeft = el.subwayScroll.scrollLeft;
+            renderFlowPane();
+            el.subwayScroll.scrollTop = prevTop;
+            el.subwayScroll.scrollLeft = prevLeft;
+        } else {
+            applySubwayHighlight(el.subwaySvg, state, id);
+        }
     }
     renderGlobalFooter();
     updateSendExplorerButton();

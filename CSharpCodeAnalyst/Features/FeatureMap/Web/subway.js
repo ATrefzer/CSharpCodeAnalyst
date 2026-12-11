@@ -64,10 +64,35 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
     const stationPos = new Map();
     const hiddenInCells = [];
 
+    // If a station is pinned, collect its shortest-path nodes so any path ancestor hidden
+    // inside a "+ N more" cell is surfaced right above the pill (leaving existing cards untouched).
+    const pinnedPathSet = new Set();
+    if (state.selectedTypeId) {
+        const pinnedPath = reconstructShortestPath(sp, state.selectedTypeId);
+        if (pinnedPath) {
+            for (const nid of pinnedPath.nodes) pinnedPathSet.add(nid);
+        }
+    }
+
+    const computeVisibleCellSlice = (list, expanded) => {
+        if (expanded || list.length <= MAX_CARDS_PER_CELL) {
+            return { shown: list, hiddenCount: 0 };
+        }
+        const shown = list.slice(0, MAX_CARDS_PER_CELL);
+        const shownIds = new Set(shown.map(t => t.id));
+        for (let i = MAX_CARDS_PER_CELL; i < list.length; i++) {
+            if (pinnedPathSet.has(list[i].id) && !shownIds.has(list[i].id)) {
+                shown.push(list[i]);
+                shownIds.add(list[i].id);
+            }
+        }
+        return { shown, hiddenCount: list.length - shown.length };
+    };
+
     for (const lane of lanes) {
         let maxCards = 1;
         for (const [hop, list] of lane.byHop) {
-            // Stable order: Start first, then degree & name. Never reorder on selection!
+            // Stable order: Start first, then degree & name. Never reorder existing cards on selection!
             list.sort((a, b) => {
                 if (a.id === sp.startTypeId) return -1;
                 if (b.id === sp.startTypeId) return 1;
@@ -76,8 +101,8 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
 
             const cellKey = `${lane.id}::${hop}`;
             const expanded = state.expandedCells.has(cellKey);
-            const shown = expanded ? list.length : Math.min(list.length, MAX_CARDS_PER_CELL);
-            const rows = shown + (!expanded && list.length > MAX_CARDS_PER_CELL ? 1 : 0);
+            const { shown, hiddenCount } = computeVisibleCellSlice(list, expanded);
+            const rows = shown.length + (hiddenCount > 0 ? 1 : 0);
             if (rows > maxCards) maxCards = rows;
         }
 
@@ -87,7 +112,7 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
         for (const [hop, list] of lane.byHop) {
             const cellKey = `${lane.id}::${hop}`;
             const expanded = state.expandedCells.has(cellKey);
-            const shown = expanded ? list : list.slice(0, MAX_CARDS_PER_CELL);
+            const { shown, hiddenCount } = computeVisibleCellSlice(list, expanded);
             const x = laneLabelW + hop * colW + 16;
 
             shown.forEach((t, i) => {
@@ -95,9 +120,9 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
                 stationPos.set(t.id, { x, y, w: cardW, h: cardH, hop, laneId: lane.id, type: t });
             });
 
-            if (!expanded && list.length > MAX_CARDS_PER_CELL) {
+            if (hiddenCount > 0) {
                 const y = curY + lanePadY + shown.length * (cardH + cardGap);
-                hiddenInCells.push({ cellKey, x, y, w: cardW, h: 22, moreCount: list.length - MAX_CARDS_PER_CELL });
+                hiddenInCells.push({ cellKey, x, y, w: cardW, h: 22, moreCount: hiddenCount });
             }
         }
         curY += laneH;
