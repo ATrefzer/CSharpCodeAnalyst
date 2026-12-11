@@ -126,14 +126,14 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
 
     const defs = svgEl('defs');
     defs.innerHTML = `
-        <marker id="sub-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-            <path d="M 0 1 L 7 4 L 0 7 z" fill="#64748b" />
+        <marker id="sub-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#64748b" />
         </marker>
-        <marker id="sub-arrow-bridge" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-            <path d="M 0 1 L 7 4 L 0 7 z" fill="#7c3aed" />
+        <marker id="sub-arrow-bridge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed" />
         </marker>
-        <marker id="sub-arrow-back" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
-            <path d="M 0 1 L 7 4 L 0 7 z" fill="#dc2626" />
+        <marker id="sub-arrow-back" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#dc2626" />
         </marker>
     `;
     svg.appendChild(defs);
@@ -175,13 +175,27 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
         bgLayer.appendChild(svgEl('line', { x1: 0, y1: y + h, x2: totalW, y2: y + h, stroke: '#e2e8f0', 'stroke-width': 1 }));
         bgLayer.appendChild(svgEl('rect', { x: 0, y: y + 1, width: 4, height: h - 2, fill: state.assemblyColor.get(lane.id) || '#cbd5e1' }));
 
+        const laneHit = svgEl('g', { style: 'cursor: default' });
+        const titleEl = svgEl('title');
+        titleEl.textContent = `${lane.name} (${lane.count} ${lane.count === 1 ? 'type' : 'types'})`;
+        laneHit.appendChild(titleEl);
+        laneHit.appendChild(svgEl('rect', { x: 4, y, width: laneLabelW - 8, height: h, fill: 'transparent' }));
+
         const label = svgEl('text', { x: 12, y: y + 22, fill: '#0f172a', 'font-size': 11.5, 'font-weight': '600' });
         label.textContent = truncate(lane.name, state.laneBy === 'namespace' ? 28 : 22);
-        bgLayer.appendChild(label);
+        laneHit.appendChild(label);
 
         const sub = svgEl('text', { x: 12, y: y + 36, fill: '#64748b', 'font-size': 10 });
         sub.textContent = `${lane.count} ${lane.count === 1 ? 'type' : 'types'}`;
-        bgLayer.appendChild(sub);
+        laneHit.appendChild(sub);
+
+        laneHit.addEventListener('mouseenter', () => callbacks.onHoverLane?.(
+            state.laneBy === 'namespace' ? 'Namespace' : 'Assembly',
+            lane.name,
+            lane.count
+        ));
+        laneHit.addEventListener('mouseleave', () => callbacks.onLeave());
+        bgLayer.appendChild(laneHit);
     });
 
     // Draw edges with clean category-specific routing + clickable hit-targets

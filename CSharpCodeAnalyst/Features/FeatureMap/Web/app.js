@@ -243,7 +243,7 @@ function loadData(payload) {
 
     if (payload.startTypeId && state.typesById.has(payload.startTypeId)) {
         state.startTypeId = payload.startTypeId;
-        state.selectedTypeId = payload.startTypeId;
+        state.selectedTypeId = null;
         state.history = [payload.startTypeId];
         state.historyIndex = 0;
         el.startSearch.value = state.typesById.get(payload.startTypeId).name;
@@ -286,7 +286,7 @@ function setStartType(typeId, pushHistory = true) {
     }
 
     state.startTypeId = typeId;
-    state.selectedTypeId = typeId;
+    state.selectedTypeId = null;
     state.hoveredTypeId = null;
     state.hoveredEdge = null;
     state.selectedEdgeKey = null;
@@ -356,7 +356,10 @@ function renderTreemap() {
             state.hoveredContainer = null;
             state.hoveredEdge = null;
             renderTreemapPathOverlay(el.mapSvg, state);
-            if (state.flowMode === 'subway') applySubwayHighlight(el.subwaySvg, state, id);
+            if (state.flowMode === 'subway') {
+                const subFocus = state.spotlight?.primaryDistances?.[id] !== undefined ? id : state.selectedTypeId;
+                applySubwayHighlight(el.subwaySvg, state, subFocus);
+            }
             renderGlobalFooter();
         },
         onHoverContainer: (kind, name, stats) => {
@@ -426,6 +429,12 @@ function renderFlowPane() {
                 state.hoveredEdge = edge;
                 state.hoveredTypeId = null;
                 state.hoveredContainer = null;
+                renderGlobalFooter();
+            },
+            onHoverLane: (kind, name, count) => {
+                state.hoveredTypeId = null;
+                state.hoveredEdge = null;
+                state.hoveredContainer = { kind, name, stats: { total: count, reached: count }, isLane: true };
                 renderGlobalFooter();
             },
             onLeave: () => {
@@ -564,16 +573,19 @@ function renderFooterInfoRow() {
     }
 
     if (state.hoveredContainer) {
-        const { kind, name, stats } = state.hoveredContainer;
+        const { kind, name, stats, isLane } = state.hoveredContainer;
         const pct = stats.total > 0 ? ((stats.reached / stats.total) * 100).toFixed(0) : '0';
-        const reachBadge = state.spotlight
-            ? `<span class="footer-badge hop">${stats.reached} / ${stats.total} reached (${pct}%)</span>`
-            : `<span class="footer-badge muted">${stats.total} types</span>`;
+        const reachBadge = isLane
+            ? `<span class="footer-badge hop">${stats.total} ${stats.total === 1 ? 'type' : 'types'} in lane</span>`
+            : (state.spotlight
+                ? `<span class="footer-badge hop">${stats.reached} / ${stats.total} reached (${pct}%)</span>`
+                : `<span class="footer-badge muted">${stats.total} types</span>`);
+        const hint = isLane ? '' : `<span class="footer-fullname">Click header to zoom in</span>`;
         el.footerElementInfo.innerHTML = `
             ${iconImgHtml(state.icons, kind)}
             <span class="footer-name">${escapeHtml(name)}</span>
             ${reachBadge}
-            <span class="footer-fullname">Click header to zoom in</span>
+            ${hint}
         `;
         return;
     }
@@ -653,11 +665,17 @@ function renderFooterUtilitiesChip() {
 }
 
 function renderFooterPathRow() {
-    const focusId = state.hoveredTypeId || state.selectedTypeId;
+    const hoveredReached = state.hoveredTypeId && state.spotlight?.primaryDistances?.[state.hoveredTypeId] !== undefined
+        ? state.hoveredTypeId
+        : null;
+    const pinnedTarget = state.selectedTypeId && state.selectedTypeId !== state.startTypeId
+        ? state.selectedTypeId
+        : null;
+    const focusId = hoveredReached || pinnedTarget;
     const path = reconstructShortestPath(state.spotlight, focusId);
     el.footerPathSteps.innerHTML = '';
 
-    if (!path || path.nodes.length === 0) {
+    if (!path || path.nodes.length < 2) {
         el.footerPathSteps.innerHTML = `<span class="footer-idle">${escapeHtml(state.startTypeId ? 'Hover or click a reached type to trace its shortest path.' : '')}</span>`;
         return;
     }
@@ -1135,7 +1153,16 @@ function initEvents() {
         if (ev.key === 'Escape') {
             el.contextMenu.classList.add('hidden');
             state.utilPopoverOpen = false;
-            renderFooterUtilitiesChip();
+            if (state.selectedTypeId || state.selectedEdgeKey) {
+                state.selectedTypeId = null;
+                state.selectedEdgeKey = null;
+                renderTreemapPathOverlay(el.mapSvg, state);
+                if (state.flowMode === 'subway') applySubwayHighlight(el.subwaySvg, state, null);
+                renderGlobalFooter();
+                updateSendExplorerButton();
+            } else {
+                renderFooterUtilitiesChip();
+            }
         }
     });
 

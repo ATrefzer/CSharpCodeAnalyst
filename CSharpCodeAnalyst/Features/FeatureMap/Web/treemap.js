@@ -121,7 +121,13 @@ export function renderTreemapPathOverlay(svg, state) {
         if (selRect) selRect.classList.add('selected');
     }
 
-    const focusId = state.hoveredTypeId || state.selectedTypeId;
+    const hoveredReached = state.hoveredTypeId && state.spotlight?.primaryDistances?.[state.hoveredTypeId] !== undefined
+        ? state.hoveredTypeId
+        : null;
+    const pinnedTarget = state.selectedTypeId && state.selectedTypeId !== state.startTypeId
+        ? state.selectedTypeId
+        : null;
+    const focusId = hoveredReached || pinnedTarget;
     const path = reconstructShortestPath(state.spotlight, focusId);
     if (!path || path.nodes.length < 2) return;
 
@@ -142,12 +148,23 @@ export function renderTreemapPathOverlay(svg, state) {
         const p0 = isIncoming ? toRect : fromRect;
         const p2 = isIncoming ? fromRect : toRect;
 
-        const dist = Math.hypot(p2.cx - p0.cx, p2.cy - p0.cy);
+        const dx = p2.cx - p0.cx;
+        const dy = p2.cy - p0.cy;
+        const dist = Math.hypot(dx, dy);
         if (dist < 4) continue;
 
-        const lift = Math.min(72, Math.max(22, dist * 0.28));
-        const mx = (p0.cx + p2.cx) / 2;
-        const my = Math.max(10, Math.min(p0.cy, p2.cy) - lift);
+        // Bow perpendicularly to the chord so horizontal paths arch gently upward and
+        // vertical paths bow cleanly to the side and dock directly from below/above without overshooting.
+        let nx = -dy / dist;
+        let ny = dx / dist;
+        if (Math.abs(dx) >= Math.abs(dy)) {
+            if (ny > 0) { nx = -nx; ny = -ny; }
+        } else if (nx < 0) {
+            nx = -nx; ny = -ny;
+        }
+        const bow = Math.min(46, Math.max(12, dist * 0.18));
+        const mx = Math.max(10, (p0.cx + p2.cx) / 2 + nx * bow);
+        const my = Math.max(10, (p0.cy + p2.cy) / 2 + ny * bow);
 
         // Trim start and end along exact quadratic Bezier tangents so the arrowhead sits
         // completely outside the numbered step circle (radius 8.5 + border) and is never covered.
