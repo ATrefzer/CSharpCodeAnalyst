@@ -383,8 +383,15 @@ function renderTreemap() {
         onDblClickType: (id) => setStartType(id, true),
         onZoom: (scope) => {
             state.zoomScope = scope;
+            // Unpin any selected tile/edge when changing zoom level so no off-screen pin remains active.
+            state.selectedTypeId = null;
+            state.selectedEdgeKey = null;
+            state.hoveredTypeId = null;
             renderBreadcrumbs();
             renderTreemap();
+            if (state.flowMode === 'subway') applySubwayHighlight(el.subwaySvg, state, null);
+            renderGlobalFooter();
+            updateSendExplorerButton();
         },
         onContextMenu: (ev, id) => openContextMenu(ev, id)
     });
@@ -773,8 +780,14 @@ function renderBreadcrumbs() {
         if (idx < parts.length - 1) {
             btn.addEventListener('click', () => {
                 state.zoomScope = p.scope;
+                state.selectedTypeId = null;
+                state.selectedEdgeKey = null;
+                state.hoveredTypeId = null;
                 renderBreadcrumbs();
                 renderTreemap();
+                if (state.flowMode === 'subway') applySubwayHighlight(el.subwaySvg, state, null);
+                renderGlobalFooter();
+                updateSendExplorerButton();
             });
         }
         el.mapBreadcrumbs.appendChild(btn);
@@ -1130,10 +1143,19 @@ function initEvents() {
         requestAnimationFrame(() => drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll)));
 
     let resizeRaf = 0;
+    let lastMapW = 0;
+    let lastMapH = 0;
     const ro = new ResizeObserver(() => {
         cancelAnimationFrame(resizeRaf);
         resizeRaf = requestAnimationFrame(() => {
-            renderTreemap();
+            const mr = el.mapStage.getBoundingClientRect();
+            const mw = Math.floor(mr.width);
+            const mh = Math.floor(mr.height);
+            if (mw !== lastMapW || mh !== lastMapH) {
+                lastMapW = mw;
+                lastMapH = mh;
+                renderTreemap();
+            }
             if (state.flowMode === 'trace') drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll);
         });
     });

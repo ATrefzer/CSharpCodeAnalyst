@@ -836,7 +836,8 @@ html, body {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    min-height: 56px;
+    height: 62px;
+    overflow: visible;
     position: relative;
 }
 
@@ -845,7 +846,8 @@ html, body {
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    min-height: 22px;
+    height: 24px;
+    flex-shrink: 0;
 }
 
 .footer-element-info {

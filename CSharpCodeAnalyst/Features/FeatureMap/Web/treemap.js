@@ -27,11 +27,14 @@ export function renderTreemapView(svg, stage, state, callbacks) {
             <rect width="6" height="6" fill="#e2e8f0" />
             <line x1="0" y1="0" x2="0" y2="6" stroke="#94a3b8" stroke-width="1.6" />
         </pattern>
-        <marker id="path-arrow-normal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ea580c" />
+        <marker id="path-arrow-normal" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 9 5 L 0 9 L 2.2 5 z" fill="#ea580c" />
         </marker>
-        <marker id="path-arrow-bridge" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
-            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed" />
+        <marker id="path-arrow-incoming" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 9 5 L 0 9 L 2.2 5 z" fill="#047857" />
+        </marker>
+        <marker id="path-arrow-bridge" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M 0 1 L 9 5 L 0 9 L 2.2 5 z" fill="#7c3aed" />
         </marker>
     `;
     svg.appendChild(defs);
@@ -132,22 +135,52 @@ export function renderTreemapPathOverlay(svg, state) {
         const toRect = state.mapTypeRects.get(edge.toId);
         if (!fromRect || !toRect) continue;
 
-        const dist = Math.hypot(toRect.cx - fromRect.cx, toRect.cy - fromRect.cy);
-        const lift = Math.min(72, Math.max(20, dist * 0.26));
-        const mx = (fromRect.cx + toRect.cx) / 2;
-        const my = Math.max(8, Math.min(fromRect.cy, toRect.cy) - lift);
-        const d = `M ${fromRect.cx} ${fromRect.cy} Q ${mx} ${my} ${toRect.cx} ${toRect.cy}`;
+        // Draw arrow in the real compile-time dependency direction:
+        // Outgoing: Start -> ... -> Target (fromId -> toId)
+        // Incoming: Consumer -> ... -> Start (toId -> fromId, pointing toward Start!)
+        const isIncoming = edge.direction === 'incoming' && !edge.isBridge;
+        const p0 = isIncoming ? toRect : fromRect;
+        const p2 = isIncoming ? fromRect : toRect;
+
+        const dist = Math.hypot(p2.cx - p0.cx, p2.cy - p0.cy);
+        if (dist < 4) continue;
+
+        const lift = Math.min(72, Math.max(22, dist * 0.28));
+        const mx = (p0.cx + p2.cx) / 2;
+        const my = Math.max(10, Math.min(p0.cy, p2.cy) - lift);
+
+        // Trim start and end along exact quadratic Bezier tangents so the arrowhead sits
+        // completely outside the numbered step circle (radius 8.5 + border) and is never covered.
+        const sdx = mx - p0.cx;
+        const sdy = my - p0.cy;
+        const sLen = Math.hypot(sdx, sdy) || 1;
+        const trimStart = Math.min(10, sLen * 0.35);
+        const sx = p0.cx + (sdx / sLen) * trimStart;
+        const sy = p0.cy + (sdy / sLen) * trimStart;
+
+        const edx = p2.cx - mx;
+        const edy = p2.cy - my;
+        const eLen = Math.hypot(edx, edy) || 1;
+        const trimEnd = Math.min(13.5, eLen * 0.45);
+        const ex = p2.cx - (edx / eLen) * trimEnd;
+        const ey = p2.cy - (edy / eLen) * trimEnd;
+
+        const d = `M ${sx} ${sy} Q ${mx} ${my} ${ex} ${ey}`;
+        const stroke = edge.isBridge ? '#7c3aed' : (isIncoming ? '#047857' : '#ea580c');
+        const marker = edge.isBridge
+            ? 'url(#path-arrow-bridge)'
+            : (isIncoming ? 'url(#path-arrow-incoming)' : 'url(#path-arrow-normal)');
 
         overlay.appendChild(svgEl('path', {
-            d, fill: 'none', stroke: 'rgba(255,255,255,0.9)', 'stroke-width': 4.6, 'stroke-linecap': 'round'
+            d, fill: 'none', stroke: 'rgba(255,255,255,0.92)', 'stroke-width': 5, 'stroke-linecap': 'round'
         }));
         overlay.appendChild(svgEl('path', {
             d, fill: 'none',
-            stroke: edge.isBridge ? '#7c3aed' : '#ea580c',
-            'stroke-width': 2.3,
+            stroke,
+            'stroke-width': 2.4,
             'stroke-dasharray': edge.isBridge ? '5,3' : '',
             'stroke-linecap': 'round',
-            'marker-end': edge.isBridge ? 'url(#path-arrow-bridge)' : 'url(#path-arrow-normal)'
+            'marker-end': marker
         }));
     }
 
@@ -205,17 +238,9 @@ function drawTypeTile(group, t, x, y, w, h, state, callbacks) {
 
     state.mapTypeRects.set(t.id, { x, y, w, h, cx: x + w / 2, cy: y + h / 2 });
 
-    if (w >= 42 && h >= 16) {
+    if (w >= 34 && h >= 15) {
         const textColor = isDarkFill(fill) ? '#ffffff' : '#0f172a';
-        const iconUri = state.icons[t.elementType];
-        let textX = x + 4;
-        if (iconUri && w >= 58 && h >= 18) {
-            group.appendChild(svgEl('image', {
-                href: iconUri, x: x + 3, y: y + 3, width: 12, height: 12, 'pointer-events': 'none'
-            }));
-            textX = x + 17;
-        }
-        appendFittedLabel(group, t.name, textX, y + 13, w - (textX - x) - 4, textColor, 10.5, t.id === state.startTypeId);
+        appendFittedLabel(group, t.name, x + 4, y + 13, w - 8, textColor, 10.5, t.id === state.startTypeId);
     }
 }
 
@@ -324,7 +349,7 @@ function squarify(items, x, y, w, h) {
         }
 
         if (rw >= rh) {
-            const stripW = rowSum / rh;
+            const stripW = Math.min(rw, rowSum / rh);
             let cy = ry;
             for (const item of row) {
                 const ih = stripW > 0 ? item.area / stripW : 0;
@@ -332,9 +357,9 @@ function squarify(items, x, y, w, h) {
                 cy += ih;
             }
             rx += stripW;
-            rw -= stripW;
+            rw = Math.max(0, rw - stripW);
         } else {
-            const stripH = rowSum / rw;
+            const stripH = Math.min(rh, rowSum / rw);
             let cx = rx;
             for (const item of row) {
                 const iw = stripH > 0 ? item.area / stripH : 0;
@@ -342,7 +367,7 @@ function squarify(items, x, y, w, h) {
                 cx += iw;
             }
             ry += stripH;
-            rh -= stripH;
+            rh = Math.max(0, rh - stripH);
         }
     }
     return results;
