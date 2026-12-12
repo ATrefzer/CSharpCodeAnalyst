@@ -115,7 +115,7 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
 
                 const edgeObj = toEdge(srcId, dstId, link, isInvertedFlow, isIncoming);
                 const edgeKey = edgeKeyOf(edgeObj);
-                const isSelectedEdge = state?.selectedEdgeKey === edgeKey;
+                const isSelectedEdge = Boolean(state?.selectedEdgeKeys?.has(edgeKey));
 
                 const stroke = isSelectedEdge
                     ? '#ea580c'
@@ -155,7 +155,7 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
                     });
                     hitPath.addEventListener('click', (ev) => {
                         ev.stopPropagation();
-                        callbacks.onClickEdge?.(edgeObj, edgeKey);
+                        callbacks.onClickEdge?.(edgeObj, [edgeKey]);
                     });
                 }
 
@@ -225,7 +225,7 @@ function buildNeighborColumn(colIdx, parentIds, colState, state, callbacks) {
     if (invertedFlow.length > 0) {
         const hdr = document.createElement('div');
         hdr.className = 'trace-group-label inverted-flow-group';
-        hdr.textContent = uiText('ImplementationsGroup');
+        hdr.textContent = uiText(state.direction === 'incoming' ? 'InterfacesGroup' : 'ImplementationsGroup');
         body.appendChild(hdr);
 
         for (const item of invertedFlow) {
@@ -310,7 +310,7 @@ function createTraceRow(colIdx, item, isSelected, state, callbacks) {
             const edge = parts.length === 1
                 ? parts[0]
                 : { ...parts[0], kinds: item.kinds || [], weight: item.weight || 1, parts };
-            callbacks.onClickEdge?.(edge, edgeKeyOf(parts[0]));
+            callbacks.onClickEdge?.(edge, parts.map(edgeKeyOf));
         });
     }
 

@@ -338,6 +338,34 @@ public class FeatureMapEngineTests
     }
 
     [Test]
+    public void GetTraceNeighbors_FoldedUtilityOverInvertedFlow_GoesToUtilitiesBucket()
+    {
+        var asm = _graph.CreateAssembly("App");
+        var ns = _graph.CreateNamespace("Core", asm);
+        var utilIface = _graph.CreateInterface("IMessage", ns);
+        var impl = _graph.CreateClass("OrderCreated", ns);
+        var consumers = Enumerable.Range(0, 15).Select(i => _graph.CreateClass($"Consumer{i}", ns)).ToList();
+
+        foreach (var consumer in consumers)
+        {
+            Rel(consumer, utilIface, RelationshipType.Uses);
+        }
+
+        Rel(impl, utilIface, RelationshipType.Implements);
+
+        var engine = FeatureMapModelBuilder.BuildEngine(_graph);
+        Assert.That(engine.Model.Types.Single(t => t.Id == utilIface.Id).IsUtility, Is.True);
+
+        var folded = engine.GetTraceNeighbors([impl.Id], new FeatureMapQuery(impl.Id, FeatureMapDirection.Incoming, ShowFlow: true, FoldUtilities: true));
+        Assert.That(folded.Utilities.Select(u => u.TypeId), Is.EquivalentTo(new[] { utilIface.Id }));
+        Assert.That(folded.InvertedFlow, Is.Empty);
+
+        var unfolded = engine.GetTraceNeighbors([impl.Id], new FeatureMapQuery(impl.Id, FeatureMapDirection.Incoming, ShowFlow: true, FoldUtilities: false));
+        Assert.That(unfolded.InvertedFlow.Select(u => u.TypeId), Is.EquivalentTo(new[] { utilIface.Id }));
+        Assert.That(unfolded.Utilities, Is.Empty);
+    }
+
+    [Test]
     public void ComputeSpotlight_CycleIdsAreLimitedToTheHopWindow()
     {
         var asm = _graph.CreateAssembly("App");

@@ -31,7 +31,7 @@ const state = {
     hoveredTypeId: null,
     hoveredContainer: null, // { kind, name, stats }
     hoveredEdge: null,
-    selectedEdgeKey: null,
+    selectedEdgeKeys: new Set(),
 
     // Navigation history
     history: [],
@@ -193,7 +193,7 @@ function loadData(payload) {
     state.hoveredTypeId = null;
     state.hoveredContainer = null;
     state.hoveredEdge = null;
-    state.selectedEdgeKey = null;
+    state.selectedEdgeKeys.clear();
     state.startTypeId = null;
     state.spotlight = null;
     state.cycleSet = new Set();
@@ -254,7 +254,7 @@ function loadData(payload) {
 function applySpotlight(spotlight) {
     state.spotlight = spotlight || null;
     state.cycleSet = new Set(spotlight?.cycleTypeIds || []);
-    state.selectedEdgeKey = null;
+    state.selectedEdgeKeys.clear();
     state.utilPopoverOpen = false;
     renderAll();
 }
@@ -281,7 +281,7 @@ function setStartType(typeId, pushHistory = true) {
     state.selectedTypeId = null;
     state.hoveredTypeId = null;
     state.hoveredEdge = null;
-    state.selectedEdgeKey = null;
+    state.selectedEdgeKeys.clear();
     state.mutedIds.delete(typeId);
     state.expandedCells.clear();
 
@@ -304,7 +304,7 @@ function clearStartType() {
     state.startTypeId = null;
     state.selectedTypeId = null;
     state.hoveredTypeId = null;
-    state.selectedEdgeKey = null;
+    state.selectedEdgeKeys.clear();
     state.spotlight = null;
     state.cycleSet = new Set();
     state.traceColumns = [];
@@ -366,9 +366,9 @@ function scheduleHoverLeave() {
 }
 
 function clearSelection() {
-    if (!state.selectedTypeId && !state.selectedEdgeKey) return;
+    if (!state.selectedTypeId && state.selectedEdgeKeys.size === 0) return;
     state.selectedTypeId = null;
-    state.selectedEdgeKey = null;
+    state.selectedEdgeKeys.clear();
     renderTreemapPathOverlay(el.mapSvg, state);
     if (state.flowMode === 'subway') applySubwayHighlight(el.subwaySvg, state, state.hoveredTypeId);
     renderGlobalFooter();
@@ -412,7 +412,7 @@ function renderTreemap() {
             state.zoomScope = scope;
             // Unpin any selected tile/edge when changing zoom level so no off-screen pin remains active.
             state.selectedTypeId = null;
-            state.selectedEdgeKey = null;
+            state.selectedEdgeKeys.clear();
             state.hoveredTypeId = null;
             renderBreadcrumbs();
             renderTreemap();
@@ -470,7 +470,7 @@ function renderFlowPane() {
             onClickType: (id) => selectType(id),
             onDblClickType: (id) => setStartType(id, true),
             onClickEdge: (edge, edgeKey) => {
-                state.selectedEdgeKey = edgeKey;
+                state.selectedEdgeKeys = new Set([edgeKey]);
                 state.hoveredEdge = edge;
                 applySubwayHighlight(el.subwaySvg, state, state.selectedTypeId);
                 renderGlobalFooter();
@@ -510,8 +510,8 @@ function renderFlowPane() {
                 state.hoveredTypeId = null;
                 renderGlobalFooter();
             },
-            onClickEdge: (edge, edgeKey) => {
-                state.selectedEdgeKey = edgeKey;
+            onClickEdge: (edge, edgeKeys) => {
+                state.selectedEdgeKeys = new Set(edgeKeys);
                 state.hoveredEdge = edge;
                 drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll, state, traceCallbacks);
                 renderGlobalFooter();
@@ -560,7 +560,7 @@ function renderFlowPane() {
 function selectType(id) {
     cancelHoverLeave();
     state.selectedTypeId = id;
-    state.selectedEdgeKey = null;
+    state.selectedEdgeKeys.clear();
     postToHost({ type: 'selectElement', id });
     renderTreemapPathOverlay(el.mapSvg, state);
     if (state.flowMode === 'subway') {
@@ -597,12 +597,19 @@ function renderFooterInfoRow() {
         const dst = state.typesById.get(e.dependencyTargetId);
         if (src && dst) {
             const kinds = e.isInvertedFlow ? uiText('ImplementsFlow') : (e.kinds || []).join(', ');
+            const multi = Array.isArray(e.parts) && e.parts.length > 1;
+            const multiSources = multi && e.parts.every(p => p.dependencyTargetId === e.dependencyTargetId);
+            const multiTargets = multi && !multiSources && e.parts.every(p => p.dependencySourceId === e.dependencySourceId);
+            const srcHtml = multiSources
+                ? `<span class="footer-name">${escapeHtml(uiCount('Types', e.parts.length))}</span>`
+                : `${iconImgHtml(state.icons, src.elementType)}<span class="footer-name">${escapeHtml(src.name)}</span>`;
+            const dstHtml = multiTargets
+                ? `<span class="footer-name">${escapeHtml(uiCount('Types', e.parts.length))}</span>`
+                : `${iconImgHtml(state.icons, dst.elementType)}<span class="footer-name">${escapeHtml(dst.name)}</span>`;
             el.footerElementInfo.innerHTML = `
-                ${iconImgHtml(state.icons, src.elementType)}
-                <span class="footer-name">${escapeHtml(src.name)}</span>
+                ${srcHtml}
                 <span class="story-arrow ${e.isInvertedFlow ? 'is-inverted-flow' : ''}">${e.isInvertedFlow ? escapeHtml(uiText('InvertedFlowArrow')) : '→'}</span>
-                ${iconImgHtml(state.icons, dst.elementType)}
-                <span class="footer-name">${escapeHtml(dst.name)}</span>
+                ${dstHtml}
                 <span class="footer-badge ${e.isInvertedFlow ? 'muted' : 'hop'}">${escapeHtml(kinds)} · ${escapeHtml(uiCount('Refs', e.weight))}</span>
                 <span class="footer-fullname">${escapeHtml(uiText('EdgeClickHint'))}</span>
             `;
@@ -733,7 +740,9 @@ function renderFooterPathRow() {
             arrow.title = edge.isInvertedFlow
                 ? uiText('ImplementsInvertedTooltip')
                 : `${(edge.kinds || []).join(', ')} (${uiCount('Refs', edge.weight)})`;
-            arrow.textContent = edge.isInvertedFlow ? uiText('InvertedFlowArrow') : `${sym} ${badge} ${sym}`;
+            arrow.textContent = edge.isInvertedFlow
+                ? uiText(edge.direction === 'incoming' ? 'InvertedFlowArrowIncoming' : 'InvertedFlowArrow')
+                : `${sym} ${badge} ${sym}`;
             el.footerPathSteps.appendChild(arrow);
         }
 
@@ -765,6 +774,7 @@ function renderMutedBar() {
         chip.innerHTML = `<span>${escapeHtml(t.name)}</span><button>&times;</button>`;
         chip.querySelector('button').addEventListener('click', () => {
             state.mutedIds.delete(id);
+            resetTraceColumns();
             requestSpotlightFromHost();
         });
         el.mutedChips.appendChild(chip);
@@ -834,7 +844,7 @@ function renderBreadcrumbs() {
             btn.addEventListener('click', () => {
                 state.zoomScope = p.scope;
                 state.selectedTypeId = null;
-                state.selectedEdgeKey = null;
+                state.selectedEdgeKeys.clear();
                 state.hoveredTypeId = null;
                 renderBreadcrumbs();
                 renderTreemap();
@@ -851,7 +861,11 @@ function renderBreadcrumbs() {
 const MAX_REACHED_TO_EXPLORER = 60;
 
 function getReachedIdsForExplorer() {
-    return state.spotlight ? Object.keys(state.spotlight.primaryDistances).slice(0, MAX_REACHED_TO_EXPLORER) : [];
+    if (!state.spotlight) return [];
+    const dist = state.spotlight.primaryDistances;
+    return Object.keys(dist)
+        .sort((a, b) => dist[a] - dist[b])
+        .slice(0, MAX_REACHED_TO_EXPLORER);
 }
 
 function updateSendExplorerButton() {
@@ -915,6 +929,7 @@ function openContextMenu(ev, typeId) {
         addSep(menu);
         addMenuItem(menu, uiText('CtxHideForExploration'), () => {
             state.mutedIds.add(typeId);
+            resetTraceColumns();
             requestSpotlightFromHost();
         });
     }
@@ -1078,6 +1093,7 @@ function initEvents() {
     });
     el.btnClearMuted.addEventListener('click', () => {
         state.mutedIds.clear();
+        resetTraceColumns();
         requestSpotlightFromHost();
     });
 
@@ -1197,7 +1213,7 @@ function initEvents() {
         if (ev.key === 'Escape') {
             el.contextMenu.classList.add('hidden');
             state.utilPopoverOpen = false;
-            if (state.selectedTypeId || state.selectedEdgeKey) {
+            if (state.selectedTypeId || state.selectedEdgeKeys.size > 0) {
                 clearSelection();
             } else {
                 renderFooterUtilitiesChip();

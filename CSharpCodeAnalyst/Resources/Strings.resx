@@ -1683,6 +1683,9 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   <data name="FeatureMapWeb_InvertedFlowArrow" xml:space="preserve">
     <value>⇢ impl ⇢</value>
   </data>
+  <data name="FeatureMapWeb_InvertedFlowArrowIncoming" xml:space="preserve">
+    <value>⇠ impl ⇠</value>
+  </data>
   <data name="FeatureMapWeb_InvertedFlowBadge" xml:space="preserve">
     <value>impl</value>
   </data>
@@ -1772,6 +1775,9 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   </data>
   <data name="FeatureMapWeb_ImplementationsGroup" xml:space="preserve">
     <value>⇢ Implementations</value>
+  </data>
+  <data name="FeatureMapWeb_InterfacesGroup" xml:space="preserve">
+    <value>⇠ Interfaces</value>
   </data>
   <data name="FeatureMapWeb_ImplementsFlow" xml:space="preserve">
     <value>Implements (Flow)</value>

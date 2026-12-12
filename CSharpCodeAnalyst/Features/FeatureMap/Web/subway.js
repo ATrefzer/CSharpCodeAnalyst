@@ -225,7 +225,7 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
         const stroke = isBack ? '#dc2626' : (e.isInvertedFlow ? '#7c3aed' : (isSame ? '#64748b' : '#94a3b8'));
         const marker = isBack ? 'url(#sub-arrow-back)' : (e.isInvertedFlow ? 'url(#sub-arrow-inverted-flow)' : 'url(#sub-arrow)');
         const edgeKey = `${e.dependencySourceId}->${e.dependencyTargetId}:${e.isInvertedFlow}`;
-        const isSelectedEdge = state.selectedEdgeKey === edgeKey;
+        const isSelectedEdge = state.selectedEdgeKeys.has(edgeKey);
 
         const attrs = {
             d,
@@ -371,7 +371,7 @@ export function applySubwayHighlight(svg, state, focusId) {
         stations.forEach(g => g.classList.remove('dimmed'));
         edges.forEach(e => {
             e.classList.remove('dimmed', 'highlighted');
-            e.classList.toggle('selected-edge', e.getAttribute('data-edge-key') === state.selectedEdgeKey);
+            e.classList.toggle('selected-edge', state.selectedEdgeKeys.has(e.getAttribute('data-edge-key')));
         });
         return;
     }
@@ -382,7 +382,7 @@ export function applySubwayHighlight(svg, state, focusId) {
     edges.forEach(edge => {
         const f = edge.getAttribute('data-from');
         const t = edge.getAttribute('data-to');
-        const isSelected = edge.getAttribute('data-edge-key') === state.selectedEdgeKey;
+        const isSelected = state.selectedEdgeKeys.has(edge.getAttribute('data-edge-key'));
         const onPath = path && path.edges.some(pe =>
             (pe.fromId === f && pe.toId === t) || (pe.fromId === t && pe.toId === f));
         const incident = f === focusId || t === focusId;

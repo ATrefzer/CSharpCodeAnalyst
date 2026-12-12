@@ -124,9 +124,9 @@ public sealed class FeatureMapEngine
                     continue;
                 }
 
-                var targetBucket = edge.IsInvertedFlow
-                    ? invertedFlow
-                    : IsFoldedUtility(edge.TargetId, query) ? utilities : normal;
+                var targetBucket = IsFoldedUtility(edge.TargetId, query)
+                    ? utilities
+                    : edge.IsInvertedFlow ? invertedFlow : normal;
 
                 if (!targetBucket.TryGetValue(edge.TargetId, out var acc))
                 {
