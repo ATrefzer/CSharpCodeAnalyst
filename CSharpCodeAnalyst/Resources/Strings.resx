@@ -1930,10 +1930,10 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
     <value>Already visited earlier in trail (cycle)</value>
   </data>
   <data name="FeatureMapWeb_TraceSummaryMany" xml:space="preserve">
-    <value>Trail: {0} types · Ctrl+Click for multi-select</value>
+    <value>Trail: {0} types</value>
   </data>
   <data name="FeatureMapWeb_TraceSummaryOne" xml:space="preserve">
-    <value>Trail: {0} type · Ctrl+Click for multi-select</value>
+    <value>Trail: {0} type</value>
   </data>
   <data name="FeatureMapWeb_TypesInLaneMany" xml:space="preserve">
     <value>{0} types in lane</value>

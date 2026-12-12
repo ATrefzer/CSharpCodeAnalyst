@@ -53,7 +53,7 @@ public class FeatureMapModelBuilderTests
         Assert.That(model.Types, Has.Count.EqualTo(2));
         Assert.That(engine.GetEdgeRelationships(a.Id, b.Id, isInvertedFlow: false, showFlow: false), Has.Count.EqualTo(2));
 
-        var neighbors = engine.GetTraceNeighbors([a.Id], new FeatureMapQuery(a.Id, ShowFlow: false));
+        var neighbors = engine.GetTraceNeighbors(a.Id, new FeatureMapQuery(a.Id, ShowFlow: false));
         var edge = neighbors.Normal.Single();
         Assert.That(edge.TypeId, Is.EqualTo(b.Id));
         Assert.That(edge.Weight, Is.EqualTo(2));
@@ -83,7 +83,7 @@ public class FeatureMapModelBuilderTests
         Rel(impl2Method, ifaceMethod, RelationshipType.Implements);
 
         var engine = FeatureMapModelBuilder.BuildEngine(_graph);
-        var neighbors = engine.GetTraceNeighbors([iface.Id], new FeatureMapQuery(iface.Id, ShowFlow: true));
+        var neighbors = engine.GetTraceNeighbors(iface.Id, new FeatureMapQuery(iface.Id, ShowFlow: true));
 
         Assert.That(neighbors.InvertedFlow.Select(b => b.TypeId), Is.EquivalentTo(new[] { impl1.Id, impl2.Id }));
         Assert.That(neighbors.Normal, Is.Empty);

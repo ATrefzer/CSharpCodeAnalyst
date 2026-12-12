@@ -132,26 +132,11 @@ public sealed class FeatureMapSpotlight
     public required IReadOnlyList<FeatureMapSubwayEdge> SubwayEdges { get; init; }
 }
 
-/// <summary>
-///     The single edge between one selected type of the previous column and a trace item, so a
-///     connector line shows its own relationship kinds, weight and flow direction even when several
-///     source types are selected (Ctrl+Click).
-/// </summary>
-public sealed record FeatureMapTraceLink(
-    string FromId,
-    IReadOnlyList<string> Kinds,
-    int Weight,
-    bool IsInvertedFlow);
-
 /// <summary>One row inside an Expanding Trace Column.</summary>
-/// <param name="Links">One entry per selected source type that reaches this row, ordered by source id.</param>
-/// <param name="Kinds">Union of the kinds over all <paramref name="Links" /> (row badge).</param>
-/// <param name="Weight">Sum of the weights over all <paramref name="Links" /> (row badge).</param>
 /// <param name="IsInvertedFlow">See <see cref="FeatureMapSubwayEdge.IsInvertedFlow" />.</param>
 /// <param name="IsCycle">The type was already selected in an earlier column of the trail.</param>
 public sealed record FeatureMapTraceItem(
     string TypeId,
-    IReadOnlyList<FeatureMapTraceLink> Links,
     IReadOnlyList<string> Kinds,
     int Weight,
     bool IsInvertedFlow,

@@ -217,43 +217,10 @@ public class FeatureMapEngineTests
 
         var engine = FeatureMapModelBuilder.BuildEngine(_graph);
         var query = new FeatureMapQuery(iface.Id, FeatureMapDirection.Outgoing, ShowFlow: true);
-        var neighbors = engine.GetTraceNeighbors([iface.Id], query);
+        var neighbors = engine.GetTraceNeighbors(iface.Id, query);
 
         Assert.That(neighbors.InvertedFlow.Select(b => b.TypeId), Is.EquivalentTo(new[] { impl.Id }));
-        Assert.That(neighbors.InvertedFlow[0].Links.Select(l => l.FromId), Is.EquivalentTo(new[] { iface.Id }));
         Assert.That(neighbors.Normal.Select(n => n.TypeId), Is.EquivalentTo(new[] { helper.Id }));
-        Assert.That(neighbors.Normal[0].Links.Select(l => l.FromId), Is.EquivalentTo(new[] { iface.Id }));
-    }
-
-    [Test]
-    public void GetTraceNeighbors_MultipleSources_KeepsKindsAndWeightPerSource()
-    {
-        var asm = _graph.CreateAssembly("App");
-        var ns = _graph.CreateNamespace("Core", asm);
-        var left = _graph.CreateClass("Left", ns);
-        var leftM1 = _graph.CreateMethod("Left.A", left);
-        var leftM2 = _graph.CreateMethod("Left.B", left);
-        var right = _graph.CreateClass("Right", ns);
-        var target = _graph.CreateClass("Target", ns);
-
-        Rel(leftM1, target, RelationshipType.Calls);
-        Rel(leftM2, target, RelationshipType.Calls);
-        Rel(right, target, RelationshipType.Uses);
-
-        var engine = FeatureMapModelBuilder.BuildEngine(_graph);
-        var neighbors = engine.GetTraceNeighbors([left.Id, right.Id], new FeatureMapQuery(left.Id, ShowFlow: false));
-
-        var item = neighbors.Normal.Single();
-        Assert.That(item.Weight, Is.EqualTo(3), "Row badge sums all incoming links");
-        Assert.That(item.Kinds, Is.EqualTo(new[] { "Calls", "Uses" }));
-
-        var fromLeft = item.Links.Single(l => l.FromId == left.Id);
-        Assert.That(fromLeft.Weight, Is.EqualTo(2));
-        Assert.That(fromLeft.Kinds, Is.EqualTo(new[] { "Calls" }));
-
-        var fromRight = item.Links.Single(l => l.FromId == right.Id);
-        Assert.That(fromRight.Weight, Is.EqualTo(1));
-        Assert.That(fromRight.Kinds, Is.EqualTo(new[] { "Uses" }));
     }
 
     [Test]
@@ -356,52 +323,14 @@ public class FeatureMapEngineTests
         var engine = FeatureMapModelBuilder.BuildEngine(_graph);
         Assert.That(engine.Model.Types.Single(t => t.Id == utilIface.Id).IsUtility, Is.True);
 
-        var folded = engine.GetTraceNeighbors([impl.Id], new FeatureMapQuery(impl.Id, FeatureMapDirection.Incoming, ShowFlow: true, FoldUtilities: true));
+        var folded = engine.GetTraceNeighbors(impl.Id, new FeatureMapQuery(impl.Id, FeatureMapDirection.Incoming, ShowFlow: true, FoldUtilities: true));
         Assert.That(folded.Utilities.Select(u => u.TypeId), Is.EquivalentTo(new[] { utilIface.Id }));
+        Assert.That(folded.Utilities[0].IsInvertedFlow, Is.True);
         Assert.That(folded.InvertedFlow, Is.Empty);
 
-        var unfolded = engine.GetTraceNeighbors([impl.Id], new FeatureMapQuery(impl.Id, FeatureMapDirection.Incoming, ShowFlow: true, FoldUtilities: false));
+        var unfolded = engine.GetTraceNeighbors(impl.Id, new FeatureMapQuery(impl.Id, FeatureMapDirection.Incoming, ShowFlow: true, FoldUtilities: false));
         Assert.That(unfolded.InvertedFlow.Select(u => u.TypeId), Is.EquivalentTo(new[] { utilIface.Id }));
         Assert.That(unfolded.Utilities, Is.Empty);
-    }
-
-    [Test]
-    public void GetTraceNeighbors_UtilityReachedOverMixedNormalAndInvertedFlow_PreservesPerLinkFlag()
-    {
-        var asm = _graph.CreateAssembly("App");
-        var ns = _graph.CreateNamespace("Core", asm);
-        var utilIface = _graph.CreateInterface("IMessage", ns);
-        var impl = _graph.CreateClass("OrderCreated", ns);
-        var dto = _graph.CreateClass("PayloadDto", ns);
-        var consumers = Enumerable.Range(0, 15).Select(i => _graph.CreateClass($"Consumer{i}", ns)).ToList();
-
-        foreach (var consumer in consumers)
-        {
-            Rel(consumer, utilIface, RelationshipType.Uses);
-        }
-
-        Rel(impl, utilIface, RelationshipType.Implements);
-        Rel(utilIface, dto, RelationshipType.Uses);
-
-        var engine = FeatureMapModelBuilder.BuildEngine(_graph);
-        Assert.That(engine.Model.Types.Single(t => t.Id == utilIface.Id).IsUtility, Is.True);
-
-        var neighbors = engine.GetTraceNeighbors(
-            [impl.Id, dto.Id],
-            new FeatureMapQuery(impl.Id, FeatureMapDirection.Incoming, ShowFlow: true, FoldUtilities: true));
-
-        var utilItem = neighbors.Utilities.Single();
-        Assert.That(utilItem.TypeId, Is.EqualTo(utilIface.Id));
-        Assert.That(utilItem.IsInvertedFlow, Is.False, "Mixed links must not render as pure inverted-flow");
-        Assert.That(utilItem.Kinds, Is.EqualTo(new[] { "Implements", "Uses" }));
-
-        var fromImpl = utilItem.Links.Single(l => l.FromId == impl.Id);
-        Assert.That(fromImpl.IsInvertedFlow, Is.True);
-        Assert.That(fromImpl.Kinds, Is.EqualTo(new[] { "Implements" }));
-
-        var fromDto = utilItem.Links.Single(l => l.FromId == dto.Id);
-        Assert.That(fromDto.IsInvertedFlow, Is.False);
-        Assert.That(fromDto.Kinds, Is.EqualTo(new[] { "Uses" }));
     }
 
     [Test]

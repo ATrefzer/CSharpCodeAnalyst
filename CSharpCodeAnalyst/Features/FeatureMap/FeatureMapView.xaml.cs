@@ -216,7 +216,7 @@ public partial class FeatureMapView : UserControl
                 break;
 
             case "selectEdge":
-                PublishEdgeQuickInfo(message.Edges, message.ShowFlow);
+                PublishEdgeQuickInfo(message.SourceId, message.TargetId, message.IsInvertedFlow, message.ShowFlow);
                 break;
 
             case "locateInTree":
@@ -262,12 +262,12 @@ public partial class FeatureMapView : UserControl
         }
 
         var query = ToFeatureMapQuery(message.Query);
-        var sourceIds = message.SourceIds ?? [];
+        var sourceId = message.SourceId ?? string.Empty;
         var seenEarlier = message.SeenEarlierIds is { Count: > 0 }
             ? message.SeenEarlierIds.ToHashSet(StringComparer.Ordinal)
             : null;
 
-        var neighbors = _viewModel.Engine.GetTraceNeighbors(sourceIds, query, seenEarlier);
+        var neighbors = _viewModel.Engine.GetTraceNeighbors(sourceId, query, seenEarlier);
         var payload = new
         {
             requestId = message.RequestId,
@@ -317,28 +317,22 @@ public partial class FeatureMapView : UserControl
         _viewModel.Publisher.Publish(new QuickInfoUpdateRequest([factory.CreateForCodeElement(element)]));
     }
 
-    /// <summary>
-    ///     Shows the relationships bundled in one or more type-level edges (several when a trace row is
-    ///     reached from more than one selected type).
-    /// </summary>
-    private void PublishEdgeQuickInfo(List<EdgeDto>? edges, bool showFlow)
+    /// <summary>Shows the fine-grained relationships bundled in a type-level edge in the Info panel.</summary>
+    private void PublishEdgeQuickInfo(string? sourceId, string? targetId, bool isInvertedFlow, bool showFlow)
     {
-        if (edges is null || edges.Count == 0 || _viewModel is null)
+        if (string.IsNullOrEmpty(sourceId) || string.IsNullOrEmpty(targetId) || _viewModel is null)
         {
             return;
         }
 
-        var relationships = edges
-            .Where(e => !string.IsNullOrEmpty(e.SourceId) && !string.IsNullOrEmpty(e.TargetId))
-            .SelectMany(e => _viewModel.Engine.GetEdgeRelationships(e.SourceId!, e.TargetId!, e.IsInvertedFlow, showFlow))
-            .ToList();
+        var relationships = _viewModel.Engine.GetEdgeRelationships(sourceId, targetId, isInvertedFlow, showFlow);
         if (relationships.Count == 0)
         {
             return;
         }
 
         var factory = new QuickInfoFactory(_viewModel.CodeGraph);
-        _viewModel.Publisher.Publish(new QuickInfoUpdateRequest(factory.CreateForRelationships(relationships)));
+        _viewModel.Publisher.Publish(new QuickInfoUpdateRequest(factory.CreateForRelationships([.. relationships])));
     }
 
     private void PreviewCode(string? elementId)
@@ -461,12 +455,13 @@ public partial class FeatureMapView : UserControl
         public string? Type { get; set; }
         public string? Id { get; set; }
         public List<string>? Ids { get; set; }
-        public List<EdgeDto>? Edges { get; set; }
+        public string? SourceId { get; set; }
+        public string? TargetId { get; set; }
+        public bool IsInvertedFlow { get; set; }
         public bool ShowFlow { get; set; }
         public QueryDto? Query { get; set; }
         public int RequestId { get; set; }
         public int ColIndex { get; set; }
-        public List<string>? SourceIds { get; set; }
         public List<string>? SeenEarlierIds { get; set; }
     }
 
@@ -479,12 +474,5 @@ public partial class FeatureMapView : UserControl
         public bool ShowFlow { get; set; } = true;
         public bool FoldUtilities { get; set; } = true;
         public List<string>? MutedIds { get; set; }
-    }
-
-    private sealed class EdgeDto
-    {
-        public string? SourceId { get; set; }
-        public string? TargetId { get; set; }
-        public bool IsInvertedFlow { get; set; }
     }
 }

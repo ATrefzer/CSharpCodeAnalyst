@@ -1,4 +1,4 @@
-import { svgEl, escapeHtml, truncate, iconImgHtml, formatKindsBadge, uiText, uiCount } from './utils.js';
+import { svgEl, escapeHtml, truncate, iconImgHtml, formatKindsBadge, uiText } from './utils.js';
 
 /**
  * Renders Expanding Trace Columns (Miller-Columns) using neighbor lists computed in C#,
@@ -22,9 +22,9 @@ export function renderTraceView(columnsContainer, connectorsSvg, scrollContainer
 
     for (let colIdx = 1; colIdx < state.traceColumns.length; colIdx++) {
         const col = state.traceColumns[colIdx];
-        const prevSelected = state.traceColumns[colIdx - 1]?.selectedIds || [];
-        if (!col.neighbors) continue;
-        columnsContainer.appendChild(buildNeighborColumn(colIdx, prevSelected, col, state, callbacks));
+        const parentId = state.traceColumns[colIdx - 1]?.selectedId;
+        if (!col.neighbors || !parentId) continue;
+        columnsContainer.appendChild(buildNeighborColumn(colIdx, parentId, col, state, callbacks));
     }
 
     const newBodies = [...columnsContainer.querySelectorAll('.trace-col-body')];
@@ -78,90 +78,86 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
     const scrollLeft = scrollContainer.scrollLeft;
 
     for (let i = 0; i < cols.length - 1; i++) {
-        const selectedRows = [...cols[i].querySelectorAll('.trace-row.selected')];
+        const srcRow = cols[i].querySelector('.trace-row.selected');
         const rightRows = [...cols[i + 1].querySelectorAll('.trace-row')];
-        if (selectedRows.length === 0 || rightRows.length === 0) continue;
+        if (!srcRow || rightRows.length === 0) continue;
+
+        const sr = srcRow.getBoundingClientRect();
+        if (sr.bottom < scrollRect.top || sr.top > scrollRect.bottom) continue;
+        const srcId = srcRow.dataset.typeId;
+        const x1 = sr.right - scrollRect.left + scrollLeft;
+        const y1 = sr.top + sr.height / 2 - scrollRect.top;
 
         const rightSelected = [...cols[i + 1].querySelectorAll('.trace-row.selected')];
         const targets = rightSelected.length > 0 ? rightSelected : rightRows.slice(0, 18);
 
-        for (const srcRow of selectedRows) {
-            const srcId = srcRow.dataset.typeId;
-            const sr = srcRow.getBoundingClientRect();
-            if (sr.bottom < scrollRect.top || sr.top > scrollRect.bottom) continue;
-            const x1 = sr.right - scrollRect.left + scrollLeft;
-            const y1 = sr.top + sr.height / 2 - scrollRect.top;
+        for (const dstRow of targets) {
+            const dstId = dstRow.dataset.typeId;
+            const item = dstRow._traceItem;
+            if (!item) continue;
 
-            for (const dstRow of targets) {
-                const dstId = dstRow.dataset.typeId;
-                const item = dstRow._traceItem;
-                // Only draw connectors for genuine (srcId, dstId) pairs, each with its own kinds and weight.
-                const link = item?.links?.find(l => l.fromId === srcId);
-                if (!link) continue;
+            const dr = dstRow.getBoundingClientRect();
+            if (dr.bottom < scrollRect.top || dr.top > scrollRect.bottom) continue;
+            const x2 = dr.left - scrollRect.left + scrollLeft;
+            const y2 = dr.top + dr.height / 2 - scrollRect.top;
 
-                const dr = dstRow.getBoundingClientRect();
-                if (dr.bottom < scrollRect.top || dr.top > scrollRect.bottom) continue;
-                const x2 = dr.left - scrollRect.left + scrollLeft;
-                const y2 = dr.top + dr.height / 2 - scrollRect.top;
+            const stub = Math.min(6, Math.max(2, (x2 - x1) * 0.18));
+            const sx = x1 + stub;
+            const ex = x2 - stub;
+            const cx = (sx + ex) / 2;
+            const d = `M ${x1} ${y1} L ${sx} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${ex} ${y2} L ${x2} ${y2}`;
 
-                const stub = Math.min(6, Math.max(2, (x2 - x1) * 0.18));
-                const sx = x1 + stub;
-                const ex = x2 - stub;
-                const cx = (sx + ex) / 2;
-                const d = `M ${x1} ${y1} L ${sx} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${ex} ${y2} L ${x2} ${y2}`;
+            const isInvertedFlow = Boolean(item.isInvertedFlow);
+            const isSel = dstRow.classList.contains('selected');
 
-                const isInvertedFlow = Boolean(link.isInvertedFlow);
-                const isSel = dstRow.classList.contains('selected');
+            const edgeObj = toEdge(srcId, dstId, item, isIncoming);
+            const edgeKey = edgeKeyOf(edgeObj);
+            const isSelectedEdge = state.selectedEdgeKey === edgeKey;
 
-                const edgeObj = toEdge(srcId, dstId, link, isIncoming);
-                const edgeKey = edgeKeyOf(edgeObj);
-                const isSelectedEdge = state.selectedEdgeKeys.has(edgeKey);
+            const stroke = isSelectedEdge
+                ? '#ea580c'
+                : (isInvertedFlow ? '#7c3aed' : (isSel ? '#2563eb' : '#94a3b8'));
+            const marker = isSelectedEdge
+                ? 'url(#tr-arrow-active)'
+                : (isInvertedFlow ? 'url(#tr-arrow-inverted-flow)' : (isSel ? 'url(#tr-arrow-sel)' : 'url(#tr-arrow)'));
 
-                const stroke = isSelectedEdge
-                    ? '#ea580c'
-                    : (isInvertedFlow ? '#7c3aed' : (isSel ? '#2563eb' : '#94a3b8'));
-                const marker = isSelectedEdge
-                    ? 'url(#tr-arrow-active)'
-                    : (isInvertedFlow ? 'url(#tr-arrow-inverted-flow)' : (isSel ? 'url(#tr-arrow-sel)' : 'url(#tr-arrow)'));
-
-                const attrs = {
-                    d,
-                    fill: 'none',
-                    stroke,
-                    'stroke-width': isSelectedEdge ? 2.8 : (isSel ? 2.1 : 1.35),
-                    'stroke-dasharray': isInvertedFlow ? '4,3' : '',
-                    opacity: isSelectedEdge || isSel ? 0.95 : 0.72,
-                    class: 'trace-edge' + (isSelectedEdge ? ' selected-edge' : '')
-                };
-                if (isIncoming) {
-                    attrs['marker-start'] = marker;
-                } else {
-                    attrs['marker-end'] = marker;
-                }
-
-                const visiblePath = svgEl('path', attrs);
-                const hitPath = svgEl('path', { d, class: 'trace-edge-hit' });
-
-                if (callbacks) {
-                    hitPath.addEventListener('mouseenter', () => {
-                        visiblePath.setAttribute('stroke-width', '2.8');
-                        visiblePath.setAttribute('opacity', '1');
-                        callbacks.onHoverEdge?.(edgeObj);
-                    });
-                    hitPath.addEventListener('mouseleave', () => {
-                        visiblePath.setAttribute('stroke-width', isSelectedEdge ? '2.8' : (isSel ? '2.1' : '1.35'));
-                        visiblePath.setAttribute('opacity', isSelectedEdge || isSel ? '0.95' : '0.72');
-                        callbacks.onLeave?.();
-                    });
-                    hitPath.addEventListener('click', (ev) => {
-                        ev.stopPropagation();
-                        callbacks.onClickEdge?.(edgeObj, [edgeKey]);
-                    });
-                }
-
-                connectorsSvg.appendChild(visiblePath);
-                connectorsSvg.appendChild(hitPath);
+            const attrs = {
+                d,
+                fill: 'none',
+                stroke,
+                'stroke-width': isSelectedEdge ? 2.8 : (isSel ? 2.1 : 1.35),
+                'stroke-dasharray': isInvertedFlow ? '4,3' : '',
+                opacity: isSelectedEdge || isSel ? 0.95 : 0.72,
+                class: 'trace-edge' + (isSelectedEdge ? ' selected-edge' : '')
+            };
+            if (isIncoming) {
+                attrs['marker-start'] = marker;
+            } else {
+                attrs['marker-end'] = marker;
             }
+
+            const visiblePath = svgEl('path', attrs);
+            const hitPath = svgEl('path', { d, class: 'trace-edge-hit' });
+
+            if (callbacks) {
+                hitPath.addEventListener('mouseenter', () => {
+                    visiblePath.setAttribute('stroke-width', '2.8');
+                    visiblePath.setAttribute('opacity', '1');
+                    callbacks.onHoverEdge?.(edgeObj);
+                });
+                hitPath.addEventListener('mouseleave', () => {
+                    visiblePath.setAttribute('stroke-width', isSelectedEdge ? '2.8' : (isSel ? '2.1' : '1.35'));
+                    visiblePath.setAttribute('opacity', isSelectedEdge || isSel ? '0.95' : '0.72');
+                    callbacks.onLeave?.();
+                });
+                hitPath.addEventListener('click', (ev) => {
+                    ev.stopPropagation();
+                    callbacks.onClickEdge?.(edgeObj, edgeKey);
+                });
+            }
+
+            connectorsSvg.appendChild(visiblePath);
+            connectorsSvg.appendChild(hitPath);
         }
     }
 }
@@ -170,13 +166,13 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
  * The type-level edge between a selected row (srcId) and a row of the next column (dstId), in real
  * dependency direction: in Incoming mode the next column holds the consumers.
  */
-function toEdge(srcId, dstId, link, isIncoming) {
+function toEdge(srcId, dstId, item, isIncoming) {
     return {
         dependencySourceId: isIncoming ? dstId : srcId,
         dependencyTargetId: isIncoming ? srcId : dstId,
-        isInvertedFlow: Boolean(link.isInvertedFlow),
-        kinds: link.kinds || [],
-        weight: link.weight || 1
+        isInvertedFlow: Boolean(item.isInvertedFlow),
+        kinds: item.kinds || [],
+        weight: item.weight || 1
     };
 }
 
@@ -189,19 +185,17 @@ function buildStartColumn(t, state, callbacks) {
     col.className = 'trace-col';
     col.innerHTML = `<div class="trace-col-header"><span>${escapeHtml(uiText('Hop', 0))}</span><span>1</span></div><div class="trace-col-body"></div>`;
     col.querySelector('.trace-col-body').appendChild(
-        createTraceRow(0, { typeId: t.id, links: [], kinds: [], weight: 0, isInvertedFlow: false, isCycle: false }, true, state, callbacks)
+        createTraceRow(0, null, { typeId: t.id, kinds: [], weight: 0, isInvertedFlow: false, isCycle: false }, true, state, callbacks)
     );
     return col;
 }
 
-function buildNeighborColumn(colIdx, parentIds, colState, state, callbacks) {
+function buildNeighborColumn(colIdx, parentId, colState, state, callbacks) {
     const { invertedFlow, normal, utilities } = colState.neighbors;
     const col = document.createElement('div');
     col.className = 'trace-col';
 
-    const parentLabel = parentIds.length === 1
-        ? (state.typesById.get(parentIds[0])?.name || '')
-        : uiCount('Types', parentIds.length);
+    const parentLabel = state.typesById.get(parentId)?.name || '';
     const visibleCount = invertedFlow.length + normal.length;
 
     col.innerHTML = `
@@ -229,7 +223,7 @@ function buildNeighborColumn(colIdx, parentIds, colState, state, callbacks) {
         body.appendChild(hdr);
 
         for (const item of invertedFlow) {
-            body.appendChild(createTraceRow(colIdx, item, colState.selectedIds.includes(item.typeId), state, callbacks));
+            body.appendChild(createTraceRow(colIdx, parentId, item, colState.selectedId === item.typeId, state, callbacks));
         }
     }
 
@@ -248,7 +242,7 @@ function buildNeighborColumn(colIdx, parentIds, colState, state, callbacks) {
         body.appendChild(hdr);
 
         for (const item of byAsm.get(asmName)) {
-            body.appendChild(createTraceRow(colIdx, item, colState.selectedIds.includes(item.typeId), state, callbacks));
+            body.appendChild(createTraceRow(colIdx, parentId, item, colState.selectedId === item.typeId, state, callbacks));
         }
     }
 
@@ -262,7 +256,7 @@ function buildNeighborColumn(colIdx, parentIds, colState, state, callbacks) {
 
         if (colState.expandedUtilities) {
             for (const item of utilities) {
-                body.appendChild(createTraceRow(colIdx, item, colState.selectedIds.includes(item.typeId), state, callbacks));
+                body.appendChild(createTraceRow(colIdx, parentId, item, colState.selectedId === item.typeId, state, callbacks));
             }
         }
     }
@@ -271,7 +265,7 @@ function buildNeighborColumn(colIdx, parentIds, colState, state, callbacks) {
     return col;
 }
 
-function createTraceRow(colIdx, item, isSelected, state, callbacks) {
+function createTraceRow(colIdx, parentId, item, isSelected, state, callbacks) {
     const t = state.typesById.get(item.typeId);
     const row = document.createElement('div');
     row.className = 'trace-row' +
@@ -299,17 +293,12 @@ function createTraceRow(colIdx, item, isSelected, state, callbacks) {
     `;
 
     // Clicking the relationship badge inspects the bundled relationships in the right Info Panel.
-    // The badge sums up every edge into this row, so all of them (one per selected source) are sent.
     const badgeEl = row.querySelector('.rel-tag.clickable');
-    if (badgeEl && colIdx > 0 && item.links && item.links.length > 0) {
+    if (badgeEl && colIdx > 0 && parentId) {
         badgeEl.addEventListener('click', (ev) => {
             ev.stopPropagation();
-            const isIncoming = state.direction === 'incoming';
-            const parts = item.links.map(link => toEdge(link.fromId, t.id, link, isIncoming));
-            const edge = parts.length === 1
-                ? parts[0]
-                : { ...parts[0], isInvertedFlow: Boolean(item.isInvertedFlow), kinds: item.kinds || [], weight: item.weight || 1, parts };
-            callbacks.onClickEdge?.(edge, parts.map(edgeKeyOf));
+            const edge = toEdge(parentId, t.id, item, state.direction === 'incoming');
+            callbacks.onClickEdge?.(edge, edgeKeyOf(edge));
         });
     }
 
@@ -317,7 +306,7 @@ function createTraceRow(colIdx, item, isSelected, state, callbacks) {
     row.addEventListener('mouseleave', () => callbacks.onLeave());
     row.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        callbacks.onSelectRow(colIdx, t.id, ev.ctrlKey || ev.metaKey);
+        callbacks.onSelectRow(colIdx, t.id);
     });
     row.addEventListener('dblclick', (ev) => {
         ev.stopPropagation();

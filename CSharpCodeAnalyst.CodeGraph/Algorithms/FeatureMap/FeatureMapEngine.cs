@@ -92,31 +92,24 @@ public sealed class FeatureMapEngine
 
     /// <summary>
     ///     Computes the grouped neighbor list for the next Expanding Trace Column given the selected
-    ///     types in the previous column. Every item keeps one <see cref="FeatureMapTraceLink" /> per
-    ///     selected source type that reaches it.
+    ///     type in the previous column.
     /// </summary>
     public FeatureMapTraceNeighbors GetTraceNeighbors(
-        IReadOnlyList<string> sourceIds,
+        string sourceId,
         FeatureMapQuery query,
         IReadOnlySet<string>? seenEarlierIds = null)
     {
-        ArgumentNullException.ThrowIfNull(sourceIds);
         ArgumentNullException.ThrowIfNull(query);
 
         var graph = GraphFor(query.ShowFlow);
         var adj = query.Direction == FeatureMapDirection.Incoming ? graph.In : graph.Out;
 
-        var invertedFlow = new Dictionary<string, TraceAccumulator>(StringComparer.Ordinal);
-        var normal = new Dictionary<string, TraceAccumulator>(StringComparer.Ordinal);
-        var utilities = new Dictionary<string, TraceAccumulator>(StringComparer.Ordinal);
+        var invertedFlow = new List<FeatureMapTraceItem>();
+        var normal = new List<FeatureMapTraceItem>();
+        var utilities = new List<FeatureMapTraceItem>();
 
-        foreach (var srcId in sourceIds.Distinct(StringComparer.Ordinal))
+        if (!string.IsNullOrEmpty(sourceId) && adj.TryGetValue(sourceId, out var edges))
         {
-            if (!adj.TryGetValue(srcId, out var edges))
-            {
-                continue;
-            }
-
             foreach (var edge in edges)
             {
                 if (IsMuted(edge.TargetId, query))
@@ -124,26 +117,25 @@ public sealed class FeatureMapEngine
                     continue;
                 }
 
+                var item = new FeatureMapTraceItem(
+                    TypeId: edge.TargetId,
+                    Kinds: edge.KindNames,
+                    Weight: edge.Weight,
+                    IsInvertedFlow: edge.IsInvertedFlow,
+                    IsCycle: seenEarlierIds?.Contains(edge.TargetId) ?? false);
+
                 var targetBucket = IsFoldedUtility(edge.TargetId, query)
                     ? utilities
                     : edge.IsInvertedFlow ? invertedFlow : normal;
-
-                if (!targetBucket.TryGetValue(edge.TargetId, out var acc))
-                {
-                    acc = new TraceAccumulator(seenEarlierIds?.Contains(edge.TargetId) ?? false);
-                    targetBucket[edge.TargetId] = acc;
-                }
-
-                acc.Links.Add(new FeatureMapTraceLink(srcId, edge.KindNames, edge.Weight, edge.IsInvertedFlow));
-                acc.Kinds.UnionWith(edge.Kinds);
+                targetBucket.Add(item);
             }
         }
 
         return new FeatureMapTraceNeighbors
         {
-            InvertedFlow = MaterializeTraceItems(invertedFlow),
-            Normal = MaterializeTraceItems(normal),
-            Utilities = MaterializeTraceItems(utilities)
+            InvertedFlow = SortTraceItems(invertedFlow),
+            Normal = SortTraceItems(normal),
+            Utilities = SortTraceItems(utilities)
         };
     }
 
@@ -341,22 +333,12 @@ public sealed class FeatureMapEngine
         return typeId != query.StartTypeId && (query.MutedTypeIds?.Contains(typeId) ?? false);
     }
 
-    private static List<FeatureMapTraceItem> MaterializeTraceItems(Dictionary<string, TraceAccumulator> bucket)
+    private static List<FeatureMapTraceItem> SortTraceItems(List<FeatureMapTraceItem> items)
     {
-        return bucket
-            .Select(kv => new FeatureMapTraceItem(
-                TypeId: kv.Key,
-                Links: kv.Value.Links.OrderBy(l => l.FromId, StringComparer.Ordinal).ToList(),
-                Kinds: kv.Value.Kinds
-                    .OrderBy(FeatureMapModelBuilder.GetRelationshipPriority)
-                    .ThenBy(k => k.ToString(), StringComparer.Ordinal)
-                    .Select(k => k.ToString())
-                    .ToList(),
-                Weight: kv.Value.Links.Sum(l => l.Weight),
-                IsInvertedFlow: kv.Value.Links.Count > 0 && kv.Value.Links.All(l => l.IsInvertedFlow),
-                IsCycle: kv.Value.IsCycle))
+        return items
             .OrderByDescending(i => i.Weight)
             .ThenBy(i => i.TypeId, StringComparer.Ordinal)
+            .ThenBy(i => i.IsInvertedFlow)
             .ToList();
     }
 
@@ -379,11 +361,4 @@ public sealed class FeatureMapEngine
         Dictionary<string, int> Distances,
         Dictionary<string, FeatureMapPathStep> ParentSteps,
         HashSet<string> FoldedUtilities);
-
-    private sealed class TraceAccumulator(bool isCycle)
-    {
-        public List<FeatureMapTraceLink> Links { get; } = [];
-        public HashSet<RelationshipType> Kinds { get; } = [];
-        public bool IsCycle { get; } = isCycle;
-    }
 }
