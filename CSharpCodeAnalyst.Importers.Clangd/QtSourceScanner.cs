@@ -397,6 +397,96 @@ internal static class QtSourceScanner
         scopeStack.Push(value);
     }
 
+    /// <summary>
+    ///     Returns <c>true</c> when the identifier <paramref name="name" /> at the 0-based position names
+    ///     a function without calling it: its address is taken (<c>&amp;Worker::run</c>, <c>&amp;::onEvent</c>,
+    ///     <c>&amp;Box&lt;int&gt;::put</c>) or it decays to a pointer as an argument or initializer
+    ///     (<c>registerCallback(onEvent)</c>). The identifier at the position must be <paramref name="name" />,
+    ///     which rules out references that clangd places on an operator token or an implicit call.
+    /// </summary>
+    public static bool IsFunctionReferenceWithoutCallAt(SourceIndex source, int line, int column, string name)
+    {
+        var offset = source.GetOffset(line, column);
+        var text = source.MaskedText;
+        if (offset < 0 || offset + name.Length > text.Length ||
+            string.CompareOrdinal(text, offset, name, 0, name.Length) != 0 ||
+            (offset + name.Length < text.Length && IsIdentifierPart(text[offset + name.Length])) ||
+            (offset > 0 && IsIdentifierPart(text[offset - 1])))
+        {
+            return false;
+        }
+
+        if (!IsNonCallReferenceAt(source, line, column))
+        {
+            return false;
+        }
+
+        // Walk back over the qualifier ("Worker::", "Box<int>::", "::") to what precedes the name.
+        var pos = offset - 1;
+        SkipWhitespaceBackwards(text, ref pos);
+        while (pos >= 1 && text[pos] == ':' && text[pos - 1] == ':')
+        {
+            pos -= 2;
+            SkipWhitespaceBackwards(text, ref pos);
+            if (pos >= 0 && text[pos] == '>')
+            {
+                pos = SkipBalancedAnglesBackwards(text, pos);
+                SkipWhitespaceBackwards(text, ref pos);
+            }
+
+            while (pos >= 0 && IsIdentifierPart(text[pos]))
+            {
+                pos--;
+            }
+
+            SkipWhitespaceBackwards(text, ref pos);
+        }
+
+        if (pos >= 0 && text[pos] == '&')
+        {
+            // "&&" is a logical and (or an rvalue reference), not the address-of operator.
+            return pos == 0 || text[pos - 1] != '&';
+        }
+
+        // Decay without "&": the name is a whole argument or initializer, as in "f(onEvent)" or "= onEvent;".
+        var after = offset + name.Length;
+        SkipWhitespace(text, ref after);
+        var followedByEnd = after < text.Length && text[after] is ',' or ')' or ';' or '}';
+        var precededByStart = pos >= 0 && text[pos] is '(' or ',' or '=' or '{';
+        return followedByEnd && precededByStart;
+    }
+
+    private static void SkipWhitespaceBackwards(string text, ref int index)
+    {
+        while (index >= 0 && char.IsWhiteSpace(text[index]))
+        {
+            index--;
+        }
+    }
+
+    /// <summary>From a closing '&gt;' back to before its matching '&lt;'; -1 if unbalanced.</summary>
+    private static int SkipBalancedAnglesBackwards(string text, int closeAngle)
+    {
+        var depth = 0;
+        for (var i = closeAngle; i >= 0; i--)
+        {
+            if (text[i] == '>')
+            {
+                depth++;
+            }
+            else if (text[i] == '<')
+            {
+                depth--;
+                if (depth == 0)
+                {
+                    return i - 1;
+                }
+            }
+        }
+
+        return -1;
+    }
+
     private static bool TrySkipSingleColon(string text, ref int index, ref int line)
     {
         var pos = index;

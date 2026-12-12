@@ -10,9 +10,7 @@ namespace CodeParserTests.UnitTests.Import;
 ///     TestSuiteClangd/record.ps1 and update the expectations below.
 ///     <para>
 ///         The source root is the whole fixture, which includes the build directory with moc's output.
-///         Known gaps, deliberately not pinned here: a member pointer passed without a call
-///         (<c>&amp;Worker::run</c>) becomes <c>Calls</c>; a type constructing itself in a factory
-///         (<c>Point::origin</c>) gets no <c>Creates</c>; a local class lands in the global namespace.
+///         Known gap, deliberately not pinned here: a local class lands in the global namespace.
 ///     </para>
 /// </summary>
 [TestFixture]
@@ -200,6 +198,10 @@ public class ClangdFixtureApprovalTests
     {
         Assert.That(Outgoing("geo._free.makePoint"), Is.SupersetOf(new[] { "Calls geo.Point.Point", "Creates geo.Point" }));
 
+        // Factory methods of the class itself create it as well.
+        Assert.That(Outgoing("geo.Point.origin"), Is.SupersetOf(new[] { "Calls geo.Point.Point", "Creates geo.Point" }));
+        Assert.That(Outgoing("geo.Point.create"), Is.SupersetOf(new[] { "Calls geo.Point.Point", "Creates geo.Point" }));
+
         // Base and delegating constructor calls: Calls, but nothing is created.
         Assert.That(Outgoing("geo.Point3.Point3"), Does.Contain("Calls geo.Point.Point").And.Not.Contain("Creates geo.Point"));
         Assert.That(Outgoing("geo.Point.Point"), Does.Contain("Calls geo.Point.Point").And.Not.Contain("Creates geo.Point"));
@@ -207,6 +209,20 @@ public class ClangdFixtureApprovalTests
         Assert.That(Outgoing("geo.Point3"), Does.Contain("Inherits geo.Point"));
         Assert.That(Outgoing("geo.Square"), Does.Contain("Inherits geo.Shape"));
         Assert.That(Outgoing("geo.Square.area"), Does.Contain("Overrides geo.Shape.area"));
+    }
+
+    [Test]
+    public void FunctionsPassedWithoutACall_AreUsesWithIsMethodGroup()
+    {
+        // std::thread thread(&Worker::run, this);  std::bind(&Worker::run, this);  registerCallback(&onEvent);
+        Assert.That(Outgoing("geo.Worker.start"), Is.EquivalentTo(new[] { "Uses geo.Worker.run [IsMethodGroup]", "Uses geo.Worker" }));
+        Assert.That(Outgoing("geo._free.useEverything"), Does.Contain("Uses geo._free.onEvent [IsMethodGroup]")
+            .And.Contain("Calls geo._free.registerCallback")
+            .And.Not.Contain("Calls geo._free.onEvent"));
+
+        // Genuine calls nearby are untouched, including the call through the lambda slot in wire().
+        Assert.That(Outgoing("global.ByLength.operator()"), Does.Contain("Calls geo.Point.length"));
+        Assert.That(Outgoing("demo.Controller.wire"), Does.Contain("Calls demo.Display.refresh"));
     }
 
     [Test]

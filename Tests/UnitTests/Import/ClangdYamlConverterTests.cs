@@ -1014,6 +1014,84 @@ public class ClangdYamlConverterTests
     }
 
     [Test]
+    public void FactoryMethod_CreatesItsOwnType_ButADelegatingConstructorDoesNot()
+    {
+        // Point::origin() { return Point(0, 0); }   Point::Point() : Point(0, 0) {}
+        var yaml = Symbol("P", "Point", "geo::", "Class", "/src/point.h", 1) +
+                   Symbol("C2", "Point", "geo::Point::", "Constructor", "/src/point.h", 3) +
+                   Symbol("C0", "Point", "geo::Point::", "Constructor", "/src/point.h", 2) +
+                   Symbol("F", "origin", "geo::Point::", "StaticMethod", "/src/point.h", 4) +
+                   Refs("C2", (28, "/src/point.cpp", 3, "C0"), (28, "/src/point.cpp", 8, "F"));
+
+        var graph = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/src").Convert(WriteYaml("factory.yaml", yaml), "Geo");
+
+        Assert.That(HasRelationship(graph, "F", "C2", RelationshipType.Calls), Is.True);
+        Assert.That(HasRelationship(graph, "F", "P", RelationshipType.Creates), Is.True);
+        Assert.That(HasRelationship(graph, "C0", "C2", RelationshipType.Calls), Is.True);
+        Assert.That(HasRelationship(graph, "C0", "P", RelationshipType.Creates), Is.False);
+    }
+
+    [Test]
+    public void FunctionPassedWithoutACall_BecomesUsesWithIsMethodGroup_WhenTheSourceIsReadable()
+    {
+        string[] lines =
+        [
+            "void Worker::start()",
+            "{",
+            "    std::thread thread(&Worker::run, this);",
+            "    run();",
+            "    registerCallback(onEvent);",
+            "    registerCallback(&::onEvent);",
+            "    onEvent ();",
+            "}"
+        ];
+        var sourcePath = Path.Combine(_tempDir, "worker.cpp");
+        File.WriteAllText(sourcePath, string.Join("\r\n", lines));
+        var file = "/" + sourcePath.Replace('\\', '/');
+
+        // References as clangd reports them: Kind 28 (Call | Spelled | Reference) on the name token, 0-based.
+        string RefsAt(string targetId, string name, params int[] refLines)
+        {
+            var text = $"--- !Refs\nID:              {targetId}\nReferences:\n";
+            foreach (var line in refLines)
+            {
+                var column = lines[line].IndexOf(name, StringComparison.Ordinal);
+                text +=$"  - Kind:            28\n    Location:\n      FileURI:         'file://{file}'\n" +
+                        $"      Start:\n        Line:            {line}\n        Column:          {column}\n" +
+                        "    Container:\n      ID:              M_START\n";
+            }
+
+            return text + "...\n";
+        }
+
+        var yaml = Symbol("W", "Worker", "", "Class", file, 0) +
+                   Symbol("M_START", "start", "Worker::", "InstanceMethod", file, 0) +
+                   Symbol("M_RUN", "run", "Worker::", "InstanceMethod", file, 0) +
+                   Symbol("F_ON", "onEvent", "", "Function", file, 0) +
+                   RefsAt("M_RUN", "run", 2, 3) +
+                   RefsAt("F_ON", "onEvent", 4, 5, 6);
+
+        var graph = new ClangdYamlConverter(ClangdHierarchyMode.Declared, _tempDir).Convert(WriteYaml("pointers.yaml", yaml), "Demo");
+        var start = graph.Nodes["M_START"];
+
+        string Edge(string targetId, RelationshipType type)
+        {
+            var relationship = start.Relationships.SingleOrDefault(r => r.TargetId == targetId && r.Type == type);
+            return relationship is null ? "none" : $"{relationship.Attributes} @{string.Join(",", relationship.SourceLocations.Select(l => l.Line))}";
+        }
+
+        Assert.That(Edge("M_RUN", RelationshipType.Uses), Is.EqualTo("IsMethodGroup @3"), "&Worker::run");
+        Assert.That(Edge("M_RUN", RelationshipType.Calls), Is.EqualTo("None @4"), "run()");
+        Assert.That(Edge("F_ON", RelationshipType.Uses), Is.EqualTo("IsMethodGroup @5,6"), "decay and &::onEvent");
+        Assert.That(Edge("F_ON", RelationshipType.Calls), Is.EqualTo("None @7"), "a call with a space before the parenthesis");
+
+        // Without the source on disk nothing can be checked: the edges stay as clangd reported them.
+        File.Delete(sourcePath);
+        var unreadable = new ClangdYamlConverter(ClangdHierarchyMode.Declared, _tempDir).Convert(WriteYaml("pointers2.yaml", yaml), "Demo");
+        Assert.That(unreadable.Nodes["M_START"].Relationships.All(r => r.Type == RelationshipType.Calls), Is.True);
+    }
+
+    [Test]
     public void SplitScope_DoesNotCutInsideTemplateArgumentsOrFunctionParameters()
     {
         Assert.That(ClangdYamlConverter.SplitScope("A::f(geo::Point,std::vector<int>)::Local::"),

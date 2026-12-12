@@ -245,6 +245,9 @@ public sealed class ClangdYamlConverter
             ApplyQtSignalSlotRelationships();
         }
 
+        // After the Qt step, which finds the slots inside connect(...) by their Calls edges.
+        RewriteFunctionReferencesWithoutCall();
+
         RemoveEmptyNamespaces();
 
         return new CodeGraph.Graph.CodeGraph { Nodes = new Dictionary<string, CodeElement>(_elementsById) };
@@ -961,13 +964,17 @@ public sealed class ClangdYamlConverter
         {
             AddRelationship(source, target, RelationshipType.Calls, location);
 
-            // Mirror the C# parser: constructing a type emits Creates on the type itself, except
-            // for delegating/base constructor calls inside a constructor of the same or derived type.
+            // Mirror the C# parser: constructing a type emits Creates on the type itself, except for a
+            // constructor calling a delegating ("Point() : Point(0, 0)") or base constructor - C# has no
+            // object creation there either (": this(...)", ": base(...)"). A factory method constructing
+            // its own type does create. Known blind spot: a constructor that builds a further instance of
+            // its own class gets no Creates, because the reference alone cannot tell it from delegation.
             var constructedType = target.Parent;
+            var isDelegatingOrBaseCall = source.MemberRole == MemberRole.Constructor &&
+                                         (constructedType?.Id == source.Parent?.Id || IsDirectBaseType(source.Parent?.Id, constructedType?.Id ?? ""));
             if (constructedType is not null &&
                 IsTypeElement(constructedType) &&
-                constructedType.Id != source.Parent?.Id &&
-                !(source.MemberRole == MemberRole.Constructor && IsDirectBaseType(source.Parent?.Id, constructedType.Id)))
+                !isDelegatingOrBaseCall)
             {
                 AddRelationship(source, constructedType, RelationshipType.Creates, location);
             }
@@ -1182,6 +1189,68 @@ public sealed class ClangdYamlConverter
                 slot.Id != signal.Id)
             {
                 AddRelationship(slot, signal, RelationshipType.Handles, connection.CallSiteLocation);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     A function passed without being called - <c>std::thread(&amp;Worker::run, this)</c>,
+    ///     <c>registerCallback(&amp;onEvent)</c> - is no call. The C# parser records a method group as
+    ///     <see cref="RelationshipType.Uses" /> with <see cref="RelationshipAttribute.IsMethodGroup" />; this
+    ///     does the same. clangd cannot tell: it sets <c>RefKind::Call</c> on every reference to a function,
+    ///     so each Calls location is checked in the source. Without readable sources the edges stay Calls.
+    /// </summary>
+    private void RewriteFunctionReferencesWithoutCall()
+    {
+        foreach (var source in _elementsById.Values)
+        {
+            var calls = source.Relationships.Where(r => r.Type == RelationshipType.Calls).ToList();
+            foreach (var call in calls)
+            {
+                if (!_elementsById.TryGetValue(call.TargetId, out var target) ||
+                    target.ElementType != CodeElementType.Method ||
+                    target.MemberRole is MemberRole.Constructor or MemberRole.Finalizer)
+                {
+                    continue;
+                }
+
+                var argumentStart = target.Name.IndexOf('<');
+                var name = argumentStart > 0 ? target.Name[..argumentStart] : target.Name;
+
+                var remaining = new List<SourceLocation>();
+                var withoutCall = new List<SourceLocation>();
+                foreach (var location in call.SourceLocations)
+                {
+                    var index = location.File is null ? null : GetSourceIndex(location.File);
+                    if (index is not null &&
+                        QtSourceScanner.IsFunctionReferenceWithoutCallAt(index, location.Line - 1, location.Column - 1, name))
+                    {
+                        withoutCall.Add(location);
+                    }
+                    else
+                    {
+                        remaining.Add(location);
+                    }
+                }
+
+                if (withoutCall.Count == 0)
+                {
+                    continue;
+                }
+
+                foreach (var location in withoutCall)
+                {
+                    AddRelationship(source, target, RelationshipType.Uses, location, RelationshipAttribute.IsMethodGroup);
+                }
+
+                if (remaining.Count == 0)
+                {
+                    RemoveRelationship(source, call);
+                }
+                else
+                {
+                    call.SourceLocations = remaining;
+                }
             }
         }
     }
