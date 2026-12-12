@@ -440,8 +440,11 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
             field = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsCodeExplorerTabSelected));
         }
     } = TabIndices.Right.WebView; // Web View is the start-up tab (so its WebView2 inits eagerly)
+
+    public bool IsCodeExplorerTabSelected => SelectedRightTabIndex == TabIndices.Right.WebView;
 
     public bool IsCanvasHintsVisible
     {

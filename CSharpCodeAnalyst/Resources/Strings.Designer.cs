@@ -1517,5 +1517,11 @@ namespace CSharpCodeAnalyst.Resources {
         public static string ExploreInFeatureMap_MenuItem {
             get { return ResourceManager.GetString("ExploreInFeatureMap_MenuItem", resourceCulture); }
         }
+        public static string CodeExplorerTools_Header {
+            get { return ResourceManager.GetString("CodeExplorerTools_Header", resourceCulture); }
+        }
+        public static string Graph_Header {
+            get { return ResourceManager.GetString("Graph_Header", resourceCulture); }
+        }
     }
 }

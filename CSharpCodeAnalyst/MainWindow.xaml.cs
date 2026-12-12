@@ -28,6 +28,7 @@ public partial class MainWindow
     public const double InfoMinWidthExpanded = 220;
     private const double InfoDefaultWidthExpanded = 280;
     private double _lastRightPanelWidth = InfoDefaultWidthExpanded;
+    private bool _hasUsedCodeExplorerRibbonTab;
 
     public MainWindow()
     {
@@ -49,6 +50,33 @@ public partial class MainWindow
         if (DataContext is MainViewModel mainVm)
         {
             InitializeDynamicTabs(mainVm);
+            mainVm.PropertyChanged += MainViewModel_PropertyChanged;
+        }
+    }
+
+    private void MainRibbon_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ReferenceEquals(MainRibbon.SelectedItem, CodeExplorerRibbonTab))
+        {
+            _hasUsedCodeExplorerRibbonTab = true;
+        }
+    }
+
+    private void MainViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.IsCodeExplorerTabSelected) &&
+            sender is MainViewModel { IsCodeExplorerTabSelected: true } &&
+            _hasUsedCodeExplorerRibbonTab)
+        {
+            // Activate the contextual tab once the Visibility binding has unhidden it.
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (DataContext is MainViewModel { IsCodeExplorerTabSelected: true } &&
+                    CodeExplorerRibbonTab.Visibility == Visibility.Visible)
+                {
+                    MainRibbon.SelectedItem = CodeExplorerRibbonTab;
+                }
+            }, DispatcherPriority.Input);
         }
     }
 

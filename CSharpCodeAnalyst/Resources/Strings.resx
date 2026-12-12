@@ -1980,4 +1980,10 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   <data name="ExploreInFeatureMap_MenuItem" xml:space="preserve">
     <value>Explore in Feature Map</value>
   </data>
+  <data name="CodeExplorerTools_Header" xml:space="preserve">
+    <value>Code Explorer Tools</value>
+  </data>
+  <data name="Graph_Header" xml:space="preserve">
+    <value>Graph</value>
+  </data>
 </root>
