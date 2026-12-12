@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Drawing;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -19,6 +18,7 @@ using CSharpCodeAnalyst.Features.Help;
 using CSharpCodeAnalyst.Resources;
 using CSharpCodeAnalyst.Shared.Contracts;
 using CSharpCodeAnalyst.Shared.Messages;
+using CSharpCodeAnalyst.Shared.UI;
 using CSharpCodeAnalyst.Shared.Wpf;
 using Microsoft.Web.WebView2.Core;
 
@@ -507,43 +507,19 @@ public partial class WebGraphControl : UserControl
 
     private async Task InitializeWebViewAsync()
     {
-        // Use an explicit, writable user-data folder so the app also works when
-        // installed under a read-only location (e.g. Program Files).
-        var userDataFolder = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "CSharpCodeAnalyst", "WebView2");
-        Directory.CreateDirectory(userDataFolder);
-
-        // Transparent default background: until the page paints (during the cold start) the
-        // WPF LoadingOverlay behind the WebView shows through instead of a white flash.
-        WebView.DefaultBackgroundColor = Color.Transparent;
-
-        var environment = await CoreWebView2Environment.CreateAsync(null, userDataFolder);
-        await WebView.EnsureCoreWebView2Async(environment);
-
-        var core = WebView.CoreWebView2;
+        var core = await WebView2Setup.InitializeAsync(
+            WebView, VirtualHost, Path.Combine("Features", "WebGraph", "Web"));
         if (core is null)
         {
             // The control was torn down during the async init (e.g. the app is closing).
             return;
         }
 
-        // Development: never serve cached HTML/JS so edited assets always take effect.
-        await core.CallDevToolsProtocolMethodAsync(
-            "Network.setCacheDisabled", "{\"cacheDisabled\":true}");
-
-        // Serve the local Web folder (copied next to the exe) under the virtual host.
-        var webRoot = Path.Combine(AppContext.BaseDirectory, "Features", "WebGraph", "Web");
-        core.SetVirtualHostNameToFolderMapping(
-            VirtualHost, webRoot, CoreWebView2HostResourceAccessKind.Allow);
-
         core.WebMessageReceived += OnWebMessageReceived;
 
         // Recover the page after we terminate the render process (the "stop rendering" action).
         core.ProcessFailed += OnProcessFailed;
 
-        core.Settings.AreDefaultContextMenusEnabled = false;
-        core.Settings.AreDevToolsEnabled = true; // helpful during development
         WebView.AllowExternalDrop = true;
 
         WebView.Source = new Uri($"https://{VirtualHost}/index.html");

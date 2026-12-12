@@ -982,6 +982,21 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         AddToGraph(nodes, [], request.AddCollapsed, focusId);
     }
 
+    internal void HandleAddSubgraphToGraphRequest(AddSubgraphToGraphRequest request)
+    {
+        var nodes = request.Nodes.ToList();
+        if (nodes.Count == 0)
+        {
+            return;
+        }
+
+        var rootIds = nodes.Select(n => n.Id).ToHashSet();
+        var deep = _explorer.FindAllRelationshipsDeep(rootIds);
+        var allElements = nodes.Concat(deep.Elements).Distinct().ToList();
+        var focusId = nodes.Count == 1 ? nodes[0].Id : null;
+        AddToGraph(allElements, deep.Relationships, request.AddCollapsed, focusId);
+    }
+
     /// <summary>
     ///     Expands every selected element by following relationships in the requested
     ///     direction (the keyboard shortcuts in the web graph). All selected elements are

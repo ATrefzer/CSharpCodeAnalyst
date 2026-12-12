@@ -1394,15 +1394,6 @@ namespace CSharpCodeAnalyst.Resources {
         public static string SourceHistory_Header {
             get { return ResourceManager.GetString("SourceHistory_Header", resourceCulture); }
         }
-        public static string Statistics_CodeElements {
-            get { return ResourceManager.GetString("Statistics_CodeElements", resourceCulture); }
-        }
-        public static string Statistics_Relationships {
-            get { return ResourceManager.GetString("Statistics_Relationships", resourceCulture); }
-        }
-        public static string Statistics_TabHeader {
-            get { return ResourceManager.GetString("Statistics_TabHeader", resourceCulture); }
-        }
         public static string StatusBar_CanvasEmpty {
             get { return ResourceManager.GetString("StatusBar_CanvasEmpty", resourceCulture); }
         }
@@ -1510,6 +1501,21 @@ namespace CSharpCodeAnalyst.Resources {
         }
         public static string WebView_TabHeader {
             get { return ResourceManager.GetString("WebView_TabHeader", resourceCulture); }
+        }
+        public static string FeatureMap_Label {
+            get { return ResourceManager.GetString("FeatureMap_Label", resourceCulture); }
+        }
+        public static string FeatureMap_Tooltip {
+            get { return ResourceManager.GetString("FeatureMap_Tooltip", resourceCulture); }
+        }
+        public static string FeatureMap_TabHeader {
+            get { return ResourceManager.GetString("FeatureMap_TabHeader", resourceCulture); }
+        }
+        public static string BuildingFeatureMap_Message {
+            get { return ResourceManager.GetString("BuildingFeatureMap_Message", resourceCulture); }
+        }
+        public static string ExploreInFeatureMap_MenuItem {
+            get { return ResourceManager.GetString("ExploreInFeatureMap_MenuItem", resourceCulture); }
         }
     }
 }

@@ -13,6 +13,7 @@ using CSharpCodeAnalyst.AnalyzerSdk.Messages;
 using CSharpCodeAnalyst.AnalyzerSdk.Notifications;
 using CSharpCodeAnalyst.AnalyzerSdk.Wpf;
 using CSharpCodeAnalyst.CodeGraph.Algorithms.Cycles;
+using CSharpCodeAnalyst.CodeGraph.Algorithms.FeatureMap;
 using CSharpCodeAnalyst.CodeGraph.Algorithms.Partitioning;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.CodeGraph.Declarations;
@@ -36,7 +37,6 @@ using CSharpCodeAnalyst.Features.Info;
 using CSharpCodeAnalyst.Features.Mcp;
 using CSharpCodeAnalyst.Features.Partitions;
 using CSharpCodeAnalyst.Features.Refactoring;
-using CSharpCodeAnalyst.Features.Statistics;
 using CSharpCodeAnalyst.Features.Tree;
 using CSharpCodeAnalyst.Persistence.Contracts;
 using CSharpCodeAnalyst.Persistence.Dto;
@@ -171,6 +171,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         FindCyclesCommand = new WpfCommand(OnFindCycles);
         ShowArchitecturalRulesCommand = new WpfCommand(OnShowArchitecturalRules);
         ShowDsmCommand = new WpfCommand(OnShowDsm);
+        ShowFeatureMapCommand = new WpfCommand(OnShowFeatureMap);
         AiAdviseCommand = new WpfCommand(OnAiAdvise);
         ExecuteAnalyzerCommand = new WpfCommand<string>(OnExecuteAnalyzer);
 
@@ -317,6 +318,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public ICommand FindCyclesCommand { get; }
     public ICommand ShowArchitecturalRulesCommand { get; }
     public ICommand ShowDsmCommand { get; }
+    public ICommand ShowFeatureMapCommand { get; }
     public ICommand AiAdviseCommand { get; }
     public ICommand ExportToDsiCommand { get; }
     public ICommand SearchCommand { get; }
@@ -458,16 +460,6 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
     public ICommand OpenFilterDialogCommand { get; }
     public ICommand OpenSettingsDialogCommand { get; }
-
-    public ObservableCollection<IStatistic> Statistics
-    {
-        set
-        {
-            field = value;
-            OnPropertyChanged();
-        }
-        get;
-    } = [];
 
     public int SelectedLeftTabIndex
     {
@@ -894,6 +886,81 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    private async void OnShowFeatureMap()
+    {
+        await OpenFeatureMapAsync(initialStartTypeId: null);
+    }
+
+    public async void HandleExploreInFeatureMapRequest(ExploreInFeatureMapRequest request)
+    {
+        if (_codeGraph is null)
+        {
+            return;
+        }
+
+        var startTypeId = FeatureMapModelBuilder.ResolveContainingInternalTypeId(_codeGraph, request.Element.Id);
+        await OpenFeatureMapAsync(startTypeId);
+    }
+
+    private async Task OpenFeatureMapAsync(string? initialStartTypeId)
+    {
+        if (_codeGraph is null)
+        {
+            return;
+        }
+
+        // Dynamic tabs are cleared whenever the graph is replaced or refactored, so an existing tab
+        // always belongs to the current graph.
+        const string tabId = "feature_map_id";
+        var existing = DynamicTabs.OfType<FeatureMapTabViewModel>().FirstOrDefault(t => t.Id == tabId);
+        if (existing is not null)
+        {
+            if (initialStartTypeId is not null)
+            {
+                existing.RequestStartType(initialStartTypeId);
+            }
+
+            DynamicTabActivated?.Invoke(existing);
+            return;
+        }
+
+        FeatureMapEngine? engine = null;
+        var codeGraph = _codeGraph;
+        var metricStore = _metricStore;
+        try
+        {
+            IsLoading = true;
+            LoadMessage = Strings.BuildingFeatureMap_Message;
+            engine = await Task.Run(() => FeatureMapModelBuilder.BuildEngine(codeGraph, metricStore));
+        }
+        catch (Exception ex)
+        {
+            _ui.ShowError(string.Format(Strings.OperationFailed_Message, ex.Message));
+        }
+        finally
+        {
+            LoadMessage = string.Empty;
+            IsLoading = false;
+        }
+
+        if (engine is null)
+        {
+            return;
+        }
+
+        var tab = new FeatureMapTabViewModel(
+            tabId,
+            Strings.FeatureMap_TabHeader,
+            engine,
+            codeGraph,
+            _messaging,
+            () => SelectedRightTabIndex = TabIndices.Right.WebView,
+            initialStartTypeId);
+        tab.CloseCommand = new WpfCommand(() => DynamicTabs.Remove(tab));
+        DynamicTabs.Add(tab);
+        DynamicTabActivated?.Invoke(tab);
+    }
+
     /// <summary>
     ///     Opens a DsmSuite model file (.dsm) or analyzer intermediate (.dsi) into the given DSM tab,
     ///     replacing its matrix. The file dialog and the loading indicator live here, which is why the tab
@@ -1083,18 +1150,12 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         _externalContractStore.Clear();
         InfoPanelViewModel?.ClearQuickInfo();
 
-        UpdateStatistics(codeGraph);
+        UpdateModelStatus(codeGraph);
     }
 
-    private void UpdateStatistics(CodeGraph.Graph.CodeGraph codeGraph)
+    private void UpdateModelStatus(CodeGraph.Graph.CodeGraph codeGraph)
     {
-        // Default output: summary of graph
         var numberOfRelationships = codeGraph.GetAllRelationships().Count();
-        var outputs = new ObservableCollection<IStatistic>();
-        outputs.Clear();
-        outputs.Add(new StatisticsOutput(Strings.Statistics_CodeElements, codeGraph.Nodes.Count.ToString(CultureInfo.InvariantCulture)));
-        outputs.Add(new StatisticsOutput(Strings.Statistics_Relationships, numberOfRelationships.ToString(CultureInfo.InvariantCulture)));
-        Statistics = outputs;
         ModelStatusText = string.Format(
             Strings.StatusBar_ModelSummary,
             codeGraph.Nodes.Count.ToString("N0"),
@@ -1370,7 +1431,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         _architecturalRulesViewModel.LoadCodeGraph(message.Graph);
         InfoPanelViewModel?.ClearQuickInfo();
 
-        UpdateStatistics(message.Graph);
+        UpdateModelStatus(message.Graph);
 
         // Force new file
         _projectService.MarkDirty(true);

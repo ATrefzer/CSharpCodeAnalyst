@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Feature Map</title>
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div id="app" class="app-shell">
+    <!-- Top Control Bar -->
+    <header class="toolbar">
+        <div class="toolbar-group picker-group">
+            <button id="btn-back" class="icon-btn" data-i18n-title="BackTooltip" disabled>&#8592;</button>
+            <button id="btn-forward" class="icon-btn" data-i18n-title="ForwardTooltip" disabled>&#8594;</button>
+            <div class="search-wrap">
+                <span class="search-icon" aria-hidden="true">&#9733;</span>
+                <input id="start-search"
+                       type="text"
+                       autocomplete="off"
+                       spellcheck="false"
+                       data-i18n-placeholder="SearchPlaceholder" />
+                <button id="btn-clear-start" class="clear-btn hidden" data-i18n-title="ClearStartTooltip">&times;</button>
+                <div id="search-dropdown" class="search-dropdown hidden"></div>
+            </div>
+        </div>
+
+        <div class="toolbar-sep"></div>
+
+        <!-- Direction -->
+        <div class="toolbar-group segmented" role="group" data-i18n-aria-label="AriaDirection">
+            <button class="seg-btn active" data-dir="outgoing" data-i18n="DirectionOutgoing" data-i18n-title="DirectionOutgoingTooltip"></button>
+            <button class="seg-btn" data-dir="incoming" data-i18n="DirectionIncoming" data-i18n-title="DirectionIncomingTooltip"></button>
+        </div>
+
+        <!-- Hop Depth -->
+        <div class="toolbar-group hop-group">
+            <label for="hop-slider" class="ctrl-label" data-i18n="HopsLabel"></label>
+            <input id="hop-slider" type="range" min="1" max="8" value="3" />
+            <span id="hop-value" class="hop-badge">3</span>
+            <label class="mini-check" data-i18n-title="HopsUnlimitedTooltip">
+                <input id="hop-unlimited" type="checkbox" />
+                <span>&infin;</span>
+            </label>
+        </div>
+
+        <div class="toolbar-sep"></div>
+
+        <!-- Flow (invert Implements) & Fold Utilities -->
+        <div class="toolbar-group">
+            <button id="btn-flow" class="pill-toggle active" data-i18n-title="FlowTooltip">
+                <span class="dot flow-dot"></span>
+                <span data-i18n="FlowLabel"></span>
+            </button>
+            <button id="btn-utilities" class="pill-toggle active">
+                <span class="dot util-dot"></span>
+                <span data-i18n="FoldUtilitiesLabel"></span>
+                <span id="util-count" class="count-chip">0</span>
+            </button>
+        </div>
+
+        <div class="toolbar-spacer"></div>
+
+        <!-- Pane Layout -->
+        <div class="toolbar-group segmented" role="group" data-i18n-aria-label="AriaLayout">
+            <button class="seg-btn active" data-layout="split" data-i18n="LayoutSplit"></button>
+            <button class="seg-btn" data-layout="map" data-i18n="LayoutMap"></button>
+            <button class="seg-btn" data-layout="flow" data-i18n="LayoutFlow"></button>
+        </div>
+    </header>
+
+    <!-- Hidden / Muted Nodes Bar -->
+    <div id="muted-bar" class="muted-bar hidden">
+        <span class="muted-label" data-i18n="HiddenLabel"></span>
+        <div id="muted-chips" class="muted-chips"></div>
+        <button id="btn-clear-muted" class="link-btn" data-i18n="ShowAllButton"></button>
+    </div>
+
+    <!-- Main Split Workspace -->
+    <main id="workspace" class="workspace layout-split">
+        <!-- TOP PANE: Treemap + Hop-Wave Spotlight -->
+        <section id="map-pane" class="pane map-pane">
+            <div class="pane-header">
+                <div class="pane-left">
+                    <span class="pane-title" data-i18n="MapTitle"></span>
+                    <nav id="map-breadcrumbs" class="breadcrumbs"></nav>
+                </div>
+
+                <div id="kpi-summary" class="kpi-summary"></div>
+
+                <div class="pane-right">
+                    <div id="map-legend" class="inline-legend"></div>
+                    <div class="segmented compact" role="group" data-i18n-aria-label="AriaAreaWeight">
+                        <button class="seg-btn active" data-weight="loc" id="btn-weight-loc" data-i18n="WeightLoc"></button>
+                        <button class="seg-btn" data-weight="members" data-i18n="WeightMembers"></button>
+                        <button class="seg-btn" data-weight="equal" data-i18n="WeightEqual"></button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="map-stage" class="map-stage">
+                <svg id="map-svg" class="map-svg"></svg>
+                <div id="map-empty" class="empty-state hidden" data-i18n="NoInternalTypes"></div>
+            </div>
+        </section>
+
+        <!-- Resizable Horizontal Splitter -->
+        <div id="pane-splitter" class="pane-splitter"></div>
+
+        <!-- BOTTOM PANE: Subway Swimlanes & Expanding Trace Columns -->
+        <section id="flow-pane" class="pane flow-pane">
+            <div class="pane-header">
+                <div class="pane-left">
+                    <div class="segmented compact" role="group" data-i18n-aria-label="AriaFlowView">
+                        <button class="seg-btn active" data-flowmode="subway" data-i18n="FlowSubway"></button>
+                        <button class="seg-btn" data-flowmode="trace" data-i18n="FlowTrace"></button>
+                    </div>
+
+                    <!-- Subway controls -->
+                    <div id="subway-controls" class="inline-controls">
+                        <div class="segmented compact" role="group" data-i18n-aria-label="AriaSwimlanes">
+                            <button class="seg-btn active" data-laneby="assembly" data-i18n="LaneAssemblies"></button>
+                            <button class="seg-btn" data-laneby="namespace" data-i18n="LaneNamespaces"></button>
+                        </div>
+                        <label class="mini-check" data-i18n-title="SameHopEdgesTooltip">
+                            <input id="chk-same-hop" type="checkbox" />
+                            <span data-i18n="SameHopEdges"></span>
+                        </label>
+                        <label class="mini-check" data-i18n-title="BackEdgesTooltip">
+                            <input id="chk-back-edges" type="checkbox" checked />
+                            <span data-i18n="BackEdges"></span>
+                        </label>
+                    </div>
+
+                    <!-- Trace controls -->
+                    <div id="trace-controls" class="inline-controls hidden">
+                        <span id="trace-summary" class="trace-summary"></span>
+                        <button id="btn-trace-reset" class="small-btn" data-i18n="ResetTrace"></button>
+                    </div>
+                </div>
+
+                <div class="pane-right">
+                    <button id="btn-send-explorer" class="action-btn" data-i18n="SendToExplorer" disabled></button>
+                </div>
+            </div>
+
+            <!-- Subway Canvas -->
+            <div id="subway-stage" class="flow-stage subway-stage">
+                <div id="subway-prompt" class="empty-state" data-i18n="SelectStartPrompt"></div>
+                <div id="subway-scroll" class="subway-scroll hidden">
+                    <svg id="subway-svg" class="subway-svg"></svg>
+                </div>
+            </div>
+
+            <!-- Trace Columns Canvas -->
+            <div id="trace-stage" class="flow-stage trace-stage hidden">
+                <div id="trace-prompt" class="empty-state" data-i18n="SelectStartPrompt"></div>
+                <div id="trace-scroll" class="trace-scroll hidden">
+                    <svg id="trace-connectors" class="trace-connectors"></svg>
+                    <div id="trace-columns" class="trace-columns"></div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Fixed Global Footer (always visible in Split, Map & Flow; replaces all floating tooltips & overlays) -->
+    <footer id="global-footer" class="global-footer">
+        <div class="footer-row footer-info-row">
+            <div id="footer-element-info" class="footer-element-info"></div>
+            <div class="footer-right-area">
+                <button id="btn-util-popover" class="util-footer-chip hidden"></button>
+                <div id="util-popover" class="util-popover hidden"></div>
+            </div>
+        </div>
+        <div id="footer-path-row" class="footer-row footer-path-row">
+            <div id="footer-path-steps" class="footer-path-steps"></div>
+        </div>
+    </footer>
+
+    <!-- Context Menu -->
+    <div id="context-menu" class="context-menu hidden"></div>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

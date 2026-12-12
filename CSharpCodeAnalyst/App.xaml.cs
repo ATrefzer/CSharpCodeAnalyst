@@ -153,6 +153,7 @@ public partial class App
         messaging.Subscribe<ShowTabularDataRequest>(viewModel.HandleShowTabularData);
         messaging.Subscribe<ShowHierarchicalDataRequest>(viewModel.HandleShowHierarchicalData);
         messaging.Subscribe<AddNodeToGraphRequest>(graphViewModel.HandleAddNodeToGraphRequest);
+        messaging.Subscribe<AddSubgraphToGraphRequest>(graphViewModel.HandleAddSubgraphToGraphRequest);
         messaging.Subscribe<ExploreSelectedRequest>(graphViewModel.HandleExploreSelectedRequest);
         messaging.Subscribe<RemoveSelectedElementsRequest>(graphViewModel.HandleRemoveSelectedRequest);
         messaging.Subscribe<QuickInfoUpdateRequest>(infoPanelViewModel.HandleUpdateQuickInfo);
@@ -161,6 +162,7 @@ public partial class App
         messaging.Subscribe<CycleCalculationComplete>(viewModel.HandleCycleCalculationComplete);
         messaging.Subscribe<ShowPartitionsRequest>(viewModel.HandleShowPartitionsRequest);
         messaging.Subscribe<ShowCycleGroupRequest>(viewModel.HandleShowCycleGroupRequest);
+        messaging.Subscribe<ExploreInFeatureMapRequest>(viewModel.HandleExploreInFeatureMapRequest);
         messaging.Subscribe<OpenSourceLocationRequest>(r => SourceLocationNavigator.Open(r.Location));
 
 

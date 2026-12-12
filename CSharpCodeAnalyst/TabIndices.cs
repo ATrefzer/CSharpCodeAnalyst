@@ -23,6 +23,5 @@ internal static class TabIndices
     {
         public const int WebView = 0;
         public const int Cycles = 1;
-        public const int Statistics = 2;
     }
 }

@@ -266,7 +266,7 @@ public static class DeadCodeAnalysis
                 continue;
             }
 
-            var fixture = ContainingType(element);
+            var fixture = element.ContainingTypeOrSelf();
             if (fixture is not null && fixtures.TryAdd(fixture.Id, fixture))
             {
                 pending.Enqueue(fixture);
@@ -405,17 +405,6 @@ public static class DeadCodeAnalysis
             .Where(element => element.IsType() && element.Attributes.Any(SerializationAttributes.Contains))
             .Select(element => element.Id)
             .ToHashSet();
-    }
-
-    private static CodeElement? ContainingType(CodeElement? element)
-    {
-        var current = element;
-        while (current is not null && !current.IsType())
-        {
-            current = current.Parent;
-        }
-
-        return current;
     }
 
     /// <summary>
@@ -918,7 +907,7 @@ public static class DeadCodeAnalysis
             return false;
         }
 
-        var type = ContainingType(element);
+        var type = element.ContainingTypeOrSelf();
         return type is not null && types.Contains(type.Id);
     }
 

@@ -11,6 +11,7 @@ using CSharpCodeAnalyst.AnalyzerSdk.Notifications;
 using CSharpCodeAnalyst.CodeGraph.Contracts;
 using CSharpCodeAnalyst.Configuration;
 using CSharpCodeAnalyst.Features.ArchitecturalRules;
+using CSharpCodeAnalyst.Features.FeatureMap;
 using CSharpCodeAnalyst.Features.Graph;
 using CSharpCodeAnalyst.Shared.Contracts;
 using CSharpCodeAnalyst.Shared.Messages;
@@ -69,6 +70,20 @@ public partial class MainWindow
             {
                 foreach (ITabViewModel tab in e.NewItems!)
                 {
+                    if (tab is FeatureMapTabViewModel featureMapTab)
+                    {
+                        // Host the UserControl directly as TabItem.Content (not via DataTemplate)
+                        // so WPF preserves the WebView2 instance and JS state across tab switches.
+                        WorkingArea.Items.Add(new TabItem
+                        {
+                            Header = tab,
+                            Content = new FeatureMapView(featureMapTab),
+                            Tag = tab,
+                            HeaderTemplate = headerTemplate
+                        });
+                        continue;
+                    }
+
                     var contentTemplate = tab switch
                     {
                         HierarchicalTabViewModel => hierarchicalContentTemplate,
@@ -92,6 +107,7 @@ public partial class MainWindow
                     var tabItem = FindDynamicTabItem(tab);
                     if (tabItem is not null)
                     {
+                        DisposeDynamicTabContent(tabItem);
                         WorkingArea.Items.Remove(tabItem);
                     }
                 }
@@ -99,8 +115,10 @@ public partial class MainWindow
             else if (e.Action == NotifyCollectionChangedAction.Reset)
             {
                 // Clear() does not populate OldItems, so remove every dynamic TabItem still present.
-                foreach (var tabItem in WorkingArea.Items.OfType<TabItem>().Where(ti => ti.Content is ITabViewModel).ToList())
+                foreach (var tabItem in WorkingArea.Items.OfType<TabItem>()
+                             .Where(ti => ti.Content is ITabViewModel || ti.Tag is ITabViewModel).ToList())
                 {
+                    DisposeDynamicTabContent(tabItem);
                     WorkingArea.Items.Remove(tabItem);
                 }
             }
@@ -111,7 +129,16 @@ public partial class MainWindow
 
     private TabItem? FindDynamicTabItem(ITabViewModel tab)
     {
-        return WorkingArea.Items.OfType<TabItem>().FirstOrDefault(ti => ReferenceEquals(ti.Content, tab));
+        return WorkingArea.Items.OfType<TabItem>()
+            .FirstOrDefault(ti => ReferenceEquals(ti.Content, tab) || ReferenceEquals(ti.Tag, tab));
+    }
+
+    private static void DisposeDynamicTabContent(TabItem tabItem)
+    {
+        if (tabItem.Content is FeatureMapView featureMapView)
+        {
+            featureMapView.DisposeWebView();
+        }
     }
 
     private void EnsureLeftColumnWidth()
@@ -240,8 +267,12 @@ public partial class MainWindow
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        // Tear down the WebView2 (and its browser processes) cleanly on shutdown.
-        // Dispose() stops it internally and is null-safe via ?. .
+        // Tear down the WebView2 controls (and their browser processes) cleanly on shutdown.
+        foreach (var tabItem in WorkingArea.Items.OfType<TabItem>())
+        {
+            DisposeDynamicTabContent(tabItem);
+        }
+
         WebGraphView?.WebView?.Dispose();
         base.OnClosing(e);
     }

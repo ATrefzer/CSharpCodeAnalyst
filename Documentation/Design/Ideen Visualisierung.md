@@ -1,5 +1,7 @@
 # Ideen Visualisierung
 
+[TOC]
+
 Das ist eine richtig spannende Frage – gerade weil du mit `CSharpCodeAnalyst` schon eine sehr starke Datenbasis hast (kompletter Hierarchie-Graph, SCC-Zyklen, Metriken, Architectural Rules, Git-History) und durch WebView2 ([WebGraph](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst/Features/WebGraph)) sowie [TreeMap](file:///c:/Data/Projects/CSharpCodeAnalyst/CSharpCodeAnalyst.TreeMap) technisch kaum eingeschränkt bist.
 
 Bevor wir Alternativen suchen, lohnt ein kurzer Blick darauf, **warum** die ExplorerView so gut funktioniert – und warum man mit einer DSM oft nicht warm wird:
