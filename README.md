@@ -33,7 +33,8 @@ This desktop app helps you explore, understand, and manage large C# codebases, e
 - **Dead Code Detection** – Find the types and members nothing references any more, with the cases that only look unused flagged instead of hidden.
 - **Multi-Format Exports** – Share your architecture by exporting diagrams to PlantUML, DGML, PNG, SVG, and more.
 - **Git History Hotspots** – Uncover hidden technical debt by running hotspot or change-coupling analyses directly on your Git repository history.
-- **Design Structure Matrix (DSM)** - Explore the System's dependencies at the type level.
+- **Dependency Structure Matrix (DSM)** – View the whole system's dependencies in one compact grid.
+- **Feature Map** – Pick a class and see at a glance which parts of the codebase it touches, or what depends on it.
 
 ## Requirements
 
@@ -65,7 +66,7 @@ This builds a complete in-memory graph **model** of your solution including asse
 
 - [Find and break dependency cycles](#find-and-break-dependency-cycles) – detect strongly connected components and get AI suggestions to untangle them.
 - [Validate architectural rules](#validate-architectural-rules) —  define custom rules (like DENY or ISOLATE) and automatically check them in the app or your CI pipeline.
-- [Explore your codebase interactively](#explore-your-codebase) –trace method calls, expand inheritance trees, and follow relationships on a visual canvas.
+- [Explore your codebase interactively](#explore-your-codebase) – inspect dependencies as a graph, a Feature Map, or a full-system matrix (DSM).
 - [Export your graph](#export-your-graph) — generate PlantUML, DGML, or PNG/SVG diagrams for your documentation.
 - [Ask an AI assistant about your code](#ask-an-ai-assistant-about-your-code) – start a local MCP server and let Claude Code or another assistant query the loaded graph.
 
@@ -146,6 +147,14 @@ Additionally, in the Code Explorer:
 
 ## Explore your codebase
 
+C# Code Analyst gives you three ways to look at your code, depending on what you want to find out:
+
+- **[Code Explorer (Graph)](#code-explorer-graph)** – best for working closely with a handful of classes or methods. Graphs get crowded quickly if you add too much at once.
+- **[Feature Map](#feature-map)** – best for seeing how one class reaches across the whole codebase (or what depends on it) and following paths step by step without graph clutter.
+- **[Dependency Structure Matrix (DSM)](#dependency-structure-matrix-dsm)** – best for a bird's-eye view of the entire architecture (layers, clusters, cycles), though less suited for tracing individual paths.
+
+### Code Explorer (Graph)
+
 The **Code Explorer** is an interactive canvas where you can explore unfamiliar codebases. You can trace calls, expand inheritance trees, and follow relationships step by step.
 
 ![image-20240731123233438](Documentation/Images/code-explorer.png)
@@ -155,7 +164,7 @@ The **Code Explorer** is an interactive canvas where you can explore unfamiliar 
 3. Use the **tool buttons**  in the Code Explorer to perform operations on multiple selected elements.
 4. To keep the graph readable and prevent it from turning into a spaghetti monster, you can use the Hide filters in the ribbon, double-click container nodes to collapse them, or use the context menu to filter down to incoming/outgoing edges.
 
-### Examples
+#### Examples
 
 Here are some general examples of how to use the application to explore a code base.
 
@@ -163,9 +172,33 @@ Here are some general examples of how to use the application to explore a code b
 -  [Find the call origins of a method](Documentation/example-find-call-origin.md)
 -  [Understand how you could split a large class](Documentation/example-partition-class.md)
 
-### Performance tips
+#### Performance tips
 
 If your graph has more than about 200-300 code elements, it may slow down. But seeing that many elements at once usually isn't helpful. You can double-click container elements to collapse or expand them, reducing what's visible. When using Advanced Search to add several code elements, try adding them collapsed to keep things focused and the graph faster.
+
+### Feature Map
+
+When a graph gets too crowded and a matrix is too abstract to trace a single feature, the **Feature Map** helps you orient yourself quickly. Pick any class—or right-click one in the tree and choose **Explore in Feature Map**—and explore either what it **uses** or what **depends on it**.
+
+![](Documentation/Images/feature-map.png)
+
+- **See the big picture at once:** The map at the top shows your entire solution and highlights which assemblies and classes are reached (and how many steps away they are). Widely used helpers like loggers are folded away by default so they do not flood the view.
+- **Follow paths step by step:** The lower pane breaks those dependencies down hop by hop—either grouped by assembly/namespace or as a simple column-by-column drill-down—and follows calls across interfaces to their implementations.
+- **Jump into detail when needed:** Hover or click any class to see its shortest path from the start, inspect the underlying relationships in the Info panel, or send the relevant classes straight to the **Code Explorer** to dig down to individual methods.
+
+### Dependency Structure Matrix (DSM)
+
+A Dependency Structure Matrix (DSM) displays system dependencies in a compact grid. Based on the convention used here, a numbered cell indicates that the element at the top (column) depends on the element on the left (row).
+
+To learn how to read the matrix and spot architectural patterns, you can refer to the [DSM Tutorial](Documentation/dsm-tutorial.md). Getting used to this view may require a bit of practice.
+
+> **Note:** The matrix does not show the entire raw codebase, but rather the type graph. For example, dependencies between individual methods are lifted to their corresponding types (this is the exact same graph used to calculate our system metrics). This abstraction keeps the DSM focused and clean.
+
+![](Documentation/Images/dsm-suite.png)
+
+- **Ctrl + mouse wheel** zooms the whole matrix (0.04 – 4.0). Plain wheel scrolls.
+- **Plain wheel** scrolls up and down, **shift + wheel** sideways — from anywhere in the matrix, the headers included. Worth knowing because the scroll bars sit *inside* the scaled grid, so zooming out shrinks them along with everything else until they are too thin to grab.
+- **Click the arrow** in a row header to expand or collapse; hold **shift** and it works recursively.
 
 ---
 
@@ -222,22 +255,6 @@ Click **Rules** in the ribbon to configure and test your rules interactively, or
 - [Architectural Rules](Documentation/architectural-rules.md) – supported rule types, wildcards, and metric thresholds
 - [Command-line arguments](Documentation/command-line-arguments.md) – cross-platform `CSharpCodeAnalyst.Cli` runner & SARIF output
 - [GitHub Actions CI example](samples/ci-pipeline/README.md) – ready-to-use workflow sample
-
----
-
-## Dependency Structure Matrix (DSM)
-
-A Dependency Structure Matrix (DSM) displays system dependencies in a compact grid. Based on the convention used here, a numbered cell indicates that the element at the top (column) depends on the element on the left (row).
-
-To learn how to read the matrix and spot architectural patterns, you can refer to the [DSM Tutorial](Documentation/dsm-tutorial.md). Getting used to this view may require a bit of practice.
-
-> **Note:** The matrix does not show the entire raw codebase, but rather the type graph. For example, dependencies between individual methods are lifted to their corresponding types (this is the exact same graph used to calculate our system metrics). This abstraction keeps the DSM focused and clean.
-
-![](Documentation/Images/dsm-suite.png)
-
-- **Ctrl + mouse wheel** zooms the whole matrix (0.04 – 4.0). Plain wheel scrolls.
-- **Plain wheel** scrolls up and down, **shift + wheel** sideways — from anywhere in the matrix, the headers included. Worth knowing because the scroll bars sit *inside* the scaled grid, so zooming out shrinks them along with everything else until they are too thin to grab.
-- **Click the arrow** in a row header to expand or collapse; hold **shift** and it works recursively.
 
 ---
 
