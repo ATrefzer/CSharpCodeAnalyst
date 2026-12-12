@@ -110,12 +110,12 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
                 const cx = (sx + ex) / 2;
                 const d = `M ${x1} ${y1} L ${sx} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${ex} ${y2} L ${x2} ${y2}`;
 
-                const isInvertedFlow = Boolean(item.isInvertedFlow);
+                const isInvertedFlow = Boolean(link.isInvertedFlow);
                 const isSel = dstRow.classList.contains('selected');
 
-                const edgeObj = toEdge(srcId, dstId, link, isInvertedFlow, isIncoming);
+                const edgeObj = toEdge(srcId, dstId, link, isIncoming);
                 const edgeKey = edgeKeyOf(edgeObj);
-                const isSelectedEdge = Boolean(state?.selectedEdgeKeys?.has(edgeKey));
+                const isSelectedEdge = state.selectedEdgeKeys.has(edgeKey);
 
                 const stroke = isSelectedEdge
                     ? '#ea580c'
@@ -170,11 +170,11 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
  * The type-level edge between a selected row (srcId) and a row of the next column (dstId), in real
  * dependency direction: in Incoming mode the next column holds the consumers.
  */
-function toEdge(srcId, dstId, link, isInvertedFlow, isIncoming) {
+function toEdge(srcId, dstId, link, isIncoming) {
     return {
         dependencySourceId: isIncoming ? dstId : srcId,
         dependencyTargetId: isIncoming ? srcId : dstId,
-        isInvertedFlow,
+        isInvertedFlow: Boolean(link.isInvertedFlow),
         kinds: link.kinds || [],
         weight: link.weight || 1
     };
@@ -305,11 +305,10 @@ function createTraceRow(colIdx, item, isSelected, state, callbacks) {
         badgeEl.addEventListener('click', (ev) => {
             ev.stopPropagation();
             const isIncoming = state.direction === 'incoming';
-            const isInvertedFlow = Boolean(item.isInvertedFlow);
-            const parts = item.links.map(link => toEdge(link.fromId, t.id, link, isInvertedFlow, isIncoming));
+            const parts = item.links.map(link => toEdge(link.fromId, t.id, link, isIncoming));
             const edge = parts.length === 1
                 ? parts[0]
-                : { ...parts[0], kinds: item.kinds || [], weight: item.weight || 1, parts };
+                : { ...parts[0], isInvertedFlow: Boolean(item.isInvertedFlow), kinds: item.kinds || [], weight: item.weight || 1, parts };
             callbacks.onClickEdge?.(edge, parts.map(edgeKeyOf));
         });
     }

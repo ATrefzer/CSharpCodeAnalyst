@@ -534,8 +534,17 @@ function renderFlowPane() {
                         requestTraceColumnFromHost(colIdx + 1);
                     }
                 }
-                selectType(typeId);
+                const activeSel = state.traceColumns[colIdx]?.selectedIds || [];
+                if (activeSel.length === 1) {
+                    selectType(activeSel[0]);
+                } else {
+                    clearSelection();
+                    if (activeSel.length > 1) {
+                        postToHost({ type: 'selectElement', id: typeId });
+                    }
+                }
                 renderFlowPane();
+                renderGlobalFooter();
                 updateSendExplorerButton();
             },
             onToggleUtilities: (colIdx) => {
@@ -608,7 +617,7 @@ function renderFooterInfoRow() {
                 : `${iconImgHtml(state.icons, dst.elementType)}<span class="footer-name">${escapeHtml(dst.name)}</span>`;
             el.footerElementInfo.innerHTML = `
                 ${srcHtml}
-                <span class="story-arrow ${e.isInvertedFlow ? 'is-inverted-flow' : ''}">${e.isInvertedFlow ? escapeHtml(uiText('InvertedFlowArrow')) : '→'}</span>
+                <span class="story-arrow ${e.isInvertedFlow ? 'is-inverted-flow' : ''}">${e.isInvertedFlow ? `⇢ ${escapeHtml(uiText('InvertedFlowBadge'))} ⇢` : '→'}</span>
                 ${dstHtml}
                 <span class="footer-badge ${e.isInvertedFlow ? 'muted' : 'hop'}">${escapeHtml(kinds)} · ${escapeHtml(uiCount('Refs', e.weight))}</span>
                 <span class="footer-fullname">${escapeHtml(uiText('EdgeClickHint'))}</span>
@@ -710,6 +719,13 @@ function renderFooterUtilitiesChip() {
 }
 
 function renderFooterPathRow() {
+    el.footerPathSteps.innerHTML = '';
+
+    // With multi-selection in Trace Columns a single shortest path is misleading, so keep the row empty.
+    if (state.flowMode === 'trace' && state.traceColumns.some(c => c.selectedIds.length > 1)) {
+        return;
+    }
+
     // Pin-Lock: pinned target stays calmly in Footer Row 2 while hovering other items.
     const pinnedTarget = state.selectedTypeId && state.selectedTypeId !== state.startTypeId
         ? state.selectedTypeId
@@ -720,7 +736,6 @@ function renderFooterPathRow() {
         : null;
     const focusId = pinnedTarget || hoveredReached;
     const path = reconstructShortestPath(state.spotlight, focusId);
-    el.footerPathSteps.innerHTML = '';
 
     if (!path || path.nodes.length < 2) {
         el.footerPathSteps.innerHTML = `<span class="footer-idle">${escapeHtml(state.startTypeId ? uiText('PathIdleHint') : '')}</span>`;
@@ -736,13 +751,13 @@ function renderFooterPathRow() {
             const arrow = document.createElement('span');
             arrow.className = 'story-arrow' + (edge.isInvertedFlow ? ' is-inverted-flow' : '');
             const badge = formatKindsBadge(edge.kinds, edge.isInvertedFlow);
-            const sym = edge.direction === 'incoming' ? '←' : '→';
+            const sym = edge.isInvertedFlow
+                ? (edge.direction === 'incoming' ? '⇠' : '⇢')
+                : (edge.direction === 'incoming' ? '←' : '→');
             arrow.title = edge.isInvertedFlow
                 ? uiText('ImplementsInvertedTooltip')
                 : `${(edge.kinds || []).join(', ')} (${uiCount('Refs', edge.weight)})`;
-            arrow.textContent = edge.isInvertedFlow
-                ? uiText(edge.direction === 'incoming' ? 'InvertedFlowArrowIncoming' : 'InvertedFlowArrow')
-                : `${sym} ${badge} ${sym}`;
+            arrow.textContent = `${sym} ${badge} ${sym}`;
             el.footerPathSteps.appendChild(arrow);
         }
 
@@ -1128,6 +1143,7 @@ function initEvents() {
                 requestTraceColumnFromHost(1);
             }
             renderFlowPane();
+            renderGlobalFooter();
             updateSendExplorerButton();
         });
     });
@@ -1152,6 +1168,7 @@ function initEvents() {
     el.btnTraceReset.addEventListener('click', () => {
         resetTraceColumns();
         renderFlowPane();
+        renderGlobalFooter();
         updateSendExplorerButton();
     });
 

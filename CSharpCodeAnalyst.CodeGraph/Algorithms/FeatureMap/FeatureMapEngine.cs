@@ -130,11 +130,11 @@ public sealed class FeatureMapEngine
 
                 if (!targetBucket.TryGetValue(edge.TargetId, out var acc))
                 {
-                    acc = new TraceAccumulator(edge.IsInvertedFlow, seenEarlierIds?.Contains(edge.TargetId) ?? false);
+                    acc = new TraceAccumulator(seenEarlierIds?.Contains(edge.TargetId) ?? false);
                     targetBucket[edge.TargetId] = acc;
                 }
 
-                acc.Links.Add(new FeatureMapTraceLink(srcId, edge.KindNames, edge.Weight));
+                acc.Links.Add(new FeatureMapTraceLink(srcId, edge.KindNames, edge.Weight, edge.IsInvertedFlow));
                 acc.Kinds.UnionWith(edge.Kinds);
             }
         }
@@ -353,7 +353,7 @@ public sealed class FeatureMapEngine
                     .Select(k => k.ToString())
                     .ToList(),
                 Weight: kv.Value.Links.Sum(l => l.Weight),
-                IsInvertedFlow: kv.Value.IsInvertedFlow,
+                IsInvertedFlow: kv.Value.Links.Count > 0 && kv.Value.Links.All(l => l.IsInvertedFlow),
                 IsCycle: kv.Value.IsCycle))
             .OrderByDescending(i => i.Weight)
             .ThenBy(i => i.TypeId, StringComparer.Ordinal)
@@ -380,11 +380,10 @@ public sealed class FeatureMapEngine
         Dictionary<string, FeatureMapPathStep> ParentSteps,
         HashSet<string> FoldedUtilities);
 
-    private sealed class TraceAccumulator(bool isInvertedFlow, bool isCycle)
+    private sealed class TraceAccumulator(bool isCycle)
     {
         public List<FeatureMapTraceLink> Links { get; } = [];
         public HashSet<RelationshipType> Kinds { get; } = [];
-        public bool IsInvertedFlow { get; } = isInvertedFlow;
         public bool IsCycle { get; } = isCycle;
     }
 }

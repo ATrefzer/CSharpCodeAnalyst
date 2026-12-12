@@ -134,13 +134,14 @@ public sealed class FeatureMapSpotlight
 
 /// <summary>
 ///     The single edge between one selected type of the previous column and a trace item, so a
-///     connector line shows its own relationship kinds and weight even when several source types
-///     are selected (Ctrl+Click).
+///     connector line shows its own relationship kinds, weight and flow direction even when several
+///     source types are selected (Ctrl+Click).
 /// </summary>
 public sealed record FeatureMapTraceLink(
     string FromId,
     IReadOnlyList<string> Kinds,
-    int Weight);
+    int Weight,
+    bool IsInvertedFlow);
 
 /// <summary>One row inside an Expanding Trace Column.</summary>
 /// <param name="Links">One entry per selected source type that reaches this row, ordered by source id.</param>

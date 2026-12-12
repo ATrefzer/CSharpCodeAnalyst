@@ -1680,12 +1680,6 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   <data name="FeatureMapWeb_BadgeStart" xml:space="preserve">
     <value>★ Start (Hop 0)</value>
   </data>
-  <data name="FeatureMapWeb_InvertedFlowArrow" xml:space="preserve">
-    <value>⇢ impl ⇢</value>
-  </data>
-  <data name="FeatureMapWeb_InvertedFlowArrowIncoming" xml:space="preserve">
-    <value>⇠ impl ⇠</value>
-  </data>
   <data name="FeatureMapWeb_InvertedFlowBadge" xml:space="preserve">
     <value>impl</value>
   </data>

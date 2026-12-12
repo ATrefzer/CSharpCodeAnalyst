@@ -366,6 +366,45 @@ public class FeatureMapEngineTests
     }
 
     [Test]
+    public void GetTraceNeighbors_UtilityReachedOverMixedNormalAndInvertedFlow_PreservesPerLinkFlag()
+    {
+        var asm = _graph.CreateAssembly("App");
+        var ns = _graph.CreateNamespace("Core", asm);
+        var utilIface = _graph.CreateInterface("IMessage", ns);
+        var impl = _graph.CreateClass("OrderCreated", ns);
+        var dto = _graph.CreateClass("PayloadDto", ns);
+        var consumers = Enumerable.Range(0, 15).Select(i => _graph.CreateClass($"Consumer{i}", ns)).ToList();
+
+        foreach (var consumer in consumers)
+        {
+            Rel(consumer, utilIface, RelationshipType.Uses);
+        }
+
+        Rel(impl, utilIface, RelationshipType.Implements);
+        Rel(utilIface, dto, RelationshipType.Uses);
+
+        var engine = FeatureMapModelBuilder.BuildEngine(_graph);
+        Assert.That(engine.Model.Types.Single(t => t.Id == utilIface.Id).IsUtility, Is.True);
+
+        var neighbors = engine.GetTraceNeighbors(
+            [impl.Id, dto.Id],
+            new FeatureMapQuery(impl.Id, FeatureMapDirection.Incoming, ShowFlow: true, FoldUtilities: true));
+
+        var utilItem = neighbors.Utilities.Single();
+        Assert.That(utilItem.TypeId, Is.EqualTo(utilIface.Id));
+        Assert.That(utilItem.IsInvertedFlow, Is.False, "Mixed links must not render as pure inverted-flow");
+        Assert.That(utilItem.Kinds, Is.EqualTo(new[] { "Implements", "Uses" }));
+
+        var fromImpl = utilItem.Links.Single(l => l.FromId == impl.Id);
+        Assert.That(fromImpl.IsInvertedFlow, Is.True);
+        Assert.That(fromImpl.Kinds, Is.EqualTo(new[] { "Implements" }));
+
+        var fromDto = utilItem.Links.Single(l => l.FromId == dto.Id);
+        Assert.That(fromDto.IsInvertedFlow, Is.False);
+        Assert.That(fromDto.Kinds, Is.EqualTo(new[] { "Uses" }));
+    }
+
+    [Test]
     public void ComputeSpotlight_CycleIdsAreLimitedToTheHopWindow()
     {
         var asm = _graph.CreateAssembly("App");
