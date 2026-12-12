@@ -136,6 +136,8 @@
         <Resource Include="Resources\generate_64.png" />
         <None Remove="Resources\remove-unused_64.png" />
         <Resource Include="Resources\remove-unused_64.png" />
+        <None Remove="Resources\baseline_64.png" />
+        <Resource Include="Resources\baseline_64.png" />
     </ItemGroup>
 
 

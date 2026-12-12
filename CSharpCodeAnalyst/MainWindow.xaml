@@ -103,7 +103,7 @@
 
                 </RibbonApplicationMenu>
             </Ribbon.ApplicationMenu>
-            <!-- Home: File I/O, Code Analysis & Help -->
+            <!-- Home: File I/O & Code Analysis -->
             <RibbonTab Header="{x:Static resources:Strings.Home_Header}" KeyTip="H">
                 <RibbonGroup Header="{x:Static resources:Strings.File_Header}"
                              LargeImageSource="/Resources/save_project.png">
@@ -221,18 +221,6 @@
                             <ToolTip Content="{x:Static resources:Strings.FeatureMap_Tooltip}" />
                         </RibbonButton.ToolTip>
                     </RibbonButton>
-                </RibbonGroup>
-
-                <!-- Help Ribbon Group -->
-                <RibbonGroup Header="{x:Static resources:Strings.Help_Header}"
-                             LargeImageSource="/Resources/help_32.png">
-                    <RibbonToggleButton Label="{x:Static resources:Strings.Legend_Label}"
-                                        LargeImageSource="/Resources/legend_32.png"
-                                        IsChecked="{Binding IsLegendOpen, Mode=TwoWay}" KeyTip="LE">
-                        <RibbonToggleButton.ToolTip>
-                            <ToolTip Content="{x:Static resources:Strings.Legend_Tooltip}" />
-                        </RibbonToggleButton.ToolTip>
-                    </RibbonToggleButton>
                 </RibbonGroup>
             </RibbonTab>
 
@@ -510,6 +498,18 @@
                                   SelectedItem="{Binding GraphViewModel.SelectedLayoutOption}" />
                     </Grid>
                 </RibbonGroup>
+
+                <!-- Help Ribbon Group -->
+                <RibbonGroup Header="{x:Static resources:Strings.Help_Header}"
+                             LargeImageSource="/Resources/help_32.png">
+                    <RibbonToggleButton Label="{x:Static resources:Strings.Legend_Label}"
+                                        LargeImageSource="/Resources/legend_32.png"
+                                        IsChecked="{Binding IsLegendOpen, Mode=TwoWay}" KeyTip="LE">
+                        <RibbonToggleButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Legend_Tooltip}" />
+                        </RibbonToggleButton.ToolTip>
+                    </RibbonToggleButton>
+                </RibbonGroup>
             </RibbonTab>
 
             <!-- Contextual: Architectural Rules, visible only while the Architectural Rules tab is active -->
@@ -574,7 +574,7 @@
                     </RibbonButton>
 
                     <RibbonButton Label="{x:Static resources:Strings.Rules_AcceptBaseline_Label}"
-                                  LargeImageSource="/Resources/snapshot_32.png"
+                                  LargeImageSource="/Resources/baseline_64.png"
                                   Command="{Binding ArchitecturalRules.AcceptBaselineCommand}" KeyTip="AB">
                         <RibbonButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.Rules_AcceptBaseline_Tooltip}" />
