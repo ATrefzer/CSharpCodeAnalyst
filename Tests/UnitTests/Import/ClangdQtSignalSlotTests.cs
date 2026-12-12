@@ -1,5 +1,6 @@
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Importers.Clangd;
+using CSharpCodeAnalyst.Importers.Clangd.Qt;
 
 namespace CodeParserTests.UnitTests.Import;
 
@@ -97,7 +98,7 @@ public class ClangdQtSignalSlotTests
                      };
                      """;
 
-        var lines = QtSourceScanner.FindSignalLines(header);
+        var lines = QtSignalSections.FindSignalLines(header);
 
         Assert.Multiple(() =>
         {

@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.RegularExpressions;
 using CSharpCodeAnalyst.CodeGraph.Graph;
+using CSharpCodeAnalyst.Importers.Clangd.Qt;
+using CSharpCodeAnalyst.Importers.Clangd.Source;
 
 namespace CSharpCodeAnalyst.Importers.Clangd;
 
@@ -118,7 +120,7 @@ public sealed class ClangdYamlConverter
     private readonly HashSet<string> _qtSignalIds = [];
     private readonly HashSet<QtConnectCallSite> _qtConnectCalls = [];
     private readonly Dictionary<string, HashSet<int>?> _signalLinesByFile = new();
-    private readonly Dictionary<string, QtSourceScanner.SourceIndex?> _sourceIndexByFile = new();
+    private readonly Dictionary<string, SourceText?> _sourceTextByFile = new();
 
     private CodeElement _assembly = null!;
     private CodeElement? _globalNamespace;
@@ -282,7 +284,7 @@ public sealed class ClangdYamlConverter
         _qtSignalIds.Clear();
         _qtConnectCalls.Clear();
         _signalLinesByFile.Clear();
-        _sourceIndexByFile.Clear();
+        _sourceTextByFile.Clear();
         _globalNamespace = null;
         _nextSyntheticId = 1;
         SkippedExternalSymbols = 0;
@@ -1108,13 +1110,13 @@ public sealed class ClangdYamlConverter
         // Step A: pair each QObject::connect/disconnect call site with its clangd-resolved signal and slot.
         foreach (var callSite in _qtConnectCalls)
         {
-            var sourceIndex = GetSourceIndex(callSite.DisplayFilePath);
-            if (sourceIndex is null)
+            var sourceText = GetSourceText(callSite.DisplayFilePath);
+            if (sourceText is null)
             {
                 continue;
             }
 
-            var args = QtSourceScanner.ParseConnectArguments(sourceIndex, callSite.ZeroBasedLine, callSite.ZeroBasedColumn);
+            var args = QtConnectArguments.Parse(sourceText, callSite.ZeroBasedLine, callSite.ZeroBasedColumn);
             if (args is null || args.Count < 3)
             {
                 continue;
@@ -1129,17 +1131,17 @@ public sealed class ClangdYamlConverter
                 .Where(r => r.Type == RelationshipType.Calls)
                 .ToList();
 
-            var signalMatch = FindMemberPointerInArg(callRelationships, callSite.DisplayFilePath, sourceIndex, args[1], excludeLocation: null);
+            var signalMatch = FindMemberPointerInArg(callRelationships, callSite.DisplayFilePath, sourceText, args[1], excludeLocation: null);
 
             // Standard 4+ arg form: connect(sender, &S::sig, receiver, &R::slot [, type]) -> slot in arg 3.
             // 3-arg form or member overload with connection type: connect(sender, &S::sig, &slot [, type]) -> slot in arg 2.
             RefMatch? slotMatch = null;
             if (args.Count >= 4)
             {
-                slotMatch = FindMemberPointerInArg(callRelationships, callSite.DisplayFilePath, sourceIndex, args[3], signalMatch?.Location);
+                slotMatch = FindMemberPointerInArg(callRelationships, callSite.DisplayFilePath, sourceText, args[3], signalMatch?.Location);
             }
 
-            slotMatch ??= FindMemberPointerInArg(callRelationships, callSite.DisplayFilePath, sourceIndex, args[2], signalMatch?.Location);
+            slotMatch ??= FindMemberPointerInArg(callRelationships, callSite.DisplayFilePath, sourceText, args[2], signalMatch?.Location);
 
             if (signalMatch is not null)
             {
@@ -1299,7 +1301,7 @@ public sealed class ClangdYamlConverter
         // The Qt step's cache is not needed any more. This pass may touch every source file of the
         // project, so it reads one file at a time and keeps none of them: holding them all would cost
         // hundreds of MB of masked UTF-16 text on a large code base.
-        _sourceIndexByFile.Clear();
+        _sourceTextByFile.Clear();
 
         var candidates = new List<(CodeElement Source, Relationship Call, CodeElement Target, string Name, SourceLocation Location)>();
         foreach (var source in _elementsById.Values)
@@ -1325,7 +1327,7 @@ public sealed class ClangdYamlConverter
         var withoutCall = new Dictionary<Relationship, List<SourceLocation>>();
         foreach (var fileGroup in candidates.GroupBy(c => c.Location.File!))
         {
-            var index = ReadSourceIndex(fileGroup.Key);
+            var index = ReadSourceText(fileGroup.Key);
             if (index is null)
             {
                 continue;
@@ -1333,7 +1335,7 @@ public sealed class ClangdYamlConverter
 
             foreach (var candidate in fileGroup)
             {
-                if (QtSourceScanner.IsFunctionReferenceWithoutCallAt(index, candidate.Location.Line - 1, candidate.Location.Column - 1, candidate.Name))
+                if (FunctionReferenceClassifier.IsFunctionReferenceWithoutCallAt(index, candidate.Location.Line - 1, candidate.Location.Column - 1, candidate.Name))
                 {
                     if (!withoutCall.TryGetValue(candidate.Call, out var locations))
                     {
@@ -1370,8 +1372,8 @@ public sealed class ClangdYamlConverter
     private RefMatch? FindMemberPointerInArg(
         List<Relationship> callRelationships,
         string displayFilePath,
-        QtSourceScanner.SourceIndex sourceIndex,
-        QtSourceScanner.ArgumentSpan argSpan,
+        SourceText sourceText,
+        QtConnectArguments.ArgumentSpan argSpan,
         SourceLocation? excludeLocation)
     {
         RefMatch? best = null;
@@ -1388,13 +1390,13 @@ public sealed class ClangdYamlConverter
 
                 var zeroLine = loc.Line - 1;
                 var zeroCol = loc.Column - 1;
-                var offset = sourceIndex.GetOffset(zeroLine, zeroCol);
+                var offset = sourceText.GetOffset(zeroLine, zeroCol);
                 if (offset < 0 || offset >= bestOffset || !argSpan.ContainsOffset(offset))
                 {
                     continue;
                 }
 
-                if (!QtSourceScanner.IsNonCallReferenceAt(sourceIndex, zeroLine, zeroCol))
+                if (!FunctionReferenceClassifier.IsNonCallReferenceAt(sourceText, zeroLine, zeroCol))
                 {
                     continue;
                 }
@@ -1455,7 +1457,7 @@ public sealed class ClangdYamlConverter
         {
             if (File.Exists(displayFilePath))
             {
-                lines = QtSourceScanner.FindSignalLines(File.ReadAllText(displayFilePath));
+                lines = QtSignalSections.FindSignalLines(File.ReadAllText(displayFilePath));
             }
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -1467,24 +1469,24 @@ public sealed class ClangdYamlConverter
         return lines;
     }
 
-    private QtSourceScanner.SourceIndex? GetSourceIndex(string displayFilePath)
+    private SourceText? GetSourceText(string displayFilePath)
     {
-        if (_sourceIndexByFile.TryGetValue(displayFilePath, out var cached))
+        if (_sourceTextByFile.TryGetValue(displayFilePath, out var cached))
         {
             return cached;
         }
 
-        var index = ReadSourceIndex(displayFilePath);
-        _sourceIndexByFile[displayFilePath] = index;
+        var index = ReadSourceText(displayFilePath);
+        _sourceTextByFile[displayFilePath] = index;
         return index;
     }
 
     /// <summary>Reads and masks one source file without caching it; <c>null</c> if it is not readable here.</summary>
-    private static QtSourceScanner.SourceIndex? ReadSourceIndex(string displayFilePath)
+    private static SourceText? ReadSourceText(string displayFilePath)
     {
         try
         {
-            return File.Exists(displayFilePath) ? new QtSourceScanner.SourceIndex(File.ReadAllText(displayFilePath)) : null;
+            return File.Exists(displayFilePath) ? new SourceText(File.ReadAllText(displayFilePath)) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

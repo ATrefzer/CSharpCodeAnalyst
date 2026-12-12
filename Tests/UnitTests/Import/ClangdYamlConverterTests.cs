@@ -1097,28 +1097,6 @@ public class ClangdYamlConverterTests
         Assert.That(unreadable.Nodes["M_START"].Relationships.All(r => r.Type == RelationshipType.Calls), Is.True);
     }
 
-    [TestCase("std::thread t(&Worker::run, this);", "run", true)]
-    [TestCase("registerCallback(&::onEvent);", "onEvent", true)]
-    [TestCase("registerCallback(onEvent);", "onEvent", true)]
-    [TestCase("registerCallback(onEvent<int>);", "onEvent", true)]
-    [TestCase("registerCallback(&onEvent<int>);", "onEvent", true)]
-    [TestCase("auto f = onEvent;", "onEvent", true)]
-    [TestCase("onEvent();", "onEvent", false)]
-    [TestCase("onEvent<int>(1);", "onEvent", false)]
-    [TestCase("(onEvent)();", "onEvent", false)]
-    [TestCase("(onEvent) (1, 2);", "onEvent", false)]
-    [TestCase("(&onEvent)();", "onEvent", false)]
-    [TestCase("auto m = (std::max)(a, b);", "max", false)]
-    [TestCase("bool b = x && onEvent;", "onEvent", false)]
-    [TestCase("return onEvent;", "onEvent", false)] // conservative: stays Calls
-    public void FunctionReferenceWithoutCall_IsRecognizedFromTheSource(string line, string name, bool expected)
-    {
-        var source = new QtSourceScanner.SourceIndex(line);
-        var column = line.IndexOf(name, StringComparison.Ordinal);
-
-        Assert.That(QtSourceScanner.IsFunctionReferenceWithoutCallAt(source, 0, column, name), Is.EqualTo(expected));
-    }
-
     [Test]
     public void LocalClassesOfTheSameName_KeepTheirOwnMembers()
     {
