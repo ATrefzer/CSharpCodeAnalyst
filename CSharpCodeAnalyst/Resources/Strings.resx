@@ -1689,23 +1689,17 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   <data name="FeatureMap_DirectionIncomingTooltip" xml:space="preserve">
     <value>Follow incoming dependencies to the start type ("Who depends on or reaches this type? / Blast radius")</value>
   </data>
-  <data name="FeatureMap_DirectionBoth" xml:space="preserve">
-    <value>↔ Both (Cycles)</value>
-  </data>
-  <data name="FeatureMap_DirectionBothTooltip" xml:space="preserve">
-    <value>Show both outgoing (blue) and incoming (green) reachability; mutually reachable types (cycles) are highlighted in red</value>
-  </data>
   <data name="FeatureMap_HopsLabel" xml:space="preserve">
     <value>Hops</value>
   </data>
   <data name="FeatureMap_HopsUnlimitedTooltip" xml:space="preserve">
     <value>Unlimited hop depth (full reachable closure)</value>
   </data>
-  <data name="FeatureMap_InterfaceBridgeLabel" xml:space="preserve">
-    <value>I → Impl</value>
+  <data name="FeatureMap_FlowLabel" xml:space="preserve">
+    <value>Flow</value>
   </data>
-  <data name="FeatureMap_InterfaceBridgeTooltip" xml:space="preserve">
-    <value>Interface bridge: automatically follow interfaces to their concrete implementations (IService ⇢ ServiceImpl)</value>
+  <data name="FeatureMap_FlowTooltip" xml:space="preserve">
+    <value>Invert interface implementations (Implements) to follow runtime execution flow (Interface ⇢ Implementation), matching Code Explorer's Flow mode</value>
   </data>
   <data name="FeatureMap_FoldUtilitiesLabel" xml:space="preserve">
     <value>Fold utilities</value>
@@ -1796,12 +1790,6 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   </data>
   <data name="FeatureMap_LegendCycle" xml:space="preserve">
     <value>Cycle</value>
-  </data>
-  <data name="FeatureMap_LegendOutgoing" xml:space="preserve">
-    <value>Outgoing</value>
-  </data>
-  <data name="FeatureMap_LegendIncoming" xml:space="preserve">
-    <value>Incoming</value>
   </data>
   <data name="FeatureMap_CtxSetStart" xml:space="preserve">
     <value>★ Set as start type</value>

@@ -7,10 +7,7 @@ public enum FeatureMapDirection
     Outgoing,
 
     /// <summary>Follow incoming dependencies to the start type ("Who depends on / reaches this type?").</summary>
-    Incoming,
-
-    /// <summary>Combine both directions and highlight mutually reachable types (cycles).</summary>
-    Both
+    Incoming
 }
 
 /// <summary>
@@ -80,7 +77,7 @@ public sealed record FeatureMapQuery(
     FeatureMapDirection Direction = FeatureMapDirection.Outgoing,
     int MaxHops = 3,
     bool UnlimitedHops = false,
-    bool UseInterfaceBridge = true,
+    bool ShowFlow = true,
     bool FoldUtilities = true,
     IReadOnlySet<string>? MutedTypeIds = null);
 
@@ -125,10 +122,6 @@ public sealed class FeatureMapSpotlight
     public required string Direction { get; init; }
 
     public required IReadOnlyDictionary<string, int> PrimaryDistances { get; init; }
-
-    public required IReadOnlyDictionary<string, int> OutgoingDistances { get; init; }
-
-    public required IReadOnlyDictionary<string, int> IncomingDistances { get; init; }
 
     public required IReadOnlyList<string> CycleTypeIds { get; init; }
 

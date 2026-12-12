@@ -176,7 +176,7 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
             fill: h === 0 ? '#b45309' : '#334155',
             'font-size': 10.5, 'font-weight': '700'
         });
-        const dirTag = state.direction === 'incoming' ? ' (← uses)' : (state.direction === 'both' ? ' (↔)' : '');
+        const dirTag = state.direction === 'incoming' ? ' (← uses)' : '';
         colTitle.textContent = h === 0 ? '★ HOP 0 (START)' : `HOP ${h}${dirTag}`;
         bgLayer.appendChild(colTitle);
     }

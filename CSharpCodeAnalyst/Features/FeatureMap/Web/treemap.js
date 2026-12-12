@@ -144,10 +144,10 @@ export function renderTreemapPathOverlay(svg, state) {
         const toRect = state.mapTypeRects.get(edge.toId);
         if (!fromRect || !toRect) continue;
 
-        // Draw arrow in the real compile-time dependency direction:
+        // Draw arrow in the active dependency/flow direction:
         // Outgoing: Start -> ... -> Target (fromId -> toId)
         // Incoming: Consumer -> ... -> Start (toId -> fromId, pointing toward Start!)
-        const isIncoming = edge.direction === 'incoming' && !edge.isBridge;
+        const isIncoming = edge.direction === 'incoming';
         const p0 = isIncoming ? toRect : fromRect;
         const p2 = isIncoming ? fromRect : toRect;
 
@@ -224,7 +224,7 @@ function drawTypeTile(group, t, x, y, w, h, state, callbacks) {
     const fill = getTypeFillColor(t, state);
     const sp = state.spotlight;
     const isSelected = state.selectedTypeId === t.id;
-    const isCycle = Boolean(sp && state.cycleSet.has(t.id) && state.direction !== 'both');
+    const isCycle = Boolean(sp && state.cycleSet.has(t.id));
 
     const tile = svgEl('rect', {
         x, y, width: w, height: h,
@@ -270,20 +270,6 @@ function getTypeFillColor(t, state) {
     if (t.id === sp.startTypeId) return '#f59e0b';
     if (state.mutedIds.has(t.id)) return '#f1f5f9';
     if (state.foldUtilities && t.isUtility) return 'url(#util-hatch)';
-
-    if (state.direction === 'both') {
-        if (state.cycleSet.has(t.id)) {
-            const d = sp.primaryDistances[t.id] ?? 1;
-            return d === 1 ? '#dc2626' : d === 2 ? '#ef4444' : '#f87171';
-        }
-        if (sp.outgoingDistances[t.id] !== undefined) {
-            return OUT_COLORS[Math.min(sp.outgoingDistances[t.id], OUT_COLORS.length - 1)];
-        }
-        if (sp.incomingDistances[t.id] !== undefined) {
-            return IN_COLORS[Math.min(sp.incomingDistances[t.id], IN_COLORS.length - 1)];
-        }
-        return '#e5e7eb';
-    }
 
     const d = sp.primaryDistances[t.id];
     if (d === undefined) return '#e5e7eb';

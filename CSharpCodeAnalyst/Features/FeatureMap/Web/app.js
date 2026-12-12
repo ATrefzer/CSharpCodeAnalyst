@@ -19,7 +19,7 @@ const state = {
     direction: 'outgoing',
     maxHops: 3,
     unlimitedHops: false,
-    useInterfaceBridge: true,
+    showFlow: true,
     foldUtilities: true,
     mutedIds: new Set(),
 
@@ -125,7 +125,7 @@ function buildQueryDto() {
         direction: state.direction,
         maxHops: state.maxHops,
         unlimitedHops: state.unlimitedHops,
-        useInterfaceBridge: state.useInterfaceBridge,
+        showFlow: state.showFlow,
         foldUtilities: state.foldUtilities,
         mutedIds: [...state.mutedIds]
     };
@@ -597,7 +597,7 @@ function renderFooterInfoRow() {
         const src = state.typesById.get(e.dependencySourceId);
         const dst = state.typesById.get(e.dependencyTargetId);
         if (src && dst) {
-            const kinds = e.isBridge ? 'Implements (interface bridge)' : (e.kinds || []).join(', ');
+            const kinds = e.isBridge ? 'Implements (Flow)' : (e.kinds || []).join(', ');
             el.footerElementInfo.innerHTML = `
                 ${iconImgHtml(state.icons, src.elementType)}
                 <span class="footer-name">${escapeHtml(src.name)}</span>
@@ -732,7 +732,7 @@ function renderFooterPathRow() {
             const badge = formatKindsBadge(edge.kinds, edge.isBridge);
             const sym = edge.direction === 'incoming' ? '←' : '→';
             arrow.title = edge.isBridge
-                ? 'Interface implementation bridge'
+                ? 'Implements (inverted in Flow mode)'
                 : `${(edge.kinds || []).join(', ')} (${edge.weight} ${edge.weight === 1 ? 'ref' : 'refs'})`;
             arrow.textContent = edge.isBridge ? '⇢ impl ⇢' : `${sym} ${badge} ${sym}`;
             el.footerPathSteps.appendChild(arrow);
@@ -798,12 +798,6 @@ function renderKpiAndLegend() {
     const items = [legendSwatch('#f59e0b', s.legendStart || 'Start')];
     if (state.direction === 'incoming') {
         items.push(legendSwatch('#047857', 'Hop 1'), legendSwatch('#10b981', 'Hop 2'), legendSwatch('#6ee7b7', 'Hop 3+'));
-    } else if (state.direction === 'both') {
-        items.push(
-            legendSwatch('#2563eb', s.legendOutgoing || 'Outgoing'),
-            legendSwatch('#10b981', s.legendIncoming || 'Incoming'),
-            legendSwatch('#dc2626', s.legendCycle || 'Cycle')
-        );
     } else {
         items.push(legendSwatch('#1d4ed8', 'Hop 1'), legendSwatch('#3b82f6', 'Hop 2'), legendSwatch('#93c5fd', 'Hop 3+'));
     }
@@ -1062,8 +1056,8 @@ function initEvents() {
     });
 
     el.btnBridge.addEventListener('click', () => {
-        state.useInterfaceBridge = !state.useInterfaceBridge;
-        el.btnBridge.classList.toggle('active', state.useInterfaceBridge);
+        state.showFlow = !state.showFlow;
+        el.btnBridge.classList.toggle('active', state.showFlow);
         resetTraceColumns();
         requestSpotlightFromHost();
     });

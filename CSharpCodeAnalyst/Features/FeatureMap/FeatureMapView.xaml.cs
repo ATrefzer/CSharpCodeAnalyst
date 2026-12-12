@@ -302,12 +302,9 @@ public partial class FeatureMapView : UserControl
             return new FeatureMapQuery(null);
         }
 
-        var dir = dto.Direction?.ToLowerInvariant() switch
-        {
-            "incoming" => FeatureMapDirection.Incoming,
-            "both" => FeatureMapDirection.Both,
-            _ => FeatureMapDirection.Outgoing
-        };
+        var dir = dto.Direction?.ToLowerInvariant() == "incoming"
+            ? FeatureMapDirection.Incoming
+            : FeatureMapDirection.Outgoing;
 
         var muted = dto.MutedIds is { Count: > 0 }
             ? dto.MutedIds.ToHashSet(StringComparer.Ordinal)
@@ -318,7 +315,7 @@ public partial class FeatureMapView : UserControl
             Direction: dir,
             MaxHops: Math.Clamp(dto.MaxHops, 1, 20),
             UnlimitedHops: dto.UnlimitedHops,
-            UseInterfaceBridge: dto.UseInterfaceBridge,
+            ShowFlow: dto.ShowFlow,
             FoldUtilities: dto.FoldUtilities,
             MutedTypeIds: muted);
     }
@@ -347,7 +344,8 @@ public partial class FeatureMapView : UserControl
             return;
         }
 
-        var relationships = _viewModel.Engine.GetEdgeRelationships(sourceId, targetId, isBridge);
+        var relationships = _viewModel.Engine.GetEdgeRelationships(
+            sourceId, targetId, isBridge, _viewModel.CurrentQuery.ShowFlow);
         if (relationships.Count == 0)
         {
             return;
@@ -458,12 +456,10 @@ public partial class FeatureMapView : UserControl
             ["dirOutgoingTooltip"] = Strings.FeatureMap_DirectionOutgoingTooltip,
             ["dirIncoming"] = Strings.FeatureMap_DirectionIncoming,
             ["dirIncomingTooltip"] = Strings.FeatureMap_DirectionIncomingTooltip,
-            ["dirBoth"] = Strings.FeatureMap_DirectionBoth,
-            ["dirBothTooltip"] = Strings.FeatureMap_DirectionBothTooltip,
             ["hopsLabel"] = Strings.FeatureMap_HopsLabel,
             ["hopsUnlimitedTooltip"] = Strings.FeatureMap_HopsUnlimitedTooltip,
-            ["interfaceBridgeLabel"] = Strings.FeatureMap_InterfaceBridgeLabel,
-            ["interfaceBridgeTooltip"] = Strings.FeatureMap_InterfaceBridgeTooltip,
+            ["flowLabel"] = Strings.FeatureMap_FlowLabel,
+            ["flowTooltip"] = Strings.FeatureMap_FlowTooltip,
             ["foldUtilitiesLabel"] = Strings.FeatureMap_FoldUtilitiesLabel,
             ["foldUtilitiesTooltip"] = Strings.FeatureMap_FoldUtilitiesTooltip,
             ["foldUtilitiesNoneTooltip"] = Strings.FeatureMap_FoldUtilitiesNoneTooltip,
@@ -494,8 +490,6 @@ public partial class FeatureMapView : UserControl
             ["legendUnreached"] = Strings.FeatureMap_LegendUnreached,
             ["legendUtility"] = Strings.FeatureMap_LegendUtility,
             ["legendCycle"] = Strings.FeatureMap_LegendCycle,
-            ["legendOutgoing"] = Strings.FeatureMap_LegendOutgoing,
-            ["legendIncoming"] = Strings.FeatureMap_LegendIncoming,
             ["ctxSetStart"] = Strings.FeatureMap_CtxSetStart,
             ["ctxSendType"] = Strings.FeatureMap_CtxSendType,
             ["ctxSendPath"] = Strings.FeatureMap_CtxSendPath,
@@ -533,7 +527,7 @@ public partial class FeatureMapView : UserControl
         public string? Direction { get; set; }
         public int MaxHops { get; set; } = 3;
         public bool UnlimitedHops { get; set; }
-        public bool UseInterfaceBridge { get; set; } = true;
+        public bool ShowFlow { get; set; } = true;
         public bool FoldUtilities { get; set; } = true;
         public List<string>? MutedIds { get; set; }
     }

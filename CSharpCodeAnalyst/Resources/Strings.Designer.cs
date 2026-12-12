@@ -1550,23 +1550,17 @@ namespace CSharpCodeAnalyst.Resources {
         public static string FeatureMap_DirectionIncomingTooltip {
             get { return ResourceManager.GetString("FeatureMap_DirectionIncomingTooltip", resourceCulture); }
         }
-        public static string FeatureMap_DirectionBoth {
-            get { return ResourceManager.GetString("FeatureMap_DirectionBoth", resourceCulture); }
-        }
-        public static string FeatureMap_DirectionBothTooltip {
-            get { return ResourceManager.GetString("FeatureMap_DirectionBothTooltip", resourceCulture); }
-        }
         public static string FeatureMap_HopsLabel {
             get { return ResourceManager.GetString("FeatureMap_HopsLabel", resourceCulture); }
         }
         public static string FeatureMap_HopsUnlimitedTooltip {
             get { return ResourceManager.GetString("FeatureMap_HopsUnlimitedTooltip", resourceCulture); }
         }
-        public static string FeatureMap_InterfaceBridgeLabel {
-            get { return ResourceManager.GetString("FeatureMap_InterfaceBridgeLabel", resourceCulture); }
+        public static string FeatureMap_FlowLabel {
+            get { return ResourceManager.GetString("FeatureMap_FlowLabel", resourceCulture); }
         }
-        public static string FeatureMap_InterfaceBridgeTooltip {
-            get { return ResourceManager.GetString("FeatureMap_InterfaceBridgeTooltip", resourceCulture); }
+        public static string FeatureMap_FlowTooltip {
+            get { return ResourceManager.GetString("FeatureMap_FlowTooltip", resourceCulture); }
         }
         public static string FeatureMap_FoldUtilitiesLabel {
             get { return ResourceManager.GetString("FeatureMap_FoldUtilitiesLabel", resourceCulture); }
@@ -1657,12 +1651,6 @@ namespace CSharpCodeAnalyst.Resources {
         }
         public static string FeatureMap_LegendCycle {
             get { return ResourceManager.GetString("FeatureMap_LegendCycle", resourceCulture); }
-        }
-        public static string FeatureMap_LegendOutgoing {
-            get { return ResourceManager.GetString("FeatureMap_LegendOutgoing", resourceCulture); }
-        }
-        public static string FeatureMap_LegendIncoming {
-            get { return ResourceManager.GetString("FeatureMap_LegendIncoming", resourceCulture); }
         }
         public static string FeatureMap_CtxSetStart {
             get { return ResourceManager.GetString("FeatureMap_CtxSetStart", resourceCulture); }

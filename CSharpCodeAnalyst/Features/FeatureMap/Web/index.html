@@ -32,7 +32,6 @@
         <div class="toolbar-group segmented" role="group" aria-label="Direction">
             <button class="seg-btn active" data-dir="outgoing" data-i18n="dirOutgoing" data-i18n-title="dirOutgoingTooltip">Outgoing (Uses) &rarr;</button>
             <button class="seg-btn" data-dir="incoming" data-i18n="dirIncoming" data-i18n-title="dirIncomingTooltip">&larr; Incoming (Used by)</button>
-            <button class="seg-btn" data-dir="both" data-i18n="dirBoth" data-i18n-title="dirBothTooltip">&harr; Both (Cycles)</button>
         </div>
 
         <!-- Hop Depth -->
@@ -48,11 +47,11 @@
 
         <div class="toolbar-sep"></div>
 
-        <!-- Interface Bridge & Fold Utilities -->
+        <!-- Flow (invert Implements) & Fold Utilities -->
         <div class="toolbar-group">
-            <button id="btn-bridge" class="pill-toggle active" data-i18n-title="interfaceBridgeTooltip">
+            <button id="btn-bridge" class="pill-toggle active" data-i18n-title="flowTooltip">
                 <span class="dot bridge-dot"></span>
-                <span data-i18n="interfaceBridgeLabel">I &rarr; Impl</span>
+                <span data-i18n="flowLabel">Flow</span>
             </button>
             <button id="btn-utilities" class="pill-toggle active">
                 <span class="dot util-dot"></span>

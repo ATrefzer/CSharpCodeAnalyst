@@ -129,29 +129,48 @@ public class FeatureMapEngineTests
     }
 
     [Test]
-    public void ComputeSpotlight_BothMode_DistinguishesNormalIncomingCallerFromCycleBackEdge()
+    public void ComputeSpotlight_ShowFlow_InvertsImplementsWithoutDuplicateBackEdgeOrFalseCycle()
     {
         var asm = _graph.CreateAssembly("App");
         var ns = _graph.CreateNamespace("Core", asm);
-        var start = _graph.CreateClass("Center", ns);
-        var caller = _graph.CreateClass("PureCaller", ns);
-        var cyclic = _graph.CreateClass("CyclicPeer", ns);
+        var caller = _graph.CreateClass("MainViewModel", ns);
+        var iface = _graph.CreateInterface("IGlobalCommand", ns);
+        var impl = _graph.CreateClass("GlobalCommand", ns);
 
-        Rel(caller, start, RelationshipType.Calls); // pure incoming caller -> NOT a cycle
-        Rel(start, cyclic, RelationshipType.Calls); // outgoing
-        Rel(cyclic, start, RelationshipType.Calls); // return edge -> real cycle!
+        Rel(caller, iface, RelationshipType.Uses);
+        Rel(impl, iface, RelationshipType.Implements);
 
         var engine = FeatureMapModelBuilder.BuildEngine(_graph);
-        var spotlight = engine.ComputeSpotlight(new FeatureMapQuery(start.Id, FeatureMapDirection.Both, MaxHops: 2));
 
-        Assert.That(spotlight, Is.Not.Null);
+        // Flow ON: Implements is inverted in place (IGlobalCommand -> GlobalCommand), zero red back-edge!
+        var flowSpotlight = engine.ComputeSpotlight(new FeatureMapQuery(caller.Id, FeatureMapDirection.Outgoing, MaxHops: 3, ShowFlow: true));
+        Assert.That(flowSpotlight, Is.Not.Null);
+        Assert.That(flowSpotlight!.PrimaryDistances[iface.Id], Is.EqualTo(1));
+        Assert.That(flowSpotlight.PrimaryDistances[impl.Id], Is.EqualTo(2));
+        Assert.That(flowSpotlight.CycleTypeIds, Is.Empty);
 
-        var callerEdge = spotlight!.SubwayEdges.Single(e => e.DependencySourceId == caller.Id && e.DependencyTargetId == start.Id);
-        Assert.That(callerEdge.Category, Is.EqualTo("forward"), "Pure incoming caller must not be flagged as a red back-edge");
-        Assert.That(callerEdge.ArrowPointsToFrom, Is.True);
+        var betweenIfaceAndImpl = flowSpotlight.SubwayEdges
+            .Where(e => (e.FromId == iface.Id && e.ToId == impl.Id) || (e.FromId == impl.Id && e.ToId == iface.Id))
+            .ToList();
+        Assert.That(betweenIfaceAndImpl, Has.Count.EqualTo(1), "Must produce exactly one inverted Flow edge, no duplicate back-edge");
+        Assert.That(betweenIfaceAndImpl[0].FromId, Is.EqualTo(iface.Id));
+        Assert.That(betweenIfaceAndImpl[0].ToId, Is.EqualTo(impl.Id));
+        Assert.That(betweenIfaceAndImpl[0].IsBridge, Is.True);
+        Assert.That(betweenIfaceAndImpl[0].Category, Is.EqualTo("forward"));
 
-        var cycleReturnEdge = spotlight.SubwayEdges.Single(e => e.DependencySourceId == cyclic.Id && e.DependencyTargetId == start.Id);
-        Assert.That(cycleReturnEdge.Category, Is.EqualTo("backward"), "Cycle return edge must be flagged as backward");
+        // Flow ON from Interface itself: must NOT flag implementation as a cycle!
+        var ifaceSpotlight = engine.ComputeSpotlight(new FeatureMapQuery(iface.Id, FeatureMapDirection.Outgoing, MaxHops: 2, ShowFlow: true));
+        Assert.That(ifaceSpotlight!.CycleTypeIds, Is.Empty);
+
+        // Flow ON in Incoming mode from Implementation: reaches Interface (Hop 1) and Caller (Hop 2)!
+        var incomingFlow = engine.ComputeSpotlight(new FeatureMapQuery(impl.Id, FeatureMapDirection.Incoming, MaxHops: 3, ShowFlow: true));
+        Assert.That(incomingFlow!.PrimaryDistances[iface.Id], Is.EqualTo(1));
+        Assert.That(incomingFlow.PrimaryDistances[caller.Id], Is.EqualTo(2));
+
+        // Flow OFF: compile-time direction preserved -> outgoing from caller stops at interface!
+        var staticSpotlight = engine.ComputeSpotlight(new FeatureMapQuery(caller.Id, FeatureMapDirection.Outgoing, MaxHops: 3, ShowFlow: false));
+        Assert.That(staticSpotlight!.PrimaryDistances.ContainsKey(iface.Id), Is.True);
+        Assert.That(staticSpotlight.PrimaryDistances.ContainsKey(impl.Id), Is.False);
     }
 
     [Test]
@@ -192,7 +211,7 @@ public class FeatureMapEngineTests
         Rel(iface, helper, RelationshipType.Uses);
 
         var engine = FeatureMapModelBuilder.BuildEngine(_graph);
-        var query = new FeatureMapQuery(iface.Id, FeatureMapDirection.Outgoing, UseInterfaceBridge: true);
+        var query = new FeatureMapQuery(iface.Id, FeatureMapDirection.Outgoing, ShowFlow: true);
         var neighbors = engine.GetTraceNeighbors([iface.Id], query);
 
         Assert.That(neighbors.Bridges.Select(b => b.TypeId), Is.EquivalentTo(new[] { impl.Id }));
