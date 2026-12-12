@@ -13,8 +13,8 @@ namespace CSharpCodeAnalyst.CodeGraph.Algorithms.FeatureMap;
 ///             <item>
 ///                 Runtime Flow (<see cref="FeatureMapQuery.ShowFlow" /> = true): inverts
 ///                 <see cref="RelationshipType.Implements" /> edges targeting interfaces in place
-///                 (<c>Impl → Interface</c> becomes <c>Interface ⇢ Impl</c>), mirroring Code Explorer's
-///                 <c>Flow</c> mode without duplicating edges or creating false cycles.
+///                 (<c>Impl → Interface</c> becomes <c>Interface ⇢ Impl</c>, an "inverted flow" edge), mirroring
+///                 Code Explorer's <c>Flow</c> mode without duplicating edges or creating false cycles.
 ///             </item>
 ///         </list>
 ///     </para>
@@ -31,8 +31,8 @@ public sealed class FeatureMapEngine
     {
         Model = model;
         _typesById = model.Types.ToDictionary(t => t.Id, StringComparer.Ordinal);
-        _staticGraph = BuildAdjacency(model.Types, rawRelationships, invertImplements: false);
-        _flowGraph = BuildAdjacency(model.Types, rawRelationships, invertImplements: true);
+        _staticGraph = BuildAdjacency(rawRelationships, invertImplements: false);
+        _flowGraph = BuildAdjacency(rawRelationships, invertImplements: true);
     }
 
     public FeatureMapModel Model { get; }
@@ -50,20 +50,15 @@ public sealed class FeatureMapEngine
             return null;
         }
 
-        var graph = query.ShowFlow ? _flowGraph : _staticGraph;
+        var graph = GraphFor(query.ShowFlow);
         var startId = query.StartTypeId;
         var outRes = RunBfs(graph, startId, FeatureMapDirection.Outgoing, query);
         var inRes = RunBfs(graph, startId, FeatureMapDirection.Incoming, query);
 
         // Mutual reachability within the active hop window indicates a genuine cycle through Start.
-        var cycleIds = new List<string>();
-        foreach (var id in outRes.Distances.Keys)
-        {
-            if (id != startId && inRes.Distances.ContainsKey(id))
-            {
-                cycleIds.Add(id);
-            }
-        }
+        var cycleIds = outRes.Distances.Keys
+            .Where(id => id != startId && inRes.Distances.ContainsKey(id))
+            .ToList();
 
         var active = query.Direction == FeatureMapDirection.Incoming ? inRes : outRes;
 
@@ -73,33 +68,32 @@ public sealed class FeatureMapEngine
             .ToList();
 
         var utilityHits = active.FoldedUtilities
-            .Select(kv =>
+            .Select(id =>
             {
-                var t = _typesById[kv.Key];
-                return new FeatureMapUtilityHit(t.Id, t.Name, t.FullName, t.ElementType, t.FanIn, kv.Value.Count);
+                var t = _typesById[id];
+                return new FeatureMapUtilityHit(t.Id, t.Name, t.FullName, t.ElementType, t.FanIn);
             })
             .OrderByDescending(u => u.FanIn)
             .ThenBy(u => u.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        var subwayEdges = BuildSubwayEdges(graph, active.Distances, query.Direction);
-
         return new FeatureMapSpotlight
         {
             StartTypeId = startId,
-            Direction = query.Direction.ToString().ToLowerInvariant(),
+            Direction = query.Direction,
             PrimaryDistances = active.Distances,
             CycleTypeIds = cycleIds,
             TouchedAssemblyIds = touchedAssemblies,
             ParentSteps = active.ParentSteps,
             FoldedUtilityHits = utilityHits,
-            SubwayEdges = subwayEdges
+            SubwayEdges = BuildSubwayEdges(graph, active.Distances, query.Direction)
         };
     }
 
     /// <summary>
     ///     Computes the grouped neighbor list for the next Expanding Trace Column given the selected
-    ///     types in the previous column.
+    ///     types in the previous column. Every item keeps one <see cref="FeatureMapTraceLink" /> per
+    ///     selected source type that reaches it.
     /// </summary>
     public FeatureMapTraceNeighbors GetTraceNeighbors(
         IReadOnlyList<string> sourceIds,
@@ -109,14 +103,14 @@ public sealed class FeatureMapEngine
         ArgumentNullException.ThrowIfNull(sourceIds);
         ArgumentNullException.ThrowIfNull(query);
 
-        var graph = query.ShowFlow ? _flowGraph : _staticGraph;
+        var graph = GraphFor(query.ShowFlow);
         var adj = query.Direction == FeatureMapDirection.Incoming ? graph.In : graph.Out;
 
-        var bridges = new Dictionary<string, TraceAccumulator>(StringComparer.Ordinal);
+        var invertedFlow = new Dictionary<string, TraceAccumulator>(StringComparer.Ordinal);
         var normal = new Dictionary<string, TraceAccumulator>(StringComparer.Ordinal);
         var utilities = new Dictionary<string, TraceAccumulator>(StringComparer.Ordinal);
 
-        foreach (var srcId in sourceIds)
+        foreach (var srcId in sourceIds.Distinct(StringComparer.Ordinal))
         {
             if (!adj.TryGetValue(srcId, out var edges))
             {
@@ -131,8 +125,8 @@ public sealed class FeatureMapEngine
                 }
 
                 var targetBucket = edge.IsInvertedFlow
-                    ? bridges
-                    : (IsFoldedUtility(edge.TargetId, query) ? utilities : normal);
+                    ? invertedFlow
+                    : IsFoldedUtility(edge.TargetId, query) ? utilities : normal;
 
                 if (!targetBucket.TryGetValue(edge.TargetId, out var acc))
                 {
@@ -140,101 +134,87 @@ public sealed class FeatureMapEngine
                     targetBucket[edge.TargetId] = acc;
                 }
 
-                acc.FromIds.Add(srcId);
-                acc.Weight += edge.Weight;
-                foreach (var kind in edge.Kinds)
-                {
-                    acc.Kinds.Add(kind);
-                }
+                acc.Links.Add(new FeatureMapTraceLink(srcId, edge.KindNames, edge.Weight));
+                acc.Kinds.UnionWith(edge.Kinds);
             }
         }
 
         return new FeatureMapTraceNeighbors
         {
-            Bridges = MaterializeTraceItems(bridges),
+            InvertedFlow = MaterializeTraceItems(invertedFlow),
             Normal = MaterializeTraceItems(normal),
             Utilities = MaterializeTraceItems(utilities)
         };
     }
 
     /// <summary>
-    ///     Returns the underlying fine-grained <see cref="Relationship" />s represented by an edge
-    ///     between <paramref name="sourceTypeId" /> and <paramref name="targetTypeId" /> so clicking
-    ///     an edge in Subway populates the Info Panel exactly like Code Explorer.
+    ///     Returns the underlying fine-grained <see cref="Relationship" />s represented by the edge
+    ///     <paramref name="sourceTypeId" /> → <paramref name="targetTypeId" /> of the projection selected by
+    ///     <paramref name="showFlow" />, so clicking an edge populates the Info Panel exactly like Code
+    ///     Explorer. For an inverted-flow edge (Flow only) the source is the interface.
     /// </summary>
     public IReadOnlyList<Relationship> GetEdgeRelationships(
         string sourceTypeId,
         string targetTypeId,
-        bool isBridge,
-        bool showFlow = true)
+        bool isInvertedFlow,
+        bool showFlow)
     {
-        var graph = showFlow ? _flowGraph : _staticGraph;
-        if (graph.Relationships.TryGetValue((sourceTypeId, targetTypeId, isBridge), out var rels))
-        {
-            return rels;
-        }
-
-        // Fallback lookup in case caller did not match showFlow flag.
-        var other = showFlow ? _staticGraph : _flowGraph;
-        return other.Relationships.TryGetValue((sourceTypeId, targetTypeId, isBridge), out var fallback)
-            ? fallback
+        return GraphFor(showFlow).Relationships.TryGetValue((sourceTypeId, targetTypeId, isInvertedFlow), out var rels)
+            ? rels
             : [];
     }
 
+    private DirectedAdjacency GraphFor(bool showFlow)
+    {
+        return showFlow ? _flowGraph : _staticGraph;
+    }
+
     private DirectedAdjacency BuildAdjacency(
-        IReadOnlyList<FeatureMapType> types,
         Dictionary<(string Source, string Target), List<Relationship>> rawRelationships,
         bool invertImplements)
     {
-        var outMap = types.ToDictionary(t => t.Id, _ => new List<NeighborEdge>(), StringComparer.Ordinal);
-        var inMap = types.ToDictionary(t => t.Id, _ => new List<NeighborEdge>(), StringComparer.Ordinal);
-        var grouped = new Dictionary<(string Source, string Target, bool IsInverted), List<Relationship>>();
+        var outMap = _typesById.Keys.ToDictionary(id => id, _ => new List<NeighborEdge>(), StringComparer.Ordinal);
+        var inMap = _typesById.Keys.ToDictionary(id => id, _ => new List<NeighborEdge>(), StringComparer.Ordinal);
+        var grouped = new Dictionary<(string Source, string Target, bool IsInvertedFlow), List<Relationship>>();
 
         foreach (var ((srcTypeId, dstTypeId), rels) in rawRelationships)
         {
-            var dstIsInterface = _typesById.TryGetValue(dstTypeId, out var dstType) &&
-                                 dstType.ElementType == nameof(CodeElementType.Interface);
+            var invertsSome = invertImplements &&
+                              _typesById.TryGetValue(dstTypeId, out var dstType) &&
+                              dstType.ElementType == nameof(CodeElementType.Interface) &&
+                              rels.Any(r => r.Type == RelationshipType.Implements);
 
-            foreach (var rel in rels)
+            if (!invertsSome)
             {
-                var shouldInvert = invertImplements &&
-                                   rel.Type == RelationshipType.Implements &&
-                                   dstIsInterface;
-
-                var edgeSrc = shouldInvert ? dstTypeId : srcTypeId;
-                var edgeDst = shouldInvert ? srcTypeId : dstTypeId;
-                var key = (edgeSrc, edgeDst, shouldInvert);
-
-                if (!grouped.TryGetValue(key, out var list))
-                {
-                    list = [];
-                    grouped[key] = list;
-                }
-
-                list.Add(rel);
-            }
-        }
-
-        foreach (var ((src, dst, isInverted), rels) in grouped
-                     .OrderBy(kv => kv.Key.Source, StringComparer.Ordinal)
-                     .ThenBy(kv => kv.Key.Target, StringComparer.Ordinal)
-                     .ThenBy(kv => kv.Key.IsInverted))
-        {
-            if (src == dst || !outMap.ContainsKey(src) || !inMap.ContainsKey(dst))
-            {
+                // Share the list instance: the static projection is exactly the raw grouping.
+                grouped[(srcTypeId, dstTypeId, false)] = rels;
                 continue;
             }
 
+            var inverted = rels.Where(r => r.Type == RelationshipType.Implements).ToList();
+            var rest = rels.Where(r => r.Type != RelationshipType.Implements).ToList();
+            grouped[(dstTypeId, srcTypeId, true)] = inverted;
+            if (rest.Count > 0)
+            {
+                grouped[(srcTypeId, dstTypeId, false)] = rest;
+            }
+        }
+
+        foreach (var ((src, dst, isInvertedFlow), rels) in grouped
+                     .OrderBy(kv => kv.Key.Source, StringComparer.Ordinal)
+                     .ThenBy(kv => kv.Key.Target, StringComparer.Ordinal)
+                     .ThenBy(kv => kv.Key.IsInvertedFlow))
+        {
             var kinds = rels
                 .Select(r => r.Type)
                 .Distinct()
                 .OrderBy(FeatureMapModelBuilder.GetRelationshipPriority)
                 .ThenBy(k => k.ToString(), StringComparer.Ordinal)
-                .Select(k => k.ToString())
                 .ToList();
+            var edge = new NeighborEdge(dst, rels.Count, kinds, kinds.Select(k => k.ToString()).ToList(), isInvertedFlow);
 
-            outMap[src].Add(new NeighborEdge(dst, rels.Count, kinds, isInverted));
-            inMap[dst].Add(new NeighborEdge(src, rels.Count, kinds, isInverted));
+            outMap[src].Add(edge);
+            inMap[dst].Add(edge with { TargetId = src });
         }
 
         return new DirectedAdjacency(outMap, inMap, grouped);
@@ -249,9 +229,8 @@ public sealed class FeatureMapEngine
         var adj = dir == FeatureMapDirection.Incoming ? graph.In : graph.Out;
         var distances = new Dictionary<string, int>(StringComparer.Ordinal) { [startId] = 0 };
         var parentSteps = new Dictionary<string, FeatureMapPathStep>(StringComparer.Ordinal);
-        var foldedUtilities = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        var foldedUtilities = new HashSet<string>(StringComparer.Ordinal);
         var limit = query.UnlimitedHops ? int.MaxValue : Math.Max(1, query.MaxHops);
-        var dirLabel = dir == FeatureMapDirection.Incoming ? "incoming" : "outgoing";
 
         var queue = new Queue<string>();
         queue.Enqueue(startId);
@@ -275,29 +254,22 @@ public sealed class FeatureMapEngine
 
                 if (IsFoldedUtility(next, query))
                 {
-                    if (!foldedUtilities.TryGetValue(next, out var callers))
-                    {
-                        callers = new HashSet<string>(StringComparer.Ordinal);
-                        foldedUtilities[next] = callers;
-                    }
-
-                    callers.Add(current);
+                    foldedUtilities.Add(next);
                     continue;
                 }
 
-                if (distances.ContainsKey(next))
+                if (!distances.TryAdd(next, d + 1))
                 {
                     continue;
                 }
 
-                distances[next] = d + 1;
                 parentSteps[next] = new FeatureMapPathStep(
                     FromId: current,
                     ToId: next,
-                    IsBridge: edge.IsInvertedFlow,
-                    Kinds: edge.Kinds,
+                    IsInvertedFlow: edge.IsInvertedFlow,
+                    Kinds: edge.KindNames,
                     Weight: edge.Weight,
-                    Direction: dirLabel);
+                    Direction: dir);
                 queue.Enqueue(next);
             }
         }
@@ -306,10 +278,9 @@ public sealed class FeatureMapEngine
     }
 
     /// <summary>
-    ///     Builds deduplicated Subway edges between reached stations, cleanly separating:
-    ///     - <c>forward</c>: strictly increasing hop (<c>hop(from) &lt; hop(to)</c>)
-    ///     - <c>sameHop</c>: peer dependency within the same hop column (<c>hop(from) == hop(to)</c>)
-    ///     - <c>backward</c>: true backward/cycle edge (<c>hop(from) &gt; hop(to)</c>)
+    ///     Builds the Subway edges between reached stations, classified by
+    ///     <see cref="FeatureMapEdgeCategory" />. <see cref="DirectedAdjacency.Out" /> holds at most one
+    ///     edge per (source, target, inverted-flow) triple, so the result needs no further deduplication.
     /// </summary>
     private static List<FeatureMapSubwayEdge> BuildSubwayEdges(
         DirectedAdjacency graph,
@@ -317,12 +288,10 @@ public sealed class FeatureMapEngine
         FeatureMapDirection mode)
     {
         var edges = new List<FeatureMapSubwayEdge>();
-        var seen = new HashSet<(string From, string To, bool IsBridge)>();
+        var incoming = mode == FeatureMapDirection.Incoming;
 
-        foreach (var depSourceId in distances.Keys)
+        foreach (var (depSourceId, depSourceHop) in distances)
         {
-            var depSourceHop = distances[depSourceId];
-
             foreach (var edge in graph.Out[depSourceId])
             {
                 var depTargetId = edge.TargetId;
@@ -331,48 +300,26 @@ public sealed class FeatureMapEngine
                     continue;
                 }
 
-                string fromId;
-                string toId;
-                int fromHop;
-                int toHop;
-                bool arrowPointsToFrom;
-
-                if (mode == FeatureMapDirection.Incoming)
-                {
-                    fromId = depTargetId;
-                    toId = depSourceId;
-                    fromHop = depTargetHop;
-                    toHop = depSourceHop;
-                    arrowPointsToFrom = true;
-                }
-                else
-                {
-                    fromId = depSourceId;
-                    toId = depTargetId;
-                    fromHop = depSourceHop;
-                    toHop = depTargetHop;
-                    arrowPointsToFrom = false;
-                }
-
-                if (!seen.Add((fromId, toId, edge.IsInvertedFlow)))
-                {
-                    continue;
-                }
+                // In Incoming mode the walk runs against the dependency direction: the station closer
+                // to Start is the dependency target, and the arrow points back at it.
+                var (fromId, toId, fromHop, toHop) = incoming
+                    ? (depTargetId, depSourceId, depTargetHop, depSourceHop)
+                    : (depSourceId, depTargetId, depSourceHop, depTargetHop);
 
                 var category = toHop > fromHop
-                    ? "forward"
-                    : (toHop == fromHop ? "sameHop" : "backward");
+                    ? FeatureMapEdgeCategory.Forward
+                    : toHop == fromHop ? FeatureMapEdgeCategory.SameHop : FeatureMapEdgeCategory.Backward;
 
                 edges.Add(new FeatureMapSubwayEdge(
                     FromId: fromId,
                     ToId: toId,
                     DependencySourceId: depSourceId,
                     DependencyTargetId: depTargetId,
-                    IsBridge: edge.IsInvertedFlow,
-                    Kinds: edge.Kinds,
+                    IsInvertedFlow: edge.IsInvertedFlow,
+                    Kinds: edge.KindNames,
                     Weight: edge.Weight,
                     Category: category,
-                    ArrowPointsToFrom: arrowPointsToFrom));
+                    ArrowPointsToFrom: incoming));
             }
         }
 
@@ -399,39 +346,45 @@ public sealed class FeatureMapEngine
         return bucket
             .Select(kv => new FeatureMapTraceItem(
                 TypeId: kv.Key,
-                FromIds: kv.Value.FromIds.OrderBy(id => id, StringComparer.Ordinal).ToList(),
+                Links: kv.Value.Links.OrderBy(l => l.FromId, StringComparer.Ordinal).ToList(),
                 Kinds: kv.Value.Kinds
-                    .OrderBy(k => Enum.TryParse<RelationshipType>(k, out var rt)
-                        ? FeatureMapModelBuilder.GetRelationshipPriority(rt)
-                        : 8)
-                    .ThenBy(k => k, StringComparer.Ordinal)
+                    .OrderBy(FeatureMapModelBuilder.GetRelationshipPriority)
+                    .ThenBy(k => k.ToString(), StringComparer.Ordinal)
+                    .Select(k => k.ToString())
                     .ToList(),
-                Weight: kv.Value.Weight,
-                IsBridge: kv.Value.IsBridge,
+                Weight: kv.Value.Links.Sum(l => l.Weight),
+                IsInvertedFlow: kv.Value.IsInvertedFlow,
                 IsCycle: kv.Value.IsCycle))
             .OrderByDescending(i => i.Weight)
             .ThenBy(i => i.TypeId, StringComparer.Ordinal)
             .ToList();
     }
 
-    private sealed record NeighborEdge(string TargetId, int Weight, IReadOnlyList<string> Kinds, bool IsInvertedFlow);
+    /// <param name="Kinds">Distinct relationship kinds, most informative first.</param>
+    /// <param name="KindNames"><paramref name="Kinds" /> as display strings, computed once for the DTOs.</param>
+    /// <param name="IsInvertedFlow">Inverted <see cref="RelationshipType.Implements" /> edge (Flow projection only).</param>
+    private sealed record NeighborEdge(
+        string TargetId,
+        int Weight,
+        IReadOnlyList<RelationshipType> Kinds,
+        IReadOnlyList<string> KindNames,
+        bool IsInvertedFlow);
 
     private sealed record DirectedAdjacency(
         Dictionary<string, List<NeighborEdge>> Out,
         Dictionary<string, List<NeighborEdge>> In,
-        Dictionary<(string Source, string Target, bool IsInverted), List<Relationship>> Relationships);
+        Dictionary<(string Source, string Target, bool IsInvertedFlow), List<Relationship>> Relationships);
 
     private sealed record BfsResult(
         Dictionary<string, int> Distances,
         Dictionary<string, FeatureMapPathStep> ParentSteps,
-        Dictionary<string, HashSet<string>> FoldedUtilities);
+        HashSet<string> FoldedUtilities);
 
-    private sealed class TraceAccumulator(bool isBridge, bool isCycle)
+    private sealed class TraceAccumulator(bool isInvertedFlow, bool isCycle)
     {
-        public int Weight { get; set; }
-        public HashSet<string> FromIds { get; } = new(StringComparer.Ordinal);
-        public HashSet<string> Kinds { get; } = new(StringComparer.Ordinal);
-        public bool IsBridge { get; } = isBridge;
+        public List<FeatureMapTraceLink> Links { get; } = [];
+        public HashSet<RelationshipType> Kinds { get; } = [];
+        public bool IsInvertedFlow { get; } = isInvertedFlow;
         public bool IsCycle { get; } = isCycle;
     }
 }

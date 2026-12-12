@@ -34,13 +34,41 @@ export function formatString(template, ...args) {
     return String(template || '').replace(/\{(\d+)\}/g, (_, i) => args[Number(i)] ?? '');
 }
 
+// ==================== UI texts ====================
+// All visible texts come from the host (Strings.resx, keys "FeatureMapWeb_<Key>"); none are
+// hard-coded in the page. A missing key renders as the key itself so it is easy to spot.
+let uiStrings = {};
+
+export function setUiStrings(strings) {
+    uiStrings = strings || {};
+}
+
+/** Looks up a UI text and fills its {0}, {1}, ... placeholders. */
+export function uiText(key, ...args) {
+    const template = uiStrings[key];
+    return template === undefined ? key : formatString(template, ...args);
+}
+
+/** Picks the "<key>One" or "<key>Many" text for a count and passes the count as {0}. */
+export function uiCount(key, count, ...args) {
+    return uiText(count === 1 ? `${key}One` : `${key}Many`, count, ...args);
+}
+
+/** Applies texts to the static markup: data-i18n (text), data-i18n-title, -placeholder and -aria-label. */
+export function applyUiStringsToDocument(root = document) {
+    root.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = uiText(n.dataset.i18n); });
+    root.querySelectorAll('[data-i18n-title]').forEach(n => { n.title = uiText(n.dataset.i18nTitle); });
+    root.querySelectorAll('[data-i18n-placeholder]').forEach(n => { n.placeholder = uiText(n.dataset.i18nPlaceholder); });
+    root.querySelectorAll('[data-i18n-aria-label]').forEach(n => n.setAttribute('aria-label', uiText(n.dataset.i18nAriaLabel)));
+}
+
 export function iconImgHtml(icons, elementType, cls = 'elem-icon') {
     const src = icons[elementType] || icons.Other || '';
     return src ? `<img class="${cls}" src="${src}" alt="" />` : '';
 }
 
-export function formatKindsBadge(kinds, isBridge) {
-    if (isBridge) return 'impl';
+export function formatKindsBadge(kinds, isInvertedFlow) {
+    if (isInvertedFlow) return uiText('InvertedFlowBadge');
     if (!kinds || kinds.length === 0) return '';
     return kinds.length === 1 ? kinds[0] : `${kinds[0]} +${kinds.length - 1}`;
 }

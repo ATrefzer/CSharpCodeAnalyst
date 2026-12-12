@@ -401,24 +401,8 @@ public class TreeViewModel : INotifyPropertyChanged
 
     private bool CanExploreInFeatureMap()
     {
-        if (GetSingleSelectedItem() is not { CodeElement: { IsExternal: false } element })
-        {
-            return false;
-        }
-
         // Enabled for any internal type or any member contained inside an internal type.
-        var current = element;
-        while (current is not null)
-        {
-            if (current.IsType())
-            {
-                return !current.IsExternal;
-            }
-
-            current = current.Parent;
-        }
-
-        return false;
+        return GetSingleSelectedItem()?.CodeElement.ContainingTypeOrSelf() is { IsExternal: false };
     }
 
     private void ExploreInFeatureMap()

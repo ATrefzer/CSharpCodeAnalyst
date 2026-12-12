@@ -1,6 +1,6 @@
 import {
-    NEUTRAL_PALETTE, escapeHtml, formatString, iconImgHtml,
-    formatKindsBadge, reconstructShortestPath
+    NEUTRAL_PALETTE, escapeHtml, iconImgHtml, formatKindsBadge, reconstructShortestPath,
+    uiText, uiCount, setUiStrings, applyUiStringsToDocument
 } from './utils.js';
 import { renderTreemapView, renderTreemapPathOverlay } from './treemap.js';
 import { renderSubwayView, applySubwayHighlight } from './subway.js';
@@ -9,7 +9,6 @@ import { renderTraceView, drawTraceConnectors } from './trace.js';
 const state = {
     model: null,
     icons: {},
-    strings: {},
     typesById: new Map(),
     assemblies: [],
     assemblyColor: new Map(),
@@ -70,7 +69,7 @@ const el = {
     hopSlider: document.getElementById('hop-slider'),
     hopValue: document.getElementById('hop-value'),
     hopUnlimited: document.getElementById('hop-unlimited'),
-    btnBridge: document.getElementById('btn-bridge'),
+    btnFlow: document.getElementById('btn-flow'),
     btnUtilities: document.getElementById('btn-utilities'),
     utilCount: document.getElementById('util-count'),
 
@@ -135,6 +134,23 @@ function requestSpotlightFromHost() {
     postToHost({ type: 'querySpotlight', query: buildQueryDto() });
 }
 
+/**
+ * Asks the host to show the relationships behind one or more type-level edges in the Info panel.
+ * Each edge carries the ids of the projection it was drawn from (inverted-flow edges start at the interface),
+ * so the active Flow setting is sent along.
+ */
+function postSelectEdges(edges) {
+    postToHost({
+        type: 'selectEdge',
+        showFlow: state.showFlow,
+        edges: edges.map(e => ({
+            sourceId: e.dependencySourceId,
+            targetId: e.dependencyTargetId,
+            isInvertedFlow: Boolean(e.isInvertedFlow)
+        }))
+    });
+}
+
 function requestTraceColumnFromHost(colIndex) {
     const prev = state.traceColumns[colIndex - 1];
     if (!prev || prev.selectedIds.length === 0) return;
@@ -158,25 +174,10 @@ function requestTraceColumnFromHost(colIndex) {
 }
 
 // ==================== Data Loading ====================
-function applyStrings(strings) {
-    state.strings = strings || {};
-    document.querySelectorAll('[data-i18n]').forEach(n => {
-        const val = state.strings[n.dataset.i18n];
-        if (val) n.textContent = val;
-    });
-    document.querySelectorAll('[data-i18n-title]').forEach(n => {
-        const val = state.strings[n.dataset.i18nTitle];
-        if (val) n.title = val;
-    });
-    document.querySelectorAll('[data-i18n-placeholder]').forEach(n => {
-        const val = state.strings[n.dataset.i18nPlaceholder];
-        if (val) n.placeholder = val;
-    });
-}
-
 function loadData(payload) {
     state.icons = payload?.icons || {};
-    applyStrings(payload?.strings || {});
+    setUiStrings(payload?.strings);
+    applyUiStringsToDocument();
 
     const model = payload?.model || null;
     state.model = model;
@@ -236,19 +237,12 @@ function loadData(payload) {
 
     el.utilCount.textContent = String(model.utilityCount || 0);
     el.btnUtilities.title = model.utilityCount > 0
-        ? formatString(state.strings.foldUtilitiesTooltip, model.utilityCount, model.defaultUtilityFanInThreshold)
-        : (state.strings.foldUtilitiesNoneTooltip || '');
+        ? uiText('FoldUtilitiesTooltip', model.utilityCount, model.defaultUtilityFanInThreshold)
+        : uiText('FoldUtilitiesNoneTooltip');
 
+    // The page owns the exploration state, so it also asks for the first spotlight itself.
     if (payload.startTypeId && state.typesById.has(payload.startTypeId)) {
-        state.startTypeId = payload.startTypeId;
-        state.selectedTypeId = null;
-        state.history = [payload.startTypeId];
-        state.historyIndex = 0;
-        el.startSearch.value = state.typesById.get(payload.startTypeId).name;
-        el.btnClearStart.classList.remove('hidden');
-        updateHistoryButtons();
-        resetTraceColumns();
-        applySpotlight(payload.spotlight);
+        setStartType(payload.startTypeId, true);
     } else {
         el.startSearch.value = '';
         el.btnClearStart.classList.add('hidden');
@@ -316,7 +310,6 @@ function clearStartType() {
     state.traceColumns = [];
     el.startSearch.value = '';
     el.btnClearStart.classList.add('hidden');
-    requestSpotlightFromHost();
     renderAll();
 }
 
@@ -481,12 +474,7 @@ function renderFlowPane() {
                 state.hoveredEdge = edge;
                 applySubwayHighlight(el.subwaySvg, state, state.selectedTypeId);
                 renderGlobalFooter();
-                postToHost({
-                    type: 'selectEdge',
-                    sourceId: edge.dependencySourceId,
-                    targetId: edge.dependencyTargetId,
-                    isBridge: edge.isBridge
-                });
+                postSelectEdges([edge]);
             },
             onExpandCell: () => renderFlowPane(),
             onContextMenu: (ev, id) => openContextMenu(ev, id)
@@ -505,10 +493,6 @@ function renderFlowPane() {
         }
         el.tracePrompt.classList.add('hidden');
         el.traceScroll.classList.remove('hidden');
-
-        if (state.traceColumns.length === 1) {
-            requestTraceColumnFromHost(1);
-        }
 
         const traceCallbacks = {
             onHoverType: (id) => {
@@ -531,12 +515,8 @@ function renderFlowPane() {
                 state.hoveredEdge = edge;
                 drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll, state, traceCallbacks);
                 renderGlobalFooter();
-                postToHost({
-                    type: 'selectEdge',
-                    sourceId: edge.dependencySourceId,
-                    targetId: edge.dependencyTargetId,
-                    isBridge: edge.isBridge
-                });
+                // A row badge reached from several selected types stands for several edges.
+                postSelectEdges(edge.parts || [edge]);
             },
             onLeave: scheduleHoverLeave,
             onSelectRow: (colIdx, typeId, multi) => {
@@ -573,8 +553,7 @@ function renderFlowPane() {
         state.activeTraceCallbacks = traceCallbacks;
         renderTraceView(el.traceColumns, el.traceConnectors, el.traceScroll, state, traceCallbacks);
 
-        const trailCount = getCuratedTraceIds().length;
-        el.traceSummary.textContent = `Trail: ${trailCount} ${trailCount === 1 ? 'type' : 'types'} · Ctrl+Click for multi-select`;
+        el.traceSummary.textContent = uiCount('TraceSummary', getCuratedTraceIds().length);
     }
 }
 
@@ -617,15 +596,15 @@ function renderFooterInfoRow() {
         const src = state.typesById.get(e.dependencySourceId);
         const dst = state.typesById.get(e.dependencyTargetId);
         if (src && dst) {
-            const kinds = e.isBridge ? 'Implements (Flow)' : (e.kinds || []).join(', ');
+            const kinds = e.isInvertedFlow ? uiText('ImplementsFlow') : (e.kinds || []).join(', ');
             el.footerElementInfo.innerHTML = `
                 ${iconImgHtml(state.icons, src.elementType)}
                 <span class="footer-name">${escapeHtml(src.name)}</span>
-                <span class="story-arrow ${e.isBridge ? 'is-bridge' : ''}">${e.isBridge ? '⇢ impl ⇢' : '→'}</span>
+                <span class="story-arrow ${e.isInvertedFlow ? 'is-inverted-flow' : ''}">${e.isInvertedFlow ? escapeHtml(uiText('InvertedFlowArrow')) : '→'}</span>
                 ${iconImgHtml(state.icons, dst.elementType)}
                 <span class="footer-name">${escapeHtml(dst.name)}</span>
-                <span class="footer-badge ${e.isBridge ? 'muted' : 'hop'}">${escapeHtml(kinds)} · ${e.weight} ${e.weight === 1 ? 'ref' : 'refs'}</span>
-                <span class="footer-fullname">Click edge to inspect bundled relationships in Info panel</span>
+                <span class="footer-badge ${e.isInvertedFlow ? 'muted' : 'hop'}">${escapeHtml(kinds)} · ${escapeHtml(uiCount('Refs', e.weight))}</span>
+                <span class="footer-fullname">${escapeHtml(uiText('EdgeClickHint'))}</span>
             `;
             return;
         }
@@ -635,11 +614,11 @@ function renderFooterInfoRow() {
         const { kind, name, stats, isLane } = state.hoveredContainer;
         const pct = stats.total > 0 ? ((stats.reached / stats.total) * 100).toFixed(0) : '0';
         const reachBadge = isLane
-            ? `<span class="footer-badge hop">${stats.total} ${stats.total === 1 ? 'type' : 'types'} in lane</span>`
+            ? `<span class="footer-badge hop">${escapeHtml(uiCount('TypesInLane', stats.total))}</span>`
             : (state.spotlight
-                ? `<span class="footer-badge hop">${stats.reached} / ${stats.total} reached (${pct}%)</span>`
-                : `<span class="footer-badge muted">${stats.total} types</span>`);
-        const hint = isLane ? '' : `<span class="footer-fullname">Click header to zoom in</span>`;
+                ? `<span class="footer-badge hop">${escapeHtml(uiText('ContainerReached', stats.reached, stats.total, pct))}</span>`
+                : `<span class="footer-badge muted">${escapeHtml(uiCount('Types', stats.total))}</span>`);
+        const hint = isLane ? '' : `<span class="footer-fullname">${escapeHtml(uiText('ZoomHint'))}</span>`;
         el.footerElementInfo.innerHTML = `
             ${iconImgHtml(state.icons, kind)}
             <span class="footer-name">${escapeHtml(name)}</span>
@@ -652,7 +631,7 @@ function renderFooterInfoRow() {
     const focusId = state.hoveredTypeId || state.selectedTypeId;
     const t = focusId ? state.typesById.get(focusId) : null;
     if (!t) {
-        el.footerElementInfo.innerHTML = `<span class="footer-idle">${escapeHtml(state.strings.footerIdleHint || '')}</span>`;
+        el.footerElementInfo.innerHTML = `<span class="footer-idle">${escapeHtml(uiText('FooterIdleHint'))}</span>`;
         return;
     }
 
@@ -660,29 +639,29 @@ function renderFooterInfoRow() {
     let statusBadge = '';
     if (sp) {
         if (t.id === sp.startTypeId) {
-            statusBadge = `<span class="footer-badge start">★ Start (Hop 0)</span>`;
+            statusBadge = `<span class="footer-badge start">${escapeHtml(uiText('BadgeStart'))}</span>`;
         } else if (sp.primaryDistances[t.id] !== undefined) {
-            statusBadge = `<span class="footer-badge hop">Hop ${sp.primaryDistances[t.id]}</span>`;
+            statusBadge = `<span class="footer-badge hop">${escapeHtml(uiText('Hop', sp.primaryDistances[t.id]))}</span>`;
             if (state.cycleSet.has(t.id)) {
-                statusBadge += `<span class="footer-badge cycle">⟳ Cycle</span>`;
+                statusBadge += `<span class="footer-badge cycle">${escapeHtml(uiText('BadgeCycle'))}</span>`;
             }
         } else if (state.foldUtilities && t.isUtility) {
-            statusBadge = `<span class="footer-badge muted">Folded utility</span>`;
+            statusBadge = `<span class="footer-badge muted">${escapeHtml(uiText('LegendUtility'))}</span>`;
         } else {
-            statusBadge = `<span class="footer-badge muted">Unreached</span>`;
+            statusBadge = `<span class="footer-badge muted">${escapeHtml(uiText('LegendUnreached'))}</span>`;
         }
     }
 
-    const locSpan = state.model?.hasLocMetrics ? `<span>LOC ${t.linesOfCode}</span>` : '';
+    const locSpan = state.model?.hasLocMetrics ? `<span>${escapeHtml(uiText('MetricLoc', t.linesOfCode))}</span>` : '';
     el.footerElementInfo.innerHTML = `
         ${iconImgHtml(state.icons, t.elementType)}
         <span class="footer-name">${escapeHtml(t.name)}</span>
         <span class="footer-fullname" title="${escapeHtml(t.fullName)}">${escapeHtml(t.fullName)}</span>
         ${statusBadge}
         <span class="footer-metrics">
-            <span>In ${t.fanIn}</span>
-            <span>Out ${t.fanOut}</span>
-            <span>Members ${t.memberCount}</span>
+            <span>${escapeHtml(uiText('MetricIn', t.fanIn))}</span>
+            <span>${escapeHtml(uiText('MetricOut', t.fanOut))}</span>
+            <span>${escapeHtml(uiText('MetricMembers', t.memberCount))}</span>
             ${locSpan}
         </span>
     `;
@@ -697,7 +676,7 @@ function renderFooterUtilitiesChip() {
     }
 
     el.btnUtilPopover.classList.remove('hidden');
-    el.btnUtilPopover.textContent = '⊞ ' + formatString(state.strings.utilitiesTouched || '{0} utilities folded', hits.length);
+    el.btnUtilPopover.textContent = '⊞ ' + uiText('UtilitiesTouched', hits.length);
 
     if (!state.utilPopoverOpen) {
         el.utilPopover.classList.add('hidden');
@@ -706,14 +685,14 @@ function renderFooterUtilitiesChip() {
 
     el.utilPopover.classList.remove('hidden');
     el.utilPopover.innerHTML = `
-        <div class="util-popover-title">Directly touched utilities (traversal stopped here — click to focus):</div>
+        <div class="util-popover-title">${escapeHtml(uiText('UtilPopoverTitle'))}</div>
         <div class="util-popover-list"></div>
     `;
     const list = el.utilPopover.querySelector('.util-popover-list');
     for (const u of hits) {
         const chip = document.createElement('button');
         chip.className = 'util-chip';
-        chip.title = `${u.fullName} · Fan-In ${u.fanIn}`;
+        chip.title = uiText('UtilChipTooltip', u.fullName, u.fanIn);
         chip.innerHTML = `${iconImgHtml(state.icons, u.elementType, 'elem-icon sm')}<span>${escapeHtml(u.name)} (${u.fanIn})</span>`;
         chip.addEventListener('click', () => {
             state.utilPopoverOpen = false;
@@ -737,7 +716,7 @@ function renderFooterPathRow() {
     el.footerPathSteps.innerHTML = '';
 
     if (!path || path.nodes.length < 2) {
-        el.footerPathSteps.innerHTML = `<span class="footer-idle">${escapeHtml(state.startTypeId ? 'Hover or click a reached type to trace its shortest path.' : '')}</span>`;
+        el.footerPathSteps.innerHTML = `<span class="footer-idle">${escapeHtml(state.startTypeId ? uiText('PathIdleHint') : '')}</span>`;
         return;
     }
 
@@ -748,13 +727,13 @@ function renderFooterPathRow() {
         if (idx > 0) {
             const edge = path.edges[idx - 1];
             const arrow = document.createElement('span');
-            arrow.className = 'story-arrow' + (edge.isBridge ? ' is-bridge' : '');
-            const badge = formatKindsBadge(edge.kinds, edge.isBridge);
+            arrow.className = 'story-arrow' + (edge.isInvertedFlow ? ' is-inverted-flow' : '');
+            const badge = formatKindsBadge(edge.kinds, edge.isInvertedFlow);
             const sym = edge.direction === 'incoming' ? '←' : '→';
-            arrow.title = edge.isBridge
-                ? 'Implements (inverted in Flow mode)'
-                : `${(edge.kinds || []).join(', ')} (${edge.weight} ${edge.weight === 1 ? 'ref' : 'refs'})`;
-            arrow.textContent = edge.isBridge ? '⇢ impl ⇢' : `${sym} ${badge} ${sym}`;
+            arrow.title = edge.isInvertedFlow
+                ? uiText('ImplementsInvertedTooltip')
+                : `${(edge.kinds || []).join(', ')} (${uiCount('Refs', edge.weight)})`;
+            arrow.textContent = edge.isInvertedFlow ? uiText('InvertedFlowArrow') : `${sym} ${badge} ${sym}`;
             el.footerPathSteps.appendChild(arrow);
         }
 
@@ -762,7 +741,7 @@ function renderFooterPathRow() {
         btn.className = 'story-node' +
             (idx === 0 ? ' is-start' : '') +
             (idx === path.nodes.length - 1 && idx > 0 ? ' is-target' : '');
-        btn.title = `${t.fullName} (Click: select · Double-click: set as start)`;
+        btn.title = uiText('PathNodeTooltip', t.fullName);
         btn.innerHTML = `${iconImgHtml(state.icons, t.elementType, 'elem-icon sm')}<span>${escapeHtml(t.name)}</span>`;
         btn.addEventListener('click', () => selectType(nid));
         btn.addEventListener('dblclick', () => setStartType(nid, true));
@@ -796,35 +775,36 @@ function renderKpiAndLegend() {
     const totalTypes = state.typesById.size;
     const totalAsms = state.assemblies.length;
     const sp = state.spotlight;
-    const s = state.strings;
 
     if (!sp) {
         el.kpiSummary.innerHTML = totalTypes > 0
-            ? `<span class="kpi-pill">${totalTypes} types · ${totalAsms} assemblies</span>`
+            ? `<span class="kpi-pill">${escapeHtml(uiText('KpiTotals', totalTypes, totalAsms))}</span>`
             : '';
-        el.mapLegend.innerHTML = `<span class="legend-item">Color = Assembly · Click a type to spotlight</span>`;
+        el.mapLegend.innerHTML = `<span class="legend-item">${escapeHtml(uiText('LegendIdle'))}</span>`;
         return;
     }
 
     const reached = Object.keys(sp.primaryDistances).length;
     const pct = totalTypes > 0 ? ((reached / totalTypes) * 100).toFixed(1) : '0.0';
-    let html = `<span class="kpi-pill impact">${reached} / ${totalTypes} types (${pct}%)</span>`;
-    html += `<span class="kpi-pill">${sp.touchedAssemblyIds.length} / ${totalAsms} assemblies</span>`;
+    let html = `<span class="kpi-pill impact">${escapeHtml(uiText('KpiReachedTypes', reached, totalTypes, pct))}</span>`;
+    html += `<span class="kpi-pill">${escapeHtml(uiText('KpiTouchedAssemblies', sp.touchedAssemblyIds.length, totalAsms))}</span>`;
     if (state.cycleSet.size > 0) {
-        html += `<span class="kpi-pill cycle">&#10227; ${state.cycleSet.size} cycle</span>`;
+        html += `<span class="kpi-pill cycle">${escapeHtml(uiCount('KpiCycles', state.cycleSet.size))}</span>`;
     }
     el.kpiSummary.innerHTML = html;
 
-    const items = [legendSwatch('#f59e0b', s.legendStart || 'Start')];
-    if (state.direction === 'incoming') {
-        items.push(legendSwatch('#047857', 'Hop 1'), legendSwatch('#10b981', 'Hop 2'), legendSwatch('#6ee7b7', 'Hop 3+'));
-    } else {
-        items.push(legendSwatch('#1d4ed8', 'Hop 1'), legendSwatch('#3b82f6', 'Hop 2'), legendSwatch('#93c5fd', 'Hop 3+'));
-    }
+    const items = [legendSwatch('#f59e0b', uiText('LegendStart'))];
+    const hopColors = state.direction === 'incoming'
+        ? ['#047857', '#10b981', '#6ee7b7']
+        : ['#1d4ed8', '#3b82f6', '#93c5fd'];
+    items.push(
+        legendSwatch(hopColors[0], uiText('Hop', 1)),
+        legendSwatch(hopColors[1], uiText('Hop', 2)),
+        legendSwatch(hopColors[2], uiText('HopOrMore', 3)));
     if (state.foldUtilities && (state.model?.utilityCount || 0) > 0) {
-        items.push(`<span class="legend-item"><span class="legend-swatch hatched"></span>${escapeHtml(s.legendUtility || 'Folded utility')}</span>`);
+        items.push(`<span class="legend-item"><span class="legend-swatch hatched"></span>${escapeHtml(uiText('LegendUtility'))}</span>`);
     }
-    items.push(legendSwatch('#e5e7eb', s.legendUnreached || 'Unreached'));
+    items.push(legendSwatch('#e5e7eb', uiText('LegendUnreached')));
     el.mapLegend.innerHTML = items.join('');
 }
 
@@ -833,7 +813,7 @@ function legendSwatch(color, label) {
 }
 
 function renderBreadcrumbs() {
-    const parts = [{ label: state.strings.solutionRoot || 'Solution', scope: { level: 'root', id: null } }];
+    const parts = [{ label: uiText('SolutionRoot'), scope: { level: 'root', id: null } }];
     if (state.zoomScope.level === 'assembly') {
         const asm = state.assemblies.find(a => a.id === state.zoomScope.id);
         if (asm) parts.push({ label: asm.name, scope: state.zoomScope });
@@ -867,25 +847,35 @@ function renderBreadcrumbs() {
     });
 }
 
+// Upper bound for "send everything reached": keeps Code Explorer well below its element soft limit.
+const MAX_REACHED_TO_EXPLORER = 60;
+
+function getReachedIdsForExplorer() {
+    return state.spotlight ? Object.keys(state.spotlight.primaryDistances).slice(0, MAX_REACHED_TO_EXPLORER) : [];
+}
+
 function updateSendExplorerButton() {
     if (!state.startTypeId) {
         el.btnSendExplorer.disabled = true;
-        el.btnSendExplorer.textContent = '↗ ' + (state.strings.sendToExplorer || 'Send to Code Explorer');
+        el.btnSendExplorer.textContent = uiText('SendToExplorer');
         return;
     }
     el.btnSendExplorer.disabled = false;
     if (state.flowMode === 'trace') {
-        const count = getCuratedTraceIds().length;
-        el.btnSendExplorer.textContent = `↗ Send trail (${count}) to Explorer`;
-    } else {
-        const path = reconstructShortestPath(state.spotlight, state.selectedTypeId);
-        if (path && path.nodes.length >= 2) {
-            el.btnSendExplorer.textContent = `↗ Send path (${path.nodes.length}) to Explorer`;
-        } else {
-            const count = Math.min(state.spotlight ? Object.keys(state.spotlight.primaryDistances).length : 1, 60);
-            el.btnSendExplorer.textContent = `↗ Send reached (${count}) to Explorer`;
-        }
+        el.btnSendExplorer.textContent = uiText('SendTrail', getCuratedTraceIds().length);
+        return;
     }
+
+    const path = reconstructShortestPath(state.spotlight, state.selectedTypeId);
+    if (path && path.nodes.length >= 2) {
+        el.btnSendExplorer.textContent = uiText('SendPath', path.nodes.length);
+        return;
+    }
+
+    const total = state.spotlight ? Object.keys(state.spotlight.primaryDistances).length : 1;
+    el.btnSendExplorer.textContent = total > MAX_REACHED_TO_EXPLORER
+        ? uiText('SendReachedTruncated', MAX_REACHED_TO_EXPLORER, total)
+        : uiText('SendReached', total);
 }
 
 function getCuratedTraceIds() {
@@ -905,26 +895,25 @@ function openContextMenu(ev, typeId) {
     const t = state.typesById.get(typeId);
     if (!t) return;
 
-    const s = state.strings;
     const path = reconstructShortestPath(state.spotlight, typeId);
     const menu = el.contextMenu;
     menu.innerHTML = '';
 
-    addMenuItem(menu, s.ctxSetStart || '★ Set as start type', () => setStartType(typeId, true));
-    addMenuItem(menu, s.ctxSendType || '↗ Add type to Code Explorer', () => postToHost({ type: 'sendToExplorer', ids: [typeId] }));
+    addMenuItem(menu, uiText('CtxSetStart'), () => setStartType(typeId, true));
+    addMenuItem(menu, uiText('CtxSendType'), () => postToHost({ type: 'sendToExplorer', ids: [typeId] }));
     if (path && path.nodes.length >= 2) {
-        addMenuItem(menu, formatString(s.ctxSendPath || '↗ Send shortest path ({0}) to Code Explorer', path.nodes.length),
+        addMenuItem(menu, uiText('CtxSendPath', path.nodes.length),
             () => postToHost({ type: 'sendToExplorer', ids: path.nodes }));
     }
     addSep(menu);
-    addMenuItem(menu, s.ctxLocateInTree || 'Locate in tree', () => postToHost({ type: 'locateInTree', id: typeId }));
+    addMenuItem(menu, uiText('CtxLocateInTree'), () => postToHost({ type: 'locateInTree', id: typeId }));
     if (t.hasSourceLocation) {
-        addMenuItem(menu, s.ctxPreviewCode || 'Preview code', () => postToHost({ type: 'previewCode', id: typeId }));
-        addMenuItem(menu, s.ctxOpenInEditor || 'Open in editor', () => postToHost({ type: 'jumpToCode', id: typeId }));
+        addMenuItem(menu, uiText('CtxPreviewCode'), () => postToHost({ type: 'previewCode', id: typeId }));
+        addMenuItem(menu, uiText('CtxOpenInEditor'), () => postToHost({ type: 'jumpToCode', id: typeId }));
     }
     if (typeId !== state.startTypeId) {
         addSep(menu);
-        addMenuItem(menu, s.ctxHideForExploration || '✕ Hide from exploration', () => {
+        addMenuItem(menu, uiText('CtxHideForExploration'), () => {
             state.mutedIds.add(typeId);
             requestSpotlightFromHost();
         });
@@ -985,7 +974,7 @@ function updateSearchDropdown(query) {
 
 function renderSearchDropdown() {
     if (searchMatches.length === 0) {
-        el.searchDropdown.innerHTML = `<div class="search-item" style="color:#64748b;cursor:default">${escapeHtml(state.strings.noMatchingType || 'No matching type found')}</div>`;
+        el.searchDropdown.innerHTML = `<div class="search-item" style="color:#64748b;cursor:default">${escapeHtml(uiText('NoMatchingType'))}</div>`;
         el.searchDropdown.classList.remove('hidden');
         return;
     }
@@ -999,7 +988,7 @@ function renderSearchDropdown() {
                 <div class="search-item-name">${escapeHtml(t.name)}</div>
                 <div class="search-item-meta">${escapeHtml(t.assemblyName)} · ${escapeHtml(t.namespaceName)}</div>
             </div>
-            <span class="search-item-stats">In ${t.fanIn} / Out ${t.fanOut}</span>
+            <span class="search-item-stats">${escapeHtml(uiText('SearchItemStats', t.fanIn, t.fanOut))}</span>
         `;
         item.addEventListener('mousedown', (ev) => {
             ev.preventDefault();
@@ -1075,9 +1064,9 @@ function initEvents() {
         requestSpotlightFromHost();
     });
 
-    el.btnBridge.addEventListener('click', () => {
+    el.btnFlow.addEventListener('click', () => {
         state.showFlow = !state.showFlow;
-        el.btnBridge.classList.toggle('active', state.showFlow);
+        el.btnFlow.classList.toggle('active', state.showFlow);
         resetTraceColumns();
         requestSpotlightFromHost();
     });
@@ -1159,7 +1148,7 @@ function initEvents() {
             if (path && path.nodes.length >= 2) {
                 postToHost({ type: 'sendToExplorer', ids: path.nodes });
             } else if (state.spotlight) {
-                postToHost({ type: 'sendToExplorer', ids: Object.keys(state.spotlight.primaryDistances).slice(0, 60) });
+                postToHost({ type: 'sendToExplorer', ids: getReachedIdsForExplorer() });
             }
         }
     });

@@ -909,9 +909,11 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
+        // Dynamic tabs are cleared whenever the graph is replaced or refactored, so an existing tab
+        // always belongs to the current graph.
         const string tabId = "feature_map_id";
         var existing = DynamicTabs.OfType<FeatureMapTabViewModel>().FirstOrDefault(t => t.Id == tabId);
-        if (existing is not null && ReferenceEquals(existing.CodeGraph, _codeGraph))
+        if (existing is not null)
         {
             if (initialStartTypeId is not null)
             {
@@ -929,7 +931,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         {
             IsLoading = true;
             LoadMessage = Strings.BuildingFeatureMap_Message;
-            await Task.Run(() => { engine = FeatureMapModelBuilder.BuildEngine(codeGraph, metricStore); });
+            engine = await Task.Run(() => FeatureMapModelBuilder.BuildEngine(codeGraph, metricStore));
         }
         catch (Exception ex)
         {
@@ -946,25 +948,17 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (existing is null)
-        {
-            var tab = new FeatureMapTabViewModel(
-                tabId,
-                Strings.FeatureMap_TabHeader,
-                engine,
-                codeGraph,
-                _messaging,
-                () => SelectedRightTabIndex = TabIndices.Right.WebView,
-                initialStartTypeId);
-            tab.CloseCommand = new WpfCommand(() => DynamicTabs.Remove(tab));
-            DynamicTabs.Add(tab);
-            DynamicTabActivated?.Invoke(tab);
-        }
-        else
-        {
-            existing.UpdateEngine(engine, codeGraph, initialStartTypeId);
-            DynamicTabActivated?.Invoke(existing);
-        }
+        var tab = new FeatureMapTabViewModel(
+            tabId,
+            Strings.FeatureMap_TabHeader,
+            engine,
+            codeGraph,
+            _messaging,
+            () => SelectedRightTabIndex = TabIndices.Right.WebView,
+            initialStartTypeId);
+        tab.CloseCommand = new WpfCommand(() => DynamicTabs.Remove(tab));
+        DynamicTabs.Add(tab);
+        DynamicTabActivated?.Invoke(tab);
     }
 
     /// <summary>

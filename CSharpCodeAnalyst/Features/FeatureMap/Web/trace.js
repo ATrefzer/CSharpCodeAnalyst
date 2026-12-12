@@ -1,4 +1,4 @@
-import { svgEl, escapeHtml, truncate, iconImgHtml, formatKindsBadge, formatString } from './utils.js';
+import { svgEl, escapeHtml, truncate, iconImgHtml, formatKindsBadge, uiText, uiCount } from './utils.js';
 
 /**
  * Renders Expanding Trace Columns (Miller-Columns) using neighbor lists computed in C#,
@@ -64,7 +64,7 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
         <marker id="tr-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
             <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
         </marker>
-        <marker id="tr-arrow-bridge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+        <marker id="tr-arrow-inverted-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
             <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed" />
         </marker>
         <marker id="tr-arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
@@ -94,9 +94,10 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
 
             for (const dstRow of targets) {
                 const dstId = dstRow.dataset.typeId;
-                const fromIds = dstRow._traceItem?.fromIds || [];
-                // Only draw connectors for genuine (srcId, dstId) pairs!
-                if (fromIds.length > 0 && !fromIds.includes(srcId)) continue;
+                const item = dstRow._traceItem;
+                // Only draw connectors for genuine (srcId, dstId) pairs, each with its own kinds and weight.
+                const link = item?.links?.find(l => l.fromId === srcId);
+                if (!link) continue;
 
                 const dr = dstRow.getBoundingClientRect();
                 if (dr.bottom < scrollRect.top || dr.top > scrollRect.bottom) continue;
@@ -109,36 +110,26 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
                 const cx = (sx + ex) / 2;
                 const d = `M ${x1} ${y1} L ${sx} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${ex} ${y2} L ${x2} ${y2}`;
 
-                const item = dstRow._traceItem || { kinds: [], weight: 1, isBridge: false };
-                const isBridge = Boolean(item.isBridge);
+                const isInvertedFlow = Boolean(item.isInvertedFlow);
                 const isSel = dstRow.classList.contains('selected');
 
-                const depSourceId = isIncoming ? dstId : srcId;
-                const depTargetId = isIncoming ? srcId : dstId;
-                const edgeKey = `${depSourceId}->${depTargetId}:${isBridge}`;
+                const edgeObj = toEdge(srcId, dstId, link, isInvertedFlow, isIncoming);
+                const edgeKey = edgeKeyOf(edgeObj);
                 const isSelectedEdge = state?.selectedEdgeKey === edgeKey;
-
-                const edgeObj = {
-                    dependencySourceId: depSourceId,
-                    dependencyTargetId: depTargetId,
-                    isBridge,
-                    kinds: item.kinds || [],
-                    weight: item.weight || 1
-                };
 
                 const stroke = isSelectedEdge
                     ? '#ea580c'
-                    : (isBridge ? '#7c3aed' : (isSel ? '#2563eb' : '#94a3b8'));
+                    : (isInvertedFlow ? '#7c3aed' : (isSel ? '#2563eb' : '#94a3b8'));
                 const marker = isSelectedEdge
                     ? 'url(#tr-arrow-active)'
-                    : (isBridge ? 'url(#tr-arrow-bridge)' : (isSel ? 'url(#tr-arrow-sel)' : 'url(#tr-arrow)'));
+                    : (isInvertedFlow ? 'url(#tr-arrow-inverted-flow)' : (isSel ? 'url(#tr-arrow-sel)' : 'url(#tr-arrow)'));
 
                 const attrs = {
                     d,
                     fill: 'none',
                     stroke,
                     'stroke-width': isSelectedEdge ? 2.8 : (isSel ? 2.1 : 1.35),
-                    'stroke-dasharray': isBridge ? '4,3' : '',
+                    'stroke-dasharray': isInvertedFlow ? '4,3' : '',
                     opacity: isSelectedEdge || isSel ? 0.95 : 0.72,
                     class: 'trace-edge' + (isSelectedEdge ? ' selected-edge' : '')
                 };
@@ -175,51 +166,69 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
     }
 }
 
+/**
+ * The type-level edge between a selected row (srcId) and a row of the next column (dstId), in real
+ * dependency direction: in Incoming mode the next column holds the consumers.
+ */
+function toEdge(srcId, dstId, link, isInvertedFlow, isIncoming) {
+    return {
+        dependencySourceId: isIncoming ? dstId : srcId,
+        dependencyTargetId: isIncoming ? srcId : dstId,
+        isInvertedFlow,
+        kinds: link.kinds || [],
+        weight: link.weight || 1
+    };
+}
+
+function edgeKeyOf(edge) {
+    return `${edge.dependencySourceId}->${edge.dependencyTargetId}:${edge.isInvertedFlow}`;
+}
+
 function buildStartColumn(t, state, callbacks) {
     const col = document.createElement('div');
     col.className = 'trace-col';
-    col.innerHTML = `<div class="trace-col-header"><span>Hop 0</span><span>1</span></div><div class="trace-col-body"></div>`;
+    col.innerHTML = `<div class="trace-col-header"><span>${escapeHtml(uiText('Hop', 0))}</span><span>1</span></div><div class="trace-col-body"></div>`;
     col.querySelector('.trace-col-body').appendChild(
-        createTraceRow(0, { typeId: t.id, fromIds: [], kinds: [], weight: 0, isBridge: false, isCycle: false }, true, state, callbacks)
+        createTraceRow(0, { typeId: t.id, links: [], kinds: [], weight: 0, isInvertedFlow: false, isCycle: false }, true, state, callbacks)
     );
     return col;
 }
 
 function buildNeighborColumn(colIdx, parentIds, colState, state, callbacks) {
-    const { bridges, normal, utilities } = colState.neighbors;
+    const { invertedFlow, normal, utilities } = colState.neighbors;
     const col = document.createElement('div');
     col.className = 'trace-col';
 
     const parentLabel = parentIds.length === 1
         ? (state.typesById.get(parentIds[0])?.name || '')
-        : `${parentIds.length} types`;
-    const visibleCount = bridges.length + normal.length;
+        : uiCount('Types', parentIds.length);
+    const visibleCount = invertedFlow.length + normal.length;
 
     col.innerHTML = `
         <div class="trace-col-header">
-            <span title="Hop ${colIdx} from ${escapeHtml(parentLabel)}">Hop ${colIdx} · ${escapeHtml(truncate(parentLabel, 18))}</span>
+            <span title="${escapeHtml(uiText('TraceColumnTooltip', colIdx, parentLabel))}">${escapeHtml(uiText('TraceColumnHeader', colIdx, truncate(parentLabel, 18)))}</span>
             <span>${visibleCount}</span>
         </div>
         <div class="trace-col-body"></div>
     `;
     const body = col.querySelector('.trace-col-body');
 
-    if (bridges.length === 0 && normal.length === 0 && utilities.length === 0) {
+    if (invertedFlow.length === 0 && normal.length === 0 && utilities.length === 0) {
         const empty = document.createElement('div');
         empty.className = 'empty-state';
         empty.style.fontSize = '11.5px';
-        empty.textContent = state.strings.noFurtherNeighbors || 'No further dependencies (leaf).';
+        empty.textContent = uiText('NoFurtherNeighbors');
         body.appendChild(empty);
         return col;
     }
 
-    if (bridges.length > 0) {
+    if (invertedFlow.length > 0) {
         const hdr = document.createElement('div');
-        hdr.className = 'trace-group-label bridge-group';
-        hdr.textContent = state.strings.implementationsGroup || '⇢ Implementations';
+        hdr.className = 'trace-group-label inverted-flow-group';
+        hdr.textContent = uiText('ImplementationsGroup');
         body.appendChild(hdr);
 
-        for (const item of bridges) {
+        for (const item of invertedFlow) {
             body.appendChild(createTraceRow(colIdx, item, colState.selectedIds.includes(item.typeId), state, callbacks));
         }
     }
@@ -246,7 +255,7 @@ function buildNeighborColumn(colIdx, parentIds, colState, state, callbacks) {
     if (utilities.length > 0) {
         const btn = document.createElement('button');
         btn.className = 'trace-util-toggle';
-        const lbl = formatString(state.strings.sharedUtilitiesToggle || '{0} shared utilities', utilities.length);
+        const lbl = uiText('SharedUtilitiesToggle', utilities.length);
         btn.innerHTML = `<span>&#8862; ${escapeHtml(lbl)}</span><span>${colState.expandedUtilities ? '▲' : '▼'}</span>`;
         btn.addEventListener('click', () => callbacks.onToggleUtilities(colIdx));
         body.appendChild(btn);
@@ -267,18 +276,18 @@ function createTraceRow(colIdx, item, isSelected, state, callbacks) {
     const row = document.createElement('div');
     row.className = 'trace-row' +
         (isSelected ? ' selected' : '') +
-        (item.isBridge ? ' is-bridge' : '');
+        (item.isInvertedFlow ? ' is-inverted-flow' : '');
     row.dataset.typeId = t.id;
     row._traceItem = item;
 
-    const kindText = formatKindsBadge(item.kinds, item.isBridge);
-    const relTitle = item.isBridge
-        ? 'Implements (Flow) — click to inspect relationships in Info panel'
-        : `${(item.kinds || []).join(', ')} (${item.weight}) — click to inspect relationships in Info panel`;
-    const relTag = item.isBridge
-        ? `<span class="rel-tag bridge clickable" title="${escapeHtml(relTitle)}">${escapeHtml(kindText)}</span>`
+    const kindText = formatKindsBadge(item.kinds, item.isInvertedFlow);
+    const relTitle = item.isInvertedFlow
+        ? uiText('TraceInvertedFlowBadgeTooltip')
+        : uiText('TraceBadgeTooltip', (item.kinds || []).join(', '), item.weight);
+    const relTag = item.isInvertedFlow
+        ? `<span class="rel-tag inverted-flow clickable" title="${escapeHtml(relTitle)}">${escapeHtml(kindText)}</span>`
         : (kindText ? `<span class="rel-tag clickable" title="${escapeHtml(relTitle)}">${escapeHtml(kindText)}${item.weight > 1 ? ' ×' + item.weight : ''}</span>` : '');
-    const cycTag = item.isCycle ? '<span class="rel-tag cycle" title="Already visited earlier in trail (cycle)">⟳</span>' : '';
+    const cycTag = item.isCycle ? `<span class="rel-tag cycle" title="${escapeHtml(uiText('TraceCycleTooltip'))}">⟳</span>` : '';
 
     row.innerHTML = `
         ${iconImgHtml(state.icons, t.elementType)}
@@ -289,23 +298,19 @@ function createTraceRow(colIdx, item, isSelected, state, callbacks) {
         <div class="trace-row-meta">${cycTag}${relTag}</div>
     `;
 
-    // Clicking the relationship badge inspects the bundled relationships in the right Info Panel!
+    // Clicking the relationship badge inspects the bundled relationships in the right Info Panel.
+    // The badge sums up every edge into this row, so all of them (one per selected source) are sent.
     const badgeEl = row.querySelector('.rel-tag.clickable');
-    if (badgeEl && colIdx > 0 && item.fromIds && item.fromIds.length > 0) {
+    if (badgeEl && colIdx > 0 && item.links && item.links.length > 0) {
         badgeEl.addEventListener('click', (ev) => {
             ev.stopPropagation();
             const isIncoming = state.direction === 'incoming';
-            const parentId = item.fromIds[0];
-            const depSourceId = isIncoming ? t.id : parentId;
-            const depTargetId = isIncoming ? parentId : t.id;
-            const edgeKey = `${depSourceId}->${depTargetId}:${Boolean(item.isBridge)}`;
-            callbacks.onClickEdge?.({
-                dependencySourceId: depSourceId,
-                dependencyTargetId: depTargetId,
-                isBridge: Boolean(item.isBridge),
-                kinds: item.kinds || [],
-                weight: item.weight || 1
-            }, edgeKey);
+            const isInvertedFlow = Boolean(item.isInvertedFlow);
+            const parts = item.links.map(link => toEdge(link.fromId, t.id, link, isInvertedFlow, isIncoming));
+            const edge = parts.length === 1
+                ? parts[0]
+                : { ...parts[0], kinds: item.kinds || [], weight: item.weight || 1, parts };
+            callbacks.onClickEdge?.(edge, edgeKeyOf(parts[0]));
         });
     }
 

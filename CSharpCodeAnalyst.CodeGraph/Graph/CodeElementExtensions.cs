@@ -23,6 +23,21 @@ public static class CodeElementExtensions
             CodeElementType.Delegate;
     }
 
+    /// <summary>
+    ///     The type that contains the element; a type maps to itself. Null when the element sits above
+    ///     the type level (namespace, assembly) or is null itself.
+    /// </summary>
+    public static CodeElement? ContainingTypeOrSelf(this CodeElement? element)
+    {
+        var current = element;
+        while (current is not null && !current.IsType())
+        {
+            current = current.Parent;
+        }
+
+        return current;
+    }
+
     public static CodeElement? AssemblyOf(this CodeElement element)
     {
         var current = element;

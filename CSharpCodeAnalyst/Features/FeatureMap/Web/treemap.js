@@ -33,7 +33,7 @@ export function renderTreemapView(svg, stage, state, callbacks) {
         <marker id="path-arrow-incoming" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
             <path d="M 0 1 L 9 5 L 0 9 L 2.2 5 z" fill="#047857" />
         </marker>
-        <marker id="path-arrow-bridge" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <marker id="path-arrow-inverted-flow" viewBox="0 0 10 10" refX="7.5" refY="5" markerWidth="7" markerHeight="7" orient="auto">
             <path d="M 0 1 L 9 5 L 0 9 L 2.2 5 z" fill="#7c3aed" />
         </marker>
     `;
@@ -186,9 +186,9 @@ export function renderTreemapPathOverlay(svg, state) {
         const ey = p2.cy - (edy / eLen) * trimEnd;
 
         const d = `M ${sx} ${sy} Q ${mx} ${my} ${ex} ${ey}`;
-        const stroke = edge.isBridge ? '#7c3aed' : (isIncoming ? '#047857' : '#ea580c');
-        const marker = edge.isBridge
-            ? 'url(#path-arrow-bridge)'
+        const stroke = edge.isInvertedFlow ? '#7c3aed' : (isIncoming ? '#047857' : '#ea580c');
+        const marker = edge.isInvertedFlow
+            ? 'url(#path-arrow-inverted-flow)'
             : (isIncoming ? 'url(#path-arrow-incoming)' : 'url(#path-arrow-normal)');
 
         overlay.appendChild(svgEl('path', {
@@ -198,7 +198,7 @@ export function renderTreemapPathOverlay(svg, state) {
             d, fill: 'none',
             stroke,
             'stroke-width': 2.4,
-            'stroke-dasharray': edge.isBridge ? '5,3' : '',
+            'stroke-dasharray': edge.isInvertedFlow ? '5,3' : '',
             'stroke-linecap': 'round',
             'marker-end': marker
         }));

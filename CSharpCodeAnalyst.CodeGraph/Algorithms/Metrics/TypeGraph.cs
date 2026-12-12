@@ -55,7 +55,7 @@ public sealed class TypeGraph
             .Select(n => n.Id)
             .ToHashSet();
 
-        return FromEdges(vertices, LiftedTypeEdges(graph));
+        return FromEdges(vertices, LiftDependencies(graph).Select(lifted => (lifted.SourceTypeId, lifted.TargetTypeId)));
     }
 
     /// <summary>
@@ -74,8 +74,17 @@ public sealed class TypeGraph
         return FromEdges(vertexSet, FlattenAdjacency(outgoing));
     }
 
-    private static IEnumerable<(string Source, string Target)> LiftedTypeEdges(Graph.CodeGraph graph)
+    /// <summary>
+    ///     The lifting step on its own: every dependency relationship of the graph together with the
+    ///     types that contain its source and target. Relationships whose endpoints sit above the type
+    ///     level are skipped; self edges and external types are <b>not</b> filtered here, so callers that
+    ///     need more than the deduplicated adjacency (edge weights, relationship kinds, the underlying
+    ///     relationships) share the exact same lifting as <see cref="Build" />.
+    /// </summary>
+    public static IEnumerable<(string SourceTypeId, string TargetTypeId, Relationship Relationship)> LiftDependencies(Graph.CodeGraph graph)
     {
+        ArgumentNullException.ThrowIfNull(graph);
+
         foreach (var relationship in graph.GetAllRelationships())
         {
             if (!relationship.Type.IsDependency())
@@ -83,15 +92,14 @@ public sealed class TypeGraph
                 continue;
             }
 
-            var source = ContainingType(graph, relationship.SourceId);
-            var target = ContainingType(graph, relationship.TargetId);
+            var source = graph.TryGetCodeElement(relationship.SourceId).ContainingTypeOrSelf();
+            var target = graph.TryGetCodeElement(relationship.TargetId).ContainingTypeOrSelf();
             if (source is null || target is null)
             {
                 continue;
             }
 
-            // Endpoints outside the vertex set (external types) and self edges are filtered in FromEdges.
-            yield return (source.Id, target.Id);
+            yield return (source.Id, target.Id, relationship);
         }
     }
 
@@ -134,20 +142,5 @@ public sealed class TypeGraph
         }
 
         return new TypeGraph(vertices, outgoing, incoming, edgeCount);
-    }
-
-    /// <summary>
-    ///     Returns the type that contains the given element (a type element maps to itself), or null if
-    ///     the element sits above the type level (namespace, assembly).
-    /// </summary>
-    private static CodeElement? ContainingType(Graph.CodeGraph graph, string elementId)
-    {
-        var current = graph.TryGetCodeElement(elementId);
-        while (current is not null && !current.IsType())
-        {
-            current = current.Parent;
-        }
-
-        return current;
     }
 }

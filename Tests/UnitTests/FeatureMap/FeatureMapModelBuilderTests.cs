@@ -27,9 +27,8 @@ public class FeatureMapModelBuilderTests
         var model = FeatureMapModelBuilder.Build(_graph);
 
         Assert.That(model.Types, Is.Empty);
-        Assert.That(model.Edges, Is.Empty);
-        Assert.That(model.InterfaceBridges, Is.Empty);
         Assert.That(model.HasLocMetrics, Is.False);
+        Assert.That(model.DefaultUtilityFanInThreshold, Is.EqualTo(int.MaxValue));
     }
 
     [Test]
@@ -48,16 +47,17 @@ public class FeatureMapModelBuilderTests
         Rel(aM1, aM2, RelationshipType.Calls); // self edge -> ignored
         Rel(aM2, bM1, RelationshipType.Handles); // non-dependency -> ignored
 
-        var model = FeatureMapModelBuilder.Build(_graph);
+        var engine = FeatureMapModelBuilder.BuildEngine(_graph);
+        var model = engine.Model;
 
         Assert.That(model.Types, Has.Count.EqualTo(2));
-        Assert.That(model.Edges, Has.Count.EqualTo(1));
+        Assert.That(engine.GetEdgeRelationships(a.Id, b.Id, isInvertedFlow: false, showFlow: false), Has.Count.EqualTo(2));
 
-        var edge = model.Edges[0];
-        Assert.That(edge.SourceId, Is.EqualTo(a.Id));
-        Assert.That(edge.TargetId, Is.EqualTo(b.Id));
+        var neighbors = engine.GetTraceNeighbors([a.Id], new FeatureMapQuery(a.Id, ShowFlow: false));
+        var edge = neighbors.Normal.Single();
+        Assert.That(edge.TypeId, Is.EqualTo(b.Id));
         Assert.That(edge.Weight, Is.EqualTo(2));
-        Assert.That(edge.Kinds, Is.EquivalentTo(new[] { "Calls", "Uses" }));
+        Assert.That(edge.Kinds, Is.EqualTo(new[] { "Calls", "Uses" }), "Most informative kind first");
 
         var vmInfo = model.Types.Single(t => t.Id == a.Id);
         var svcInfo = model.Types.Single(t => t.Id == b.Id);
@@ -69,7 +69,7 @@ public class FeatureMapModelBuilderTests
     }
 
     [Test]
-    public void Build_ExtractsInterfaceBridges_FromTypeAndMemberImplements()
+    public void Flow_InvertsTypeAndMemberImplementsIntoInvertedFlowEdges()
     {
         var asm = _graph.CreateAssembly("App");
         var ns = _graph.CreateNamespace("Services", asm);
@@ -82,11 +82,11 @@ public class FeatureMapModelBuilderTests
         Rel(impl1, iface, RelationshipType.Implements);
         Rel(impl2Method, ifaceMethod, RelationshipType.Implements);
 
-        var model = FeatureMapModelBuilder.Build(_graph);
+        var engine = FeatureMapModelBuilder.BuildEngine(_graph);
+        var neighbors = engine.GetTraceNeighbors([iface.Id], new FeatureMapQuery(iface.Id, ShowFlow: true));
 
-        Assert.That(model.InterfaceBridges, Has.Count.EqualTo(2));
-        Assert.That(model.InterfaceBridges, Contains.Item(new FeatureMapBridge(iface.Id, impl1.Id)));
-        Assert.That(model.InterfaceBridges, Contains.Item(new FeatureMapBridge(iface.Id, impl2.Id)));
+        Assert.That(neighbors.InvertedFlow.Select(b => b.TypeId), Is.EquivalentTo(new[] { impl1.Id, impl2.Id }));
+        Assert.That(neighbors.Normal, Is.Empty);
     }
 
     [Test]
@@ -107,7 +107,7 @@ public class FeatureMapModelBuilderTests
 
         Assert.That(model.Types, Has.Count.EqualTo(1));
         Assert.That(model.Types[0].Id, Is.EqualTo(internalClass.Id));
-        Assert.That(model.Edges, Is.Empty);
+        Assert.That(model.Types[0].FanOut, Is.EqualTo(0));
     }
 
     [Test]

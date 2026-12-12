@@ -1,4 +1,4 @@
-import { svgEl, truncate, formatString, reconstructShortestPath } from './utils.js';
+import { svgEl, truncate, reconstructShortestPath, uiText, uiCount } from './utils.js';
 
 const MAX_CARDS_PER_CELL = 7;
 
@@ -35,7 +35,7 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
 
         let lane = lanesMap.get(laneId);
         if (!lane) {
-            lane = { id: laneId, name: laneName, minHop: hop, hopSum: 0, count: 0, byHop: new Map() };
+            lane = { id: laneId, name: laneName, assemblyId: t.assemblyId, minHop: hop, hopSum: 0, count: 0, byHop: new Map() };
             lanesMap.set(laneId, lane);
         }
         if (hop < lane.minHop) lane.minHop = hop;
@@ -141,7 +141,7 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
         <marker id="sub-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
             <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#64748b" />
         </marker>
-        <marker id="sub-arrow-bridge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+        <marker id="sub-arrow-inverted-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
             <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed" />
         </marker>
         <marker id="sub-arrow-back" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
@@ -162,7 +162,7 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
     bgLayer.appendChild(svgEl('line', { x1: 0, y1: headerH, x2: totalW, y2: headerH, stroke: '#cbd5e1', 'stroke-width': 1 }));
 
     const lblMod = svgEl('text', { x: 12, y: 20, fill: '#475569', 'font-size': 10.5, 'font-weight': '700' });
-    lblMod.textContent = state.laneBy === 'namespace' ? 'MODULE (NAMESPACE)' : 'MODULE (ASSEMBLY)';
+    lblMod.textContent = uiText(state.laneBy === 'namespace' ? 'SubwayLaneHeaderNamespace' : 'SubwayLaneHeaderAssembly');
     bgLayer.appendChild(lblMod);
 
     for (let h = 0; h <= maxHopFound; h++) {
@@ -176,8 +176,7 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
             fill: '#334155',
             'font-size': 10.5, 'font-weight': '700'
         });
-        const dirTag = state.direction === 'incoming' ? ' (← uses)' : '';
-        colTitle.textContent = h === 0 ? 'HOP 0' : `HOP ${h}${dirTag}`;
+        colTitle.textContent = uiText(h > 0 && state.direction === 'incoming' ? 'SubwayHopColumnIncoming' : 'SubwayHopColumn', h);
         bgLayer.appendChild(colTitle);
     }
 
@@ -185,11 +184,11 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
     laneGeom.forEach(({ lane, y, h }, idx) => {
         bgLayer.appendChild(svgEl('rect', { x: 0, y, width: totalW, height: h, fill: idx % 2 === 0 ? '#ffffff' : '#f8fafc' }));
         bgLayer.appendChild(svgEl('line', { x1: 0, y1: y + h, x2: totalW, y2: y + h, stroke: '#e2e8f0', 'stroke-width': 1 }));
-        bgLayer.appendChild(svgEl('rect', { x: 0, y: y + 1, width: 4, height: h - 2, fill: state.assemblyColor.get(lane.id) || '#cbd5e1' }));
+        bgLayer.appendChild(svgEl('rect', { x: 0, y: y + 1, width: 4, height: h - 2, fill: state.assemblyColor.get(lane.assemblyId) || '#cbd5e1' }));
 
         const laneHit = svgEl('g', { style: 'cursor: default' });
         const titleEl = svgEl('title');
-        titleEl.textContent = `${lane.name} (${lane.count} ${lane.count === 1 ? 'type' : 'types'})`;
+        titleEl.textContent = `${lane.name} (${uiCount('Types', lane.count)})`;
         laneHit.appendChild(titleEl);
         laneHit.appendChild(svgEl('rect', { x: 4, y, width: laneLabelW - 8, height: h, fill: 'transparent' }));
 
@@ -198,7 +197,7 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
         laneHit.appendChild(label);
 
         const sub = svgEl('text', { x: 12, y: y + 36, fill: '#64748b', 'font-size': 10 });
-        sub.textContent = `${lane.count} ${lane.count === 1 ? 'type' : 'types'}`;
+        sub.textContent = uiCount('Types', lane.count);
         laneHit.appendChild(sub);
 
         laneHit.addEventListener('mouseenter', () => callbacks.onHoverLane?.(
@@ -220,19 +219,19 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
         const tPos = stationPos.get(e.toId);
         if (!sPos || !tPos) continue;
 
-        const d = buildEdgePath(e, sPos, tPos, sameHopSlot++);
+        const d = buildEdgePath(e, sPos, tPos, e.category === 'sameHop' ? sameHopSlot++ : 0);
         const isBack = e.category === 'backward';
         const isSame = e.category === 'sameHop';
-        const stroke = isBack ? '#dc2626' : (e.isBridge ? '#7c3aed' : (isSame ? '#64748b' : '#94a3b8'));
-        const marker = isBack ? 'url(#sub-arrow-back)' : (e.isBridge ? 'url(#sub-arrow-bridge)' : 'url(#sub-arrow)');
-        const edgeKey = `${e.dependencySourceId}->${e.dependencyTargetId}:${e.isBridge}`;
+        const stroke = isBack ? '#dc2626' : (e.isInvertedFlow ? '#7c3aed' : (isSame ? '#64748b' : '#94a3b8'));
+        const marker = isBack ? 'url(#sub-arrow-back)' : (e.isInvertedFlow ? 'url(#sub-arrow-inverted-flow)' : 'url(#sub-arrow)');
+        const edgeKey = `${e.dependencySourceId}->${e.dependencyTargetId}:${e.isInvertedFlow}`;
         const isSelectedEdge = state.selectedEdgeKey === edgeKey;
 
         const attrs = {
             d,
             stroke,
-            'stroke-width': e.isBridge ? 1.6 : 1.35,
-            'stroke-dasharray': e.isBridge ? '5,3' : (isBack || isSame ? '3,3' : ''),
+            'stroke-width': e.isInvertedFlow ? 1.6 : 1.35,
+            'stroke-dasharray': e.isInvertedFlow ? '5,3' : (isBack || isSame ? '3,3' : ''),
             opacity: isBack ? 0.6 : (isSame ? 0.55 : 0.7),
             class: 'subway-edge' + (isSelectedEdge ? ' selected-edge' : ''),
             'data-from': e.fromId,
@@ -343,7 +342,7 @@ export function renderSubwayView(svg, scrollContainer, state, callbacks) {
             x: pill.x + pill.w / 2, y: pill.y + 14.5,
             'text-anchor': 'middle', fill: '#2563eb', 'font-size': 10.5, 'font-weight': '600'
         });
-        txt.textContent = formatString(state.strings.moreTypesInCell || '+ {0} more', pill.moreCount);
+        txt.textContent = uiText('MoreTypesInCell', pill.moreCount);
         g.appendChild(txt);
         g.addEventListener('click', () => {
             state.expandedCells.add(pill.cellKey);

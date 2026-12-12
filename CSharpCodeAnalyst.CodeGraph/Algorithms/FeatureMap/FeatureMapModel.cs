@@ -10,22 +10,27 @@ public enum FeatureMapDirection
     Incoming
 }
 
+/// <summary>How a Subway edge relates the hop distances of its two stations.</summary>
+public enum FeatureMapEdgeCategory
+{
+    /// <summary>Strictly increasing hop: <c>hop(from) &lt; hop(to)</c>.</summary>
+    Forward,
+
+    /// <summary>Peer dependency within the same hop column: <c>hop(from) == hop(to)</c>.</summary>
+    SameHop,
+
+    /// <summary>Backward / cycle edge: <c>hop(from) &gt; hop(to)</c>.</summary>
+    Backward
+}
+
 /// <summary>
 ///     UI-free, type-level projection of a <see cref="Graph.CodeGraph" /> tailored for interactive
 ///     feature exploration (Treemap Spotlight, 2D Swimlane Subway Map, and Expanding Trace Columns).
+///     The edges themselves live in <see cref="FeatureMapEngine" />, which owns all traversal.
 /// </summary>
 public sealed class FeatureMapModel
 {
     public required IReadOnlyList<FeatureMapType> Types { get; init; }
-
-    public required IReadOnlyList<FeatureMapEdge> Edges { get; init; }
-
-    /// <summary>
-    ///     Directed bridge links from an interface to each internal type that implements it
-    ///     (<c>IService ⇢ ServiceImpl</c>). Kept separate from compile-time dependency edges so the
-    ///     UI can toggle interface-to-implementation traversal on or off live.
-    /// </summary>
-    public required IReadOnlyList<FeatureMapBridge> InterfaceBridges { get; init; }
 
     /// <summary>
     ///     Recommended fan-in threshold at or above which a type is treated as shared utility noise
@@ -47,7 +52,6 @@ public sealed record FeatureMapType(
     string Name,
     string FullName,
     string ElementType,
-    string ColorHex,
     string AssemblyId,
     string AssemblyName,
     string NamespaceId,
@@ -58,18 +62,6 @@ public sealed record FeatureMapType(
     int FanOut,
     bool IsUtility,
     bool HasSourceLocation);
-
-/// <summary>Deduplicated type-level dependency edge (consumer -> provider).</summary>
-public sealed record FeatureMapEdge(
-    string SourceId,
-    string TargetId,
-    int Weight,
-    IReadOnlyList<string> Kinds);
-
-/// <summary>Synthetic bridge edge from an interface to an implementing type.</summary>
-public sealed record FeatureMapBridge(
-    string InterfaceId,
-    string ImplementationId);
 
 /// <summary>Parameters that define the current Feature Map spotlight traversal.</summary>
 public sealed record FeatureMapQuery(
@@ -82,27 +74,34 @@ public sealed record FeatureMapQuery(
     IReadOnlySet<string>? MutedTypeIds = null);
 
 /// <summary>One hop along a shortest path discovered by the spotlight BFS.</summary>
+/// <param name="IsInvertedFlow">See <see cref="FeatureMapSubwayEdge.IsInvertedFlow" />.</param>
 public sealed record FeatureMapPathStep(
     string FromId,
     string ToId,
-    bool IsBridge,
+    bool IsInvertedFlow,
     IReadOnlyList<string> Kinds,
     int Weight,
-    string Direction);
+    FeatureMapDirection Direction);
 
 /// <summary>
 ///     Edge rendered in the 2D Subway view between two reached stations, already classified by
 ///     hop progression and carrying the real compile-time dependency arrow direction.
 /// </summary>
+/// <param name="IsInvertedFlow">
+///     The edge is drawn against its dependency direction to show the data flow: in the Flow projection
+///     <c>Impl → Interface</c> (<see cref="Graph.RelationshipType.Implements" />) becomes
+///     <c>Interface ⇢ Impl</c>. <see cref="DependencySourceId" /> is then the interface. Never set in the
+///     static projection.
+/// </param>
 public sealed record FeatureMapSubwayEdge(
     string FromId,
     string ToId,
     string DependencySourceId,
     string DependencyTargetId,
-    bool IsBridge,
+    bool IsInvertedFlow,
     IReadOnlyList<string> Kinds,
     int Weight,
-    string Category,
+    FeatureMapEdgeCategory Category,
     bool ArrowPointsToFrom);
 
 /// <summary>A high-fan-in utility type directly touched by the active spotlight.</summary>
@@ -111,15 +110,14 @@ public sealed record FeatureMapUtilityHit(
     string Name,
     string FullName,
     string ElementType,
-    int FanIn,
-    int TouchedByCount);
+    int FanIn);
 
 /// <summary>Computed result of a <see cref="FeatureMapQuery" />, ready for UI rendering.</summary>
 public sealed class FeatureMapSpotlight
 {
     public required string StartTypeId { get; init; }
 
-    public required string Direction { get; init; }
+    public required FeatureMapDirection Direction { get; init; }
 
     public required IReadOnlyDictionary<string, int> PrimaryDistances { get; init; }
 
@@ -134,19 +132,37 @@ public sealed class FeatureMapSpotlight
     public required IReadOnlyList<FeatureMapSubwayEdge> SubwayEdges { get; init; }
 }
 
+/// <summary>
+///     The single edge between one selected type of the previous column and a trace item, so a
+///     connector line shows its own relationship kinds and weight even when several source types
+///     are selected (Ctrl+Click).
+/// </summary>
+public sealed record FeatureMapTraceLink(
+    string FromId,
+    IReadOnlyList<string> Kinds,
+    int Weight);
+
 /// <summary>One row inside an Expanding Trace Column.</summary>
+/// <param name="Links">One entry per selected source type that reaches this row, ordered by source id.</param>
+/// <param name="Kinds">Union of the kinds over all <paramref name="Links" /> (row badge).</param>
+/// <param name="Weight">Sum of the weights over all <paramref name="Links" /> (row badge).</param>
+/// <param name="IsInvertedFlow">See <see cref="FeatureMapSubwayEdge.IsInvertedFlow" />.</param>
+/// <param name="IsCycle">The type was already selected in an earlier column of the trail.</param>
 public sealed record FeatureMapTraceItem(
     string TypeId,
-    IReadOnlyList<string> FromIds,
+    IReadOnlyList<FeatureMapTraceLink> Links,
     IReadOnlyList<string> Kinds,
     int Weight,
-    bool IsBridge,
+    bool IsInvertedFlow,
     bool IsCycle);
 
-/// <summary>Neighbor groups for the next Expanding Trace Column.</summary>
+/// <summary>
+///     Neighbor groups for the next Expanding Trace Column. <see cref="InvertedFlow" /> holds the types
+///     reached over an inverted <c>Implements</c> edge (the implementations of an interface in Outgoing mode).
+/// </summary>
 public sealed class FeatureMapTraceNeighbors
 {
-    public required IReadOnlyList<FeatureMapTraceItem> Bridges { get; init; }
+    public required IReadOnlyList<FeatureMapTraceItem> InvertedFlow { get; init; }
 
     public required IReadOnlyList<FeatureMapTraceItem> Normal { get; init; }
 

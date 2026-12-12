@@ -1,7 +1,5 @@
-﻿using System.Collections;
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -12,7 +10,6 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using CSharpCodeAnalyst.AnalyzerSdk.DynamicDataGrid.Contracts.TabularData;
 using CSharpCodeAnalyst.Resources;
-using CSharpCodeAnalyst.Shared.DynamicDataGrid.Contracts.Attributes;
 
 namespace CSharpCodeAnalyst.Shared.DynamicDataGrid;
 
@@ -24,14 +21,6 @@ public partial class DynamicDataGrid
             typeof(Table),
             typeof(DynamicDataGrid),
             new PropertyMetadata(null, OnTableDataChanged));
-
-    public static readonly DependencyProperty SelfDescribingDataProperty =
-        DependencyProperty.Register(
-            nameof(SelfDescribingData),
-            typeof(IEnumerable),
-            typeof(DynamicDataGrid),
-            new PropertyMetadata(null, OnSelfDescribingDataChanged));
-
 
     private readonly DispatcherTimer _searchTimer;
 
@@ -48,12 +37,6 @@ public partial class DynamicDataGrid
         };
 
         ShowEmptyState(true);
-    }
-
-    public IEnumerable? SelfDescribingData
-    {
-        get => (IEnumerable)GetValue(SelfDescribingDataProperty);
-        set => SetValue(SelfDescribingDataProperty, value);
     }
 
     public Table? TableData
@@ -84,52 +67,6 @@ public partial class DynamicDataGrid
         if (d is DynamicDataGrid control)
         {
             control.RebuildDataGridFromTable();
-        }
-    }
-
-    private static void OnSelfDescribingDataChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-    {
-        if (d is not DynamicDataGrid control)
-        {
-            return;
-        }
-
-        var data = e.NewValue as IEnumerable;
-        control.RebuildDataGridFromSelfDescribingData(data);
-    }
-
-    private void RebuildDataGridFromSelfDescribingData(IEnumerable? data)
-    {
-        try
-        {
-            ClearColumns();
-
-            // Search is a TableData feature only.
-            SearchBox.Visibility = Visibility.Collapsed;
-            _searchTimer.Stop();
-
-            var items = data?.OfType<object>().ToArray();
-            if (items is null || items.Length == 0)
-            {
-                ShowEmptyState(true);
-                return;
-            }
-
-            if (!GenerateColumnsFromAttributes(items))
-            {
-                ShowEmptyState(true);
-                return;
-            }
-
-            // Bind data
-            MainDataGrid.ItemsSource = items;
-
-            ShowEmptyState(!items.Any());
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"Error rebuilding DataGrid: {ex.Message}");
-            ShowEmptyState(true, Strings.DynamicGrid_LoadError);
         }
     }
 
@@ -612,55 +549,6 @@ public partial class DynamicDataGrid
         MainDataGrid.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
     }
 
-
-    private bool GenerateColumnsFromAttributes(object[] items)
-    {
-        var properties = items[0].GetType().GetProperties();
-
-        foreach (var prop in properties)
-        {
-            var ignoreAttr = prop.GetCustomAttribute<IgnoreColumnAttribute>();
-            if (ignoreAttr != null)
-            {
-                continue;
-            }
-
-            var displayAttr = prop.GetCustomAttribute<DisplayColumnAttribute>();
-
-            var column = new DataGridTextColumn
-            {
-                Header = displayAttr?.Header ?? prop.Name,
-
-                // We could use this to format the output
-                //Binding = new Binding(prop.Name)
-                //{
-                //    StringFormat = displayAttr?.Format
-                //},
-
-                Binding = new Binding(prop.Name),
-                Width = new DataGridLength(1, DataGridLengthUnitType.Auto),
-            };
-            
-            var style = new Style(typeof(TextBlock));
-            style.Setters.Add(new Setter(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Top));
-            column.ElementStyle = style;
-
-            // Special formatting for certain types
-            if (prop.PropertyType == typeof(DateTime))
-            {
-                column.Binding.StringFormat = "yyyy-MM-dd";
-            }
-            else if (prop.PropertyType == typeof(decimal))
-            {
-                column.Binding.StringFormat = "C2";
-            }
-
-            MainDataGrid.Columns.Add(column);
-        }
-
-        // Column created?
-        return MainDataGrid.Columns.Count > 0;
-    }
 
     /// <summary>
     ///     Event handler for LoadingRow

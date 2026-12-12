@@ -1,4 +1,4 @@
-using CSharpCodeAnalyst.CodeGraph.Colors;
+using CSharpCodeAnalyst.CodeGraph.Algorithms.Metrics;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.CodeGraph.Metrics;
 
@@ -8,10 +8,10 @@ namespace CSharpCodeAnalyst.CodeGraph.Algorithms.FeatureMap;
 ///     Builds a <see cref="FeatureMapModel" /> (and <see cref="FeatureMapEngine" />) from a
 ///     <see cref="Graph.CodeGraph" /> and optional <see cref="MetricStore" />.
 ///     <para>
-///         Follows the same type-lifting semantics as <see cref="Metrics.TypeGraph" />: only internal
-///         types are included, fine-grained member relationships are lifted to their containing types,
-///         self-edges and non-dependency relationships are dropped, and parallel edges are aggregated
-///         with their count and prioritized relationship kinds.
+///         Uses the type lifting of <see cref="TypeGraph.LiftDependencies" />: only internal types are
+///         included, fine-grained member relationships are lifted to their containing types, and
+///         self-edges and non-dependency relationships are dropped. Unlike <see cref="TypeGraph" />, the
+///         underlying relationships of each type pair are kept for weights, kinds and edge inspection.
 ///     </para>
 /// </summary>
 public static class FeatureMapModelBuilder
@@ -34,83 +34,34 @@ public static class FeatureMapModelBuilder
             .OrderBy(n => n.FullName, StringComparer.OrdinalIgnoreCase)
             .ToList();
 
-        if (internalTypes.Count == 0)
-        {
-            var emptyModel = new FeatureMapModel
-            {
-                Types = [],
-                Edges = [],
-                InterfaceBridges = [],
-                DefaultUtilityFanInThreshold = int.MaxValue,
-                HasLocMetrics = false
-            };
-            return new FeatureMapEngine(emptyModel, new Dictionary<(string, string), List<Relationship>>());
-        }
-
         var typeIds = internalTypes.Select(t => t.Id).ToHashSet();
 
-        // Aggregate fine-grained dependency relationships onto (sourceType -> targetType) pairs,
-        // keep the underlying relationships for edge inspection, and collect interface bridges.
-        var edgeAccumulators = new Dictionary<(string Source, string Target), EdgeAccumulator>();
+        // Same lifting as TypeGraph, but keep the underlying relationships per (sourceType -> targetType)
+        // pair: the engine derives weights and kinds from them and shows them on edge inspection.
         var rawRelationships = new Dictionary<(string Source, string Target), List<Relationship>>();
-        var bridgeSet = new HashSet<(string InterfaceId, string ImplementationId)>();
-
-        foreach (var relationship in graph.GetAllRelationships())
+        foreach (var (sourceTypeId, targetTypeId, relationship) in TypeGraph.LiftDependencies(graph))
         {
-            if (!relationship.Type.IsDependency())
+            if (sourceTypeId == targetTypeId || !typeIds.Contains(sourceTypeId) || !typeIds.Contains(targetTypeId))
             {
                 continue;
             }
 
-            var sourceType = FindContainingType(graph, relationship.SourceId);
-            var targetType = FindContainingType(graph, relationship.TargetId);
-            if (sourceType is null || targetType is null || sourceType.Id == targetType.Id)
+            var key = (sourceTypeId, targetTypeId);
+            if (!rawRelationships.TryGetValue(key, out var list))
             {
-                continue;
+                list = [];
+                rawRelationships[key] = list;
             }
 
-            if (!typeIds.Contains(sourceType.Id) || !typeIds.Contains(targetType.Id))
-            {
-                continue;
-            }
-
-            var key = (sourceType.Id, targetType.Id);
-            if (!edgeAccumulators.TryGetValue(key, out var acc))
-            {
-                acc = new EdgeAccumulator();
-                edgeAccumulators[key] = acc;
-                rawRelationships[key] = [];
-            }
-
-            acc.Weight++;
-            acc.Kinds.Add(relationship.Type);
-            rawRelationships[key].Add(relationship);
-
-            if (relationship.Type == RelationshipType.Implements &&
-                targetType.ElementType == CodeElementType.Interface)
-            {
-                bridgeSet.Add((targetType.Id, sourceType.Id));
-            }
+            list.Add(relationship);
         }
 
         var fanIn = typeIds.ToDictionary(id => id, _ => 0);
         var fanOut = typeIds.ToDictionary(id => id, _ => 0);
-
-        var edges = new List<FeatureMapEdge>(edgeAccumulators.Count);
-        foreach (var ((sourceId, targetId), acc) in edgeAccumulators
-                     .OrderBy(kv => kv.Key.Source, StringComparer.Ordinal)
-                     .ThenBy(kv => kv.Key.Target, StringComparer.Ordinal))
+        foreach (var (sourceId, targetId) in rawRelationships.Keys)
         {
             fanOut[sourceId]++;
             fanIn[targetId]++;
-
-            var kinds = acc.Kinds
-                .OrderBy(GetRelationshipPriority)
-                .ThenBy(k => k.ToString(), StringComparer.Ordinal)
-                .Select(k => k.ToString())
-                .ToList();
-
-            edges.Add(new FeatureMapEdge(sourceId, targetId, acc.Weight, kinds));
         }
 
         var utilityThreshold = ComputeUtilityThreshold(fanIn.Values);
@@ -130,9 +81,8 @@ public static class FeatureMapModelBuilder
             var assemblyId = assembly?.Id ?? "__default_assembly__";
             var assemblyName = assembly?.Name ?? "(Default)";
             var namespaceId = ns?.Id ?? $"{assemblyId}::__global__";
-            var namespaceName = FormatNamespaceName(ns, assemblyName);
+            var namespaceName = FormatNamespaceName(ns);
             var fullName = FormatCleanFullName(type, assemblyName);
-            var colorHex = $"#{ColorDefinitions.GetRbgOf(type.ElementType):X6}";
 
             var typeFanIn = fanIn[type.Id];
             var typeFanOut = fanOut[type.Id];
@@ -142,7 +92,6 @@ public static class FeatureMapModelBuilder
                 Name: type.Name,
                 FullName: fullName,
                 ElementType: type.ElementType.ToString(),
-                ColorHex: colorHex,
                 AssemblyId: assemblyId,
                 AssemblyName: assemblyName,
                 NamespaceId: namespaceId,
@@ -155,17 +104,9 @@ public static class FeatureMapModelBuilder
                 HasSourceLocation: type.SourceLocations.Count > 0));
         }
 
-        var bridges = bridgeSet
-            .OrderBy(b => b.InterfaceId, StringComparer.Ordinal)
-            .ThenBy(b => b.ImplementationId, StringComparer.Ordinal)
-            .Select(b => new FeatureMapBridge(b.InterfaceId, b.ImplementationId))
-            .ToList();
-
         var model = new FeatureMapModel
         {
             Types = types,
-            Edges = edges,
-            InterfaceBridges = bridges,
             DefaultUtilityFanInThreshold = utilityThreshold,
             HasLocMetrics = hasAnyLoc
         };
@@ -180,7 +121,7 @@ public static class FeatureMapModelBuilder
     public static string? ResolveContainingInternalTypeId(Graph.CodeGraph graph, string elementId)
     {
         ArgumentNullException.ThrowIfNull(graph);
-        var type = FindContainingType(graph, elementId);
+        var type = graph.TryGetCodeElement(elementId).ContainingTypeOrSelf();
         return type is { IsExternal: false } ? type.Id : null;
     }
 
@@ -250,17 +191,6 @@ public static class FeatureMapModelBuilder
         return sortedAscending.Count - lo;
     }
 
-    private static CodeElement? FindContainingType(Graph.CodeGraph graph, string elementId)
-    {
-        var current = graph.TryGetCodeElement(elementId);
-        while (current is not null && !current.IsType())
-        {
-            current = current.Parent;
-        }
-
-        return current;
-    }
-
     private static CodeElement? FindContainingNamespace(CodeElement element)
     {
         var current = element.Parent;
@@ -289,7 +219,7 @@ public static class FeatureMapModelBuilder
         return raw;
     }
 
-    private static string FormatNamespaceName(CodeElement? ns, string assemblyName)
+    private static string FormatNamespaceName(CodeElement? ns)
     {
         if (ns is null)
         {
@@ -365,9 +295,4 @@ public static class FeatureMapModelBuilder
         return (loc, members);
     }
 
-    private sealed class EdgeAccumulator
-    {
-        public int Weight { get; set; }
-        public HashSet<RelationshipType> Kinds { get; } = [];
-    }
 }

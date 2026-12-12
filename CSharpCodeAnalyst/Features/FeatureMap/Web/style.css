@@ -11,8 +11,8 @@
     --accent: #2563eb;
     --accent-soft: #dbeafe;
     --start: #f59e0b;
-    --bridge: #7c3aed;
-    --bridge-soft: #f3e8ff;
+    --inverted-flow: #7c3aed;
+    --inverted-flow-soft: #f3e8ff;
     --cycle: #dc2626;
     --cycle-soft: #fee2e2;
 
@@ -356,8 +356,8 @@ html, body {
     font-weight: 600;
 }
 
-#btn-bridge.active {
-    background: var(--bridge-soft);
+#btn-flow.active {
+    background: var(--inverted-flow-soft);
     border-color: #c4b5fd;
     color: #5b21b6;
 }
@@ -369,7 +369,7 @@ html, body {
     background: #cbd5e1;
 }
 
-#btn-bridge.active .bridge-dot { background: var(--bridge); }
+#btn-flow.active .flow-dot { background: var(--inverted-flow); }
 #btn-utilities.active .util-dot { background: var(--accent); }
 
 .count-chip {
@@ -787,7 +787,7 @@ html, body {
     padding: 6px 6px 2px;
 }
 
-.trace-group-label.bridge-group { color: var(--bridge); }
+.trace-group-label.inverted-flow-group { color: var(--inverted-flow); }
 
 .trace-row {
     display: flex;
@@ -802,8 +802,8 @@ html, body {
 
 .trace-row:hover { background: #f1f5f9; }
 .trace-row.selected { background: #eff6ff; border-color: #60a5fa; }
-.trace-row.is-bridge { background: #faf5ff; }
-.trace-row.is-bridge.selected { background: #f3e8ff; border-color: #a855f7; }
+.trace-row.is-inverted-flow { background: #faf5ff; }
+.trace-row.is-inverted-flow.selected { background: #f3e8ff; border-color: #a855f7; }
 
 .trace-row-main { min-width: 0; flex: 1; }
 .trace-row-name { font-weight: 600; font-size: 11.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -828,8 +828,8 @@ html, body {
     color: #1d4ed8;
 }
 
-.rel-tag.bridge { background: #ede9fe; color: #6d28d9; }
-.rel-tag.bridge.clickable:hover { background: #ddd6fe; color: #5b21b6; }
+.rel-tag.inverted-flow { background: #ede9fe; color: #6d28d9; }
+.rel-tag.inverted-flow.clickable:hover { background: #ddd6fe; color: #5b21b6; }
 .rel-tag.cycle { background: var(--cycle-soft); color: var(--cycle); }
 
 .trace-util-toggle {
@@ -1039,8 +1039,8 @@ html, body {
     flex-shrink: 0;
 }
 
-.story-arrow.is-bridge {
-    color: var(--bridge);
+.story-arrow.is-inverted-flow {
+    color: var(--inverted-flow);
     font-weight: 700;
 }
 
