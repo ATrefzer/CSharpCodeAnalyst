@@ -1,3 +1,4 @@
+using CSharpCodeAnalyst.CodeGraph.Exploration;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 
 namespace CodeParserTests.UnitTests.Import;
@@ -83,10 +84,10 @@ public class ClangdFixtureApprovalTests
             "Uses demo.Sensor.valueChanged [EventRegistration]",
             "Uses demo.Sensor.overloaded [EventRegistration]",
             "Uses demo.Sensor.calibrated [EventRegistration]",
-            "Uses demo.Display.showValue",
-            "Uses demo.Display.forwarded",
-            "Uses demo.Display.onSensorDestroyed",
-            "Uses demo._free.logCalibration",
+            "Uses demo.Display.showValue [IsMethodGroup]",
+            "Uses demo.Display.forwarded [IsMethodGroup]",
+            "Uses demo.Display.onSensorDestroyed [IsMethodGroup]",
+            "Uses demo._free.logCalibration [IsMethodGroup]",
             "Calls demo.Display.showValue",
             "Calls demo.Display.refresh", // inside the lambda slot
             "Calls demo.Controller.sensor",
@@ -121,12 +122,29 @@ public class ClangdFixtureApprovalTests
     }
 
     [Test]
+    public void FindIncomingCalls_LeavesTheConnectSitesOut_LikeCSharpEventSubscriptions()
+    {
+        // The wiring in wire()/unwire() does not call showValue; the call chain runs through
+        // Handles -> Event <- Invokes. Only the genuine direct call remains an incoming call.
+        var explorer = new CodeGraphExplorer();
+        explorer.LoadCodeGraph(_graph);
+
+        var incoming = explorer.FindIncomingCalls(Element("demo.Display.showValue").Id);
+        Assert.That(incoming.Relationships.Select(r => $"{_graph.Nodes[r.SourceId].Name} {r.Type}"), Is.EquivalentTo(new[] { "wire Calls" }));
+
+        // A slot connected to an external signal (QObject::destroyed) has no Handles edge to follow:
+        // the connect site stays visible as its only entry point, as for C# handlers of external events.
+        var external = explorer.FindIncomingCalls(Element("demo.Display.onSensorDestroyed").Id);
+        Assert.That(external.Elements.Select(e => e.Name), Is.EquivalentTo(new[] { "wire" }));
+    }
+
+    [Test]
     public void QtDisconnect_UnregistersTheSignal_WithoutHandlesOrCalls()
     {
         Assert.That(Outgoing("demo.Controller.unwire"), Is.EquivalentTo(new[]
         {
             "Uses demo.Sensor.valueChanged [EventUnregistration]",
-            "Uses demo.Display.showValue",
+            "Uses demo.Display.showValue [IsMethodGroup]",
             "Uses demo.Controller",
             "Uses demo.Controller.m_sensor",
             "Uses demo.Controller.m_display",

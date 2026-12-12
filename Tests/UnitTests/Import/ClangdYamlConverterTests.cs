@@ -836,6 +836,12 @@ public class ClangdYamlConverterTests
         return text + "...\n";
     }
 
+    /// <summary>clangd's "Subject BaseOf Object": <paramref name="derivedId" /> inherits <paramref name="baseId" />.</summary>
+    private static string BaseOf(string baseId, string derivedId)
+    {
+        return $"--- !Relations\nSubject:\n  ID:              {baseId}\nPredicate:       0\nObject:\n  ID:              {derivedId}\n...\n";
+    }
+
     [Test]
     public void UnscopedEnumConstant_LiftsToTheEnumNamedByItsDefinitionReference()
     {
@@ -1089,6 +1095,87 @@ public class ClangdYamlConverterTests
         File.Delete(sourcePath);
         var unreadable = new ClangdYamlConverter(ClangdHierarchyMode.Declared, _tempDir).Convert(WriteYaml("pointers2.yaml", yaml), "Demo");
         Assert.That(unreadable.Nodes["M_START"].Relationships.All(r => r.Type == RelationshipType.Calls), Is.True);
+    }
+
+    [TestCase("std::thread t(&Worker::run, this);", "run", true)]
+    [TestCase("registerCallback(&::onEvent);", "onEvent", true)]
+    [TestCase("registerCallback(onEvent);", "onEvent", true)]
+    [TestCase("registerCallback(onEvent<int>);", "onEvent", true)]
+    [TestCase("registerCallback(&onEvent<int>);", "onEvent", true)]
+    [TestCase("auto f = onEvent;", "onEvent", true)]
+    [TestCase("onEvent();", "onEvent", false)]
+    [TestCase("onEvent<int>(1);", "onEvent", false)]
+    [TestCase("(onEvent)();", "onEvent", false)]
+    [TestCase("(onEvent) (1, 2);", "onEvent", false)]
+    [TestCase("(&onEvent)();", "onEvent", false)]
+    [TestCase("auto m = (std::max)(a, b);", "max", false)]
+    [TestCase("bool b = x && onEvent;", "onEvent", false)]
+    [TestCase("return onEvent;", "onEvent", false)] // conservative: stays Calls
+    public void FunctionReferenceWithoutCall_IsRecognizedFromTheSource(string line, string name, bool expected)
+    {
+        var source = new QtSourceScanner.SourceIndex(line);
+        var column = line.IndexOf(name, StringComparison.Ordinal);
+
+        Assert.That(QtSourceScanner.IsFunctionReferenceWithoutCallAt(source, 0, column, name), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void LocalClassesOfTheSameName_KeepTheirOwnMembers()
+    {
+        // Two functions in two files each declare "struct Helper"; there is a global Helper as well.
+        var yaml = Symbol("G", "Helper", "", "Struct", "/src/helper.h", 1) +
+                   Symbol("L1", "Helper", "", "Struct", "/src/a.cpp", 10) +
+                   Symbol("L2", "Helper", "", "Struct", "/src/b.cpp", 20) +
+                   Symbol("M1", "run", "app::A::f()::Helper::", "InstanceMethod", "/src/a.cpp", 11) +
+                   Symbol("M2", "run", "app::B::g(int)::Helper::", "InstanceMethod", "/src/b.cpp", 21);
+
+        var graph = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/src").Convert(WriteYaml("locals.yaml", yaml), "App");
+
+        Assert.That(graph.Nodes["M1"].Parent?.Id, Is.EqualTo("L1"));
+        Assert.That(graph.Nodes["M2"].Parent?.Id, Is.EqualTo("L2"));
+    }
+
+    [Test]
+    public void TypeAliasNamingAFunction_IsOnlyUsed_NeitherCalledNorCreated()
+    {
+        // using Origin = decltype(makePoint());  using Copy = decltype(Point(0, 0));
+        var yaml = Symbol("P", "Point", "geo::", "Class", "/src/point.h", 1) +
+                   Symbol("C", "Point", "geo::Point::", "Constructor", "/src/point.h", 2) +
+                   Symbol("F", "makePoint", "geo::", "Function", "/src/point.h", 5) +
+                   Symbol("A1", "Origin", "geo::", "TypeAlias", "/src/point.h", 6) +
+                   Symbol("A2", "Copy", "geo::", "TypeAlias", "/src/point.h", 7) +
+                   Symbol("U", "use", "geo::", "Function", "/src/use.cpp", 1) +
+                   Refs("F", (28, "/src/point.h", 6, "A1")) +
+                   Refs("C", (28, "/src/point.h", 7, "A2")) +
+                   Refs("A1", (12, "/src/use.cpp", 2, "U")) +
+                   Refs("A2", (12, "/src/use.cpp", 3, "U"));
+
+        var graph = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/src").Convert(WriteYaml("decltype.yaml", yaml), "Geo");
+
+        Assert.That(graph.Nodes["U"].Relationships.Select(r => (r.Type, r.TargetId)), Is.EquivalentTo(new[]
+        {
+            (RelationshipType.Uses, "F"),
+            (RelationshipType.Uses, "P")
+        }));
+    }
+
+    [Test]
+    public void ConstructorInitializingAnIndirectVirtualBase_CreatesNothing()
+    {
+        // struct Base { Base(); };  struct Mid : virtual Base {};  struct Last : Mid { Last() : Base() {} };
+        var yaml = Symbol("B", "Base", "", "Struct", "/src/b.h", 1) +
+                   Symbol("BC", "Base", "Base::", "Constructor", "/src/b.h", 2) +
+                   Symbol("M", "Mid", "", "Struct", "/src/b.h", 3) +
+                   Symbol("L", "Last", "", "Struct", "/src/b.h", 4) +
+                   Symbol("LC", "Last", "Last::", "Constructor", "/src/b.h", 5) +
+                   Refs("BC", (28, "/src/b.h", 5, "LC")) +
+                   BaseOf("B", "M") +
+                   BaseOf("M", "L");
+
+        var graph = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/src").Convert(WriteYaml("virtual.yaml", yaml), "Geo");
+
+        Assert.That(HasRelationship(graph, "LC", "BC", RelationshipType.Calls), Is.True);
+        Assert.That(HasRelationship(graph, "LC", "B", RelationshipType.Creates), Is.False);
     }
 
     [Test]

@@ -86,9 +86,9 @@ def main():
                     section = "object"
                 elif line.startswith("  ID:"):
                     if section == "subject":
-                        subject = line.split(":", 1)[1].strip()
+                        subject = line.split(":", 1)[1].strip().strip("'")
                     elif section == "object":
-                        object_ = line.split(":", 1)[1].strip()
+                        object_ = line.split(":", 1)[1].strip().strip("'")
             if subject in kept and object_ in kept:
                 out.writelines(block)
 

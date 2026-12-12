@@ -421,6 +421,31 @@ internal static class QtSourceScanner
             return false;
         }
 
+        // What follows the name, after optional template arguments ("onEvent<int>").
+        var after = offset + name.Length;
+        SkipWhitespace(text, ref after);
+        if (after < text.Length && text[after] == '<')
+        {
+            var afterAngles = SkipBalancedAngles(text, after);
+            if (afterAngles >= 0)
+            {
+                after = afterAngles;
+                SkipWhitespace(text, ref after);
+            }
+        }
+
+        // A parenthesized name that is called right away is a call: "(onEvent)()", "(&onEvent)()".
+        // C++ code writes "(std::max)(a, b)" to keep a function-like macro or ADL out.
+        if (after < text.Length && text[after] == ')')
+        {
+            var next = after + 1;
+            SkipWhitespace(text, ref next);
+            if (next < text.Length && text[next] == '(')
+            {
+                return false;
+            }
+        }
+
         // Walk back over the qualifier ("Worker::", "Box<int>::", "::") to what precedes the name.
         var pos = offset - 1;
         SkipWhitespaceBackwards(text, ref pos);
@@ -449,8 +474,6 @@ internal static class QtSourceScanner
         }
 
         // Decay without "&": the name is a whole argument or initializer, as in "f(onEvent)" or "= onEvent;".
-        var after = offset + name.Length;
-        SkipWhitespace(text, ref after);
         var followedByEnd = after < text.Length && text[after] is ',' or ')' or ';' or '}';
         var precededByStart = pos >= 0 && text[pos] is '(' or ',' or '=' or '{';
         return followedByEnd && precededByStart;

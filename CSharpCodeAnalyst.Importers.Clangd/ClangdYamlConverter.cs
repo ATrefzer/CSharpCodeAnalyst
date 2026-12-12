@@ -81,6 +81,12 @@ public sealed class ClangdYamlConverter
     private readonly Dictionary<string, CodeElement> _freeClassByNamespaceId = new();
     private readonly Dictionary<string, CodeElement> _typesByQualifiedName = new();
 
+    /// <summary>Every type per key, where <see cref="_typesByQualifiedName" /> keeps the first; see <see cref="FindLocalClass" />.</summary>
+    private readonly Dictionary<string, List<CodeElement>> _typeCandidatesByKey = new();
+
+    private readonly Dictionary<string, Regex> _specializationPatternByScope = new();
+    private readonly Dictionary<string, string> _strippedSpecializationKeys = new();
+
     /// <summary>Template specializations by <see cref="EraseTemplateArguments" /> of their key, for <see cref="FindPartialSpecialization" />.</summary>
     private readonly Dictionary<string, List<(string Key, CodeElement Type)>> _specializationsByErasedKey = new();
 
@@ -210,7 +216,7 @@ public sealed class ClangdYamlConverter
         foreach (var constant in enumConstantSymbols)
         {
             _enumConstantIds.Add(constant.Symbol.Id);
-            var owner = ResolveOwnerType(constant.ScopeParts);
+            var owner = ResolveOwnerType(constant.ScopeParts, constant.PrimaryPath);
             if (owner is not null)
             {
                 _enumConstantToOwnerId[constant.Symbol.Id] = owner.Id;
@@ -260,6 +266,9 @@ public sealed class ClangdYamlConverter
         _freeClassByNamespaceId.Clear();
         _typesByQualifiedName.Clear();
         _specializationsByErasedKey.Clear();
+        _typeCandidatesByKey.Clear();
+        _specializationPatternByScope.Clear();
+        _strippedSpecializationKeys.Clear();
         _enumConstantIds.Clear();
         _enumConstantToOwnerId.Clear();
         _pendingEnumConstantRefs.Clear();
@@ -412,7 +421,7 @@ public sealed class ClangdYamlConverter
 
         // Nested types stay below their enclosing type in both hierarchy modes.
         CodeElement parent;
-        var outerType = ResolveOwnerType(prepared.ScopeParts);
+        var outerType = ResolveOwnerType(prepared.ScopeParts, prepared.PrimaryPath);
         if (outerType is not null)
         {
             parent = outerType;
@@ -444,6 +453,13 @@ public sealed class ClangdYamlConverter
 
         var qualifiedName = prepared.ScopeKey.Length == 0 ? name : prepared.ScopeKey + "::" + name;
         _typesByQualifiedName.TryAdd(qualifiedName, element);
+        if (!_typeCandidatesByKey.TryGetValue(qualifiedName, out var sameKey))
+        {
+            sameKey = [];
+            _typeCandidatesByKey[qualifiedName] = sameKey;
+        }
+
+        sameKey.Add(element);
 
         if (name.Contains('<'))
         {
@@ -464,7 +480,7 @@ public sealed class ClangdYamlConverter
         var name = BuildElementName(symbol.Name, symbol.TemplateSpecializationArgs);
 
         CodeElement parent;
-        var ownerType = ResolveOwnerType(prepared.ScopeParts);
+        var ownerType = ResolveOwnerType(prepared.ScopeParts, prepared.PrimaryPath);
         if (ownerType is not null)
         {
             parent = ownerType;
@@ -530,13 +546,15 @@ public sealed class ClangdYamlConverter
     ///         </item>
     ///     </list>
     /// </summary>
-    private CodeElement? ResolveOwnerType(List<string> scopeParts)
+    /// <param name="scopeParts">The symbol's Scope, split.</param>
+    /// <param name="symbolFile">The symbol's own file (normalized), used to tell local classes of the same name apart.</param>
+    private CodeElement? ResolveOwnerType(List<string> scopeParts, string? symbolFile = null)
     {
         var count = scopeParts.Count;
         while (count > 0)
         {
             var parts = scopeParts.Take(count).ToList();
-            var owner = FindTypeByScope(parts);
+            var owner = FindTypeByScope(parts, symbolFile);
             if (owner is not null)
             {
                 return owner;
@@ -553,7 +571,7 @@ public sealed class ClangdYamlConverter
         return null;
     }
 
-    private CodeElement? FindTypeByScope(List<string> parts)
+    private CodeElement? FindTypeByScope(List<string> parts, string? symbolFile)
     {
         var key = string.Join("::", parts);
         if (_typesByQualifiedName.TryGetValue(key, out var owner))
@@ -565,7 +583,8 @@ public sealed class ClangdYamlConverter
         if (lastFunction >= 0 && lastFunction < parts.Count - 1)
         {
             var localKey = string.Join("::", parts.Skip(lastFunction + 1));
-            if (_typesByQualifiedName.TryGetValue(localKey, out owner))
+            owner = FindLocalClass(localKey, symbolFile);
+            if (owner is not null)
             {
                 return owner;
             }
@@ -597,6 +616,33 @@ public sealed class ClangdYamlConverter
         return null;
     }
 
+    /// <summary>
+    ///     A local class has an empty Scope, so its key is its bare name, and two functions declaring a
+    ///     <c>struct Helper</c> (or a global <c>Helper</c>) share it. A local class's members live in the
+    ///     class's own file: pick the candidate declared there, and attach nothing rather than guess.
+    /// </summary>
+    private CodeElement? FindLocalClass(string localKey, string? symbolFile)
+    {
+        if (!_typeCandidatesByKey.TryGetValue(localKey, out var candidates))
+        {
+            return null;
+        }
+
+        if (candidates.Count == 1)
+        {
+            return candidates[0];
+        }
+
+        if (symbolFile is null)
+        {
+            return null;
+        }
+
+        var displayFile = ToDisplayPath(symbolFile);
+        var inFile = candidates.Where(c => c.SourceLocations.Any(l => string.Equals(l.File, displayFile, _pathComparison))).Take(2).ToList();
+        return inFile.Count == 1 ? inFile[0] : null;
+    }
+
     private const string CanonicalTemplateParameterPrefix = "type-parameter-";
 
     private static readonly Regex CanonicalTemplateParameter = new(@"type-parameter-\d+-\d+", RegexOptions.Compiled);
@@ -618,6 +664,32 @@ public sealed class ClangdYamlConverter
             return null;
         }
 
+        // Every member of a specialization repeats the same Scope: build its pattern once. Only the pattern
+        // and the stripped keys are cached, not the result - while types are still being created a match
+        // could be missing that a later lookup finds.
+        if (!_specializationPatternByScope.TryGetValue(canonicalScopeKey, out var regex))
+        {
+            regex = BuildSpecializationPattern(canonicalScopeKey);
+            _specializationPatternByScope[canonicalScopeKey] = regex;
+        }
+
+        var matches = candidates.Where(c => regex.IsMatch(StripNamespaceQualifiers(c.Key))).Take(2).ToList();
+        return matches.Count == 1 ? matches[0].Type : null;
+    }
+
+    private string StripNamespaceQualifiers(string key)
+    {
+        if (!_strippedSpecializationKeys.TryGetValue(key, out var stripped))
+        {
+            stripped = NamespaceQualifier.Replace(key, string.Empty);
+            _strippedSpecializationKeys[key] = stripped;
+        }
+
+        return stripped;
+    }
+
+    private static Regex BuildSpecializationPattern(string canonicalScopeKey)
+    {
         var canonicalKey = NamespaceQualifier.Replace(canonicalScopeKey, string.Empty);
         var groups = new Dictionary<string, string>();
         var pattern = new StringBuilder("^");
@@ -640,10 +712,7 @@ public sealed class ClangdYamlConverter
         }
 
         pattern.Append(Regex.Escape(canonicalKey[position..])).Append('$');
-
-        var regex = new Regex(pattern.ToString());
-        var matches = candidates.Where(c => regex.IsMatch(NamespaceQualifier.Replace(c.Key, string.Empty))).Take(2).ToList();
-        return matches.Count == 1 ? matches[0].Type : null;
+        return new Regex(pattern.ToString());
     }
 
     /// <summary>"ns::S&lt;Box&lt;T&gt;&gt;::Inner" -> "ns::S&lt;&gt;::Inner": the key all specializations of a template share.</summary>
@@ -891,9 +960,16 @@ public sealed class ClangdYamlConverter
     /// </summary>
     private void ResolvePendingAliasReferences()
     {
+        // A common alias is used thousands of times; its targets are fixed by now, so resolve each once.
+        var targetsByAlias = new Dictionary<string, List<string>>();
         foreach (var (aliasId, reference) in _pendingAliasRefs)
         {
-            var targets = ResolveAliasTargets(aliasId, []).ToList();
+            if (!targetsByAlias.TryGetValue(aliasId, out var targets))
+            {
+                targets = ResolveAliasTargets(aliasId, []).Distinct().ToList();
+                targetsByAlias[aliasId] = targets;
+            }
+
             if (targets.Count == 0)
             {
                 // The alias only names external types.
@@ -903,7 +979,9 @@ public sealed class ClangdYamlConverter
 
             foreach (var targetId in targets)
             {
-                AddReferenceEdge(targetId, reference);
+                // Only Uses: what the declaration names is named, not called, even a function inside
+                // "using Ret = decltype(makePoint());" - using the alias calls and creates nothing.
+                AddReferenceEdge(targetId, reference, onlyUses: true);
             }
         }
 
@@ -938,7 +1016,8 @@ public sealed class ClangdYamlConverter
     }
 
     /// <summary>Maps one reference occurrence (<c>RefKind::Reference</c>) to Calls / Creates / Uses.</summary>
-    private void AddReferenceEdge(string targetId, ClangdRefRecord reference)
+    /// <param name="onlyUses">Emit Uses whatever the target is (a reference through a type alias).</param>
+    private void AddReferenceEdge(string targetId, ClangdRefRecord reference, bool onlyUses = false)
     {
         if (string.IsNullOrEmpty(reference.ContainerId) ||
             !_elementsById.TryGetValue(reference.ContainerId, out var source))
@@ -960,7 +1039,17 @@ public sealed class ClangdYamlConverter
 
         var location = CreateSourceLocation(reference.Location);
 
-        if (target.MemberRole == MemberRole.Constructor)
+        if (onlyUses && target.MemberRole == MemberRole.Constructor && target.Parent is { } typeOfConstructor && IsTypeElement(typeOfConstructor))
+        {
+            // "decltype(Point(0, 0))" names the type.
+            target = typeOfConstructor;
+            if (source.Id == target.Id)
+            {
+                return;
+            }
+        }
+
+        if (!onlyUses && target.MemberRole == MemberRole.Constructor)
         {
             AddRelationship(source, target, RelationshipType.Calls, location);
 
@@ -970,8 +1059,10 @@ public sealed class ClangdYamlConverter
             // its own type does create. Known blind spot: a constructor that builds a further instance of
             // its own class gets no Creates, because the reference alone cannot tell it from delegation.
             var constructedType = target.Parent;
+            // Any base, not only a direct one: with virtual inheritance the most derived class
+            // initializes an indirect virtual base itself ("D() : VirtualBase()").
             var isDelegatingOrBaseCall = source.MemberRole == MemberRole.Constructor &&
-                                         (constructedType?.Id == source.Parent?.Id || IsDirectBaseType(source.Parent?.Id, constructedType?.Id ?? ""));
+                                         (constructedType?.Id == source.Parent?.Id || IsBaseType(source.Parent?.Id, constructedType?.Id ?? ""));
             if (constructedType is not null &&
                 IsTypeElement(constructedType) &&
                 !isDelegatingOrBaseCall)
@@ -984,7 +1075,7 @@ public sealed class ClangdYamlConverter
 
         // Qt signals already recognized from headers also start as Calls here and are split into
         // Invokes vs. Uses [EventRegistration/EventUnregistration] in ApplyQtSignalSlotRelationships.
-        if (target.ElementType is CodeElementType.Method or CodeElementType.Event)
+        if (!onlyUses && target.ElementType is CodeElementType.Method or CodeElementType.Event)
         {
             AddRelationship(source, target, RelationshipType.Calls, location);
             return;
@@ -1075,6 +1166,9 @@ public sealed class ClangdYamlConverter
         }
 
         // Step C: rewrite Calls edges touching signals (-> Invokes / Uses) and connected slots (-> Uses).
+        // A slot passed to connect is a member pointer, like a C# method group on the right of "+=": the
+        // Uses carries IsMethodGroup, which CodeGraphExplorer needs to recognize the wiring site (via the
+        // slot's Handles edge) and leave it out of the slot's incoming calls.
         foreach (var source in _elementsById.Values)
         {
             var calls = source.Relationships.Where(r => r.Type == RelationshipType.Calls).ToList();
@@ -1121,7 +1215,7 @@ public sealed class ClangdYamlConverter
 
                     foreach (var loc in slotForwardLocations)
                     {
-                        AddRelationship(source, target, RelationshipType.Uses, loc);
+                        AddRelationship(source, target, RelationshipType.Uses, loc, RelationshipAttribute.IsMethodGroup);
                     }
 
                     if (remainingEmitLocations.Count > 0)
@@ -1145,7 +1239,7 @@ public sealed class ClangdYamlConverter
                     {
                         if (consumedSlotLocations.Contains((source.Id, target.Id, loc)))
                         {
-                            AddRelationship(source, target, RelationshipType.Uses, loc);
+                            AddRelationship(source, target, RelationshipType.Uses, loc, RelationshipAttribute.IsMethodGroup);
                         }
                         else
                         {
@@ -1202,10 +1296,15 @@ public sealed class ClangdYamlConverter
     /// </summary>
     private void RewriteFunctionReferencesWithoutCall()
     {
+        // The Qt step's cache is not needed any more. This pass may touch every source file of the
+        // project, so it reads one file at a time and keeps none of them: holding them all would cost
+        // hundreds of MB of masked UTF-16 text on a large code base.
+        _sourceIndexByFile.Clear();
+
+        var candidates = new List<(CodeElement Source, Relationship Call, CodeElement Target, string Name, SourceLocation Location)>();
         foreach (var source in _elementsById.Values)
         {
-            var calls = source.Relationships.Where(r => r.Type == RelationshipType.Calls).ToList();
-            foreach (var call in calls)
+            foreach (var call in source.Relationships.Where(r => r.Type == RelationshipType.Calls))
             {
                 if (!_elementsById.TryGetValue(call.TargetId, out var target) ||
                     target.ElementType != CodeElementType.Method ||
@@ -1216,41 +1315,54 @@ public sealed class ClangdYamlConverter
 
                 var argumentStart = target.Name.IndexOf('<');
                 var name = argumentStart > 0 ? target.Name[..argumentStart] : target.Name;
-
-                var remaining = new List<SourceLocation>();
-                var withoutCall = new List<SourceLocation>();
-                foreach (var location in call.SourceLocations)
+                foreach (var location in call.SourceLocations.Where(l => l.File is not null))
                 {
-                    var index = location.File is null ? null : GetSourceIndex(location.File);
-                    if (index is not null &&
-                        QtSourceScanner.IsFunctionReferenceWithoutCallAt(index, location.Line - 1, location.Column - 1, name))
+                    candidates.Add((source, call, target, name, location));
+                }
+            }
+        }
+
+        var withoutCall = new Dictionary<Relationship, List<SourceLocation>>();
+        foreach (var fileGroup in candidates.GroupBy(c => c.Location.File!))
+        {
+            var index = ReadSourceIndex(fileGroup.Key);
+            if (index is null)
+            {
+                continue;
+            }
+
+            foreach (var candidate in fileGroup)
+            {
+                if (QtSourceScanner.IsFunctionReferenceWithoutCallAt(index, candidate.Location.Line - 1, candidate.Location.Column - 1, candidate.Name))
+                {
+                    if (!withoutCall.TryGetValue(candidate.Call, out var locations))
                     {
-                        withoutCall.Add(location);
+                        locations = [];
+                        withoutCall[candidate.Call] = locations;
                     }
-                    else
-                    {
-                        remaining.Add(location);
-                    }
-                }
 
-                if (withoutCall.Count == 0)
-                {
-                    continue;
+                    locations.Add(candidate.Location);
                 }
+            }
+        }
 
-                foreach (var location in withoutCall)
-                {
-                    AddRelationship(source, target, RelationshipType.Uses, location, RelationshipAttribute.IsMethodGroup);
-                }
+        foreach (var (call, locations) in withoutCall)
+        {
+            var source = _elementsById[call.SourceId];
+            var target = _elementsById[call.TargetId];
+            foreach (var location in locations)
+            {
+                AddRelationship(source, target, RelationshipType.Uses, location, RelationshipAttribute.IsMethodGroup);
+            }
 
-                if (remaining.Count == 0)
-                {
-                    RemoveRelationship(source, call);
-                }
-                else
-                {
-                    call.SourceLocations = remaining;
-                }
+            var remaining = call.SourceLocations.Where(l => !locations.Contains(l)).ToList();
+            if (remaining.Count == 0)
+            {
+                RemoveRelationship(source, call);
+            }
+            else
+            {
+                call.SourceLocations = remaining;
             }
         }
     }
@@ -1362,21 +1474,22 @@ public sealed class ClangdYamlConverter
             return cached;
         }
 
-        QtSourceScanner.SourceIndex? index = null;
+        var index = ReadSourceIndex(displayFilePath);
+        _sourceIndexByFile[displayFilePath] = index;
+        return index;
+    }
+
+    /// <summary>Reads and masks one source file without caching it; <c>null</c> if it is not readable here.</summary>
+    private static QtSourceScanner.SourceIndex? ReadSourceIndex(string displayFilePath)
+    {
         try
         {
-            if (File.Exists(displayFilePath))
-            {
-                index = new QtSourceScanner.SourceIndex(File.ReadAllText(displayFilePath));
-            }
+            return File.Exists(displayFilePath) ? new QtSourceScanner.SourceIndex(File.ReadAllText(displayFilePath)) : null;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            index = null;
+            return null;
         }
-
-        _sourceIndexByFile[displayFilePath] = index;
-        return index;
     }
 
     private bool IsDirectBaseType(string? derivedId, string baseId)
@@ -1384,6 +1497,41 @@ public sealed class ClangdYamlConverter
         return derivedId is not null &&
                _directBaseTypesByDerivedId.TryGetValue(derivedId, out var bases) &&
                bases.Contains(baseId);
+    }
+
+    /// <summary>True when <paramref name="baseId" /> is a direct or indirect base of <paramref name="derivedId" />.</summary>
+    private bool IsBaseType(string? derivedId, string baseId)
+    {
+        if (derivedId is null)
+        {
+            return false;
+        }
+
+        var visited = new HashSet<string>();
+        var pending = new Stack<string>();
+        pending.Push(derivedId);
+        while (pending.Count > 0)
+        {
+            if (!_directBaseTypesByDerivedId.TryGetValue(pending.Pop(), out var bases))
+            {
+                continue;
+            }
+
+            foreach (var candidate in bases)
+            {
+                if (candidate == baseId)
+                {
+                    return true;
+                }
+
+                if (visited.Add(candidate))
+                {
+                    pending.Push(candidate);
+                }
+            }
+        }
+
+        return false;
     }
 
     private static bool IsTypeElement(CodeElement element)
