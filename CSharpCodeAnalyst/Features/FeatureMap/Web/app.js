@@ -1185,7 +1185,7 @@ function initEvents() {
         const pct = Math.max(18, Math.min(82, ((ev.clientY - wr.top) / wr.height) * 100));
         el.mapPane.style.flex = `0 0 ${pct}%`;
         el.flowPane.style.flex = `1 1 ${100 - pct}%`;
-        renderTreemap();
+        // ResizeObserver re-renders the treemap at most once per animation frame.
     });
     window.addEventListener('mouseup', () => {
         if (!dragging) return;

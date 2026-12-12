@@ -6,11 +6,18 @@ import {
 /**
  * Renders the Squarified Treemap (Assemblies -> Namespaces -> Types) and the
  * on-demand Shortest-Path SVG overlay.
+ *
+ * The squarified layout geometry depends only on the model, area weight mode, zoom scope, and
+ * canvas size — not on the active spotlight. The built SVG nodes are therefore cached and reused
+ * in place on spotlight updates (hops slider, start type, direction, flow, utility folding, mute),
+ * updating only fills, strokes, labels, and cycle markers.
  */
-export function renderTreemapView(svg, stage, state, callbacks) {
-    state.mapTypeRects.clear();
+let layoutCache = null;
 
+export function renderTreemapView(svg, stage, state, callbacks) {
     if (!state.model || state.assemblies.length === 0 || state.layout === 'flow') {
+        layoutCache = null;
+        state.mapTypeRects.clear();
         svg.innerHTML = '';
         return;
     }
@@ -18,6 +25,23 @@ export function renderTreemapView(svg, stage, state, callbacks) {
     const rect = stage.getBoundingClientRect();
     const width = Math.max(200, Math.floor(rect.width));
     const height = Math.max(120, Math.floor(rect.height));
+
+    const canReuse = layoutCache &&
+        layoutCache.svg === svg &&
+        layoutCache.model === state.model &&
+        layoutCache.width === width &&
+        layoutCache.height === height &&
+        layoutCache.weightMode === state.weightMode &&
+        layoutCache.zoomLevel === state.zoomScope.level &&
+        layoutCache.zoomId === state.zoomScope.id;
+
+    if (canReuse) {
+        layoutCache.callbacks = callbacks;
+        applyTreemapSpotlight(svg, state, layoutCache);
+        return;
+    }
+
+    state.mapTypeRects.clear();
     svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
     svg.innerHTML = '';
 
@@ -40,9 +64,27 @@ export function renderTreemapView(svg, stage, state, callbacks) {
     svg.appendChild(defs);
 
     const baseGroup = svgEl('g', { id: 'map-base-layer' });
+    const cycleLayer = svgEl('g', { id: 'map-cycle-layer', 'pointer-events': 'none' });
     const overlayGroup = svgEl('g', { id: 'map-path-layer', 'pointer-events': 'none' });
     svg.appendChild(baseGroup);
+    svg.appendChild(cycleLayer);
     svg.appendChild(overlayGroup);
+
+    const cache = {
+        svg,
+        model: state.model,
+        width,
+        height,
+        weightMode: state.weightMode,
+        zoomLevel: state.zoomScope.level,
+        zoomId: state.zoomScope.id,
+        callbacks,
+        cycleLayer,
+        assemblies: [],
+        tiles: [],
+        tileById: new Map()
+    };
+    layoutCache = cache;
 
     const scopedAssemblies = getScopedHierarchy(state);
     const pad = 5;
@@ -50,12 +92,12 @@ export function renderTreemapView(svg, stage, state, callbacks) {
 
     const asmNodes = scopedAssemblies.map(asm => {
         const types = asm.namespaces.flatMap(ns => ns.types);
-        const stats = computeContainerStats(types, state);
-        return { data: { asm, stats }, value: stats.weight };
+        const weight = computeContainerWeight(types, state);
+        return { data: { asm, types }, value: weight };
     });
 
     for (const ar of squarify(asmNodes, box.x, box.y, box.w, box.h)) {
-        const { asm, stats } = ar.data;
+        const { asm, types } = ar.data;
         const m = 2;
         const x = ar.x + m;
         const y = ar.y + m;
@@ -63,45 +105,102 @@ export function renderTreemapView(svg, stage, state, callbacks) {
         const h = Math.max(1, ar.h - m * 2);
         const headerH = h > 34 && w > 40 ? 18 : 0;
 
-        baseGroup.appendChild(svgEl('rect', {
+        const frame = svgEl('rect', {
             x, y, width: w, height: h, rx: 3,
             fill: '#f1f5f9',
-            stroke: stats.reached > 0 ? '#64748b' : '#cbd5e1',
+            stroke: '#cbd5e1',
             'stroke-width': 1
-        }));
+        });
+        baseGroup.appendChild(frame);
 
+        const asmEntry = { asm, types, frame, hdr: null, label: null, labelMaxChars: 0, stats: null };
         if (headerH > 0) {
             const hdr = svgEl('rect', {
                 x, y, width: w, height: headerH, rx: 2,
-                fill: containerTint(stats, state),
+                fill: '#e2e8f0',
                 class: 'map-rect'
             });
-            hdr.addEventListener('mouseenter', () => callbacks.onHoverContainer('Assembly', asm.name, stats));
-            hdr.addEventListener('mouseleave', () => callbacks.onLeave());
-            hdr.addEventListener('click', () => callbacks.onZoom({ level: 'assembly', id: asm.id }));
+            hdr.addEventListener('mouseenter', () => cache.callbacks.onHoverContainer('Assembly', asm.name, asmEntry.stats));
+            hdr.addEventListener('mouseleave', () => cache.callbacks.onLeave());
+            hdr.addEventListener('click', () => cache.callbacks.onZoom({ level: 'assembly', id: asm.id }));
             baseGroup.appendChild(hdr);
+            asmEntry.hdr = hdr;
 
-            const lbl = state.spotlight && stats.reached > 0
-                ? `${asm.name} (${stats.reached}/${stats.total})`
-                : asm.name;
-            appendFittedLabel(baseGroup, lbl, x + 5, y + 12.5, w - 10, '#0f172a', 10.5, true);
+            const maxChars = Math.floor((w - 10) / (10.5 * 0.58));
+            if (maxChars >= 2) {
+                const label = svgEl('text', {
+                    x: x + 5, y: y + 12.5, fill: '#0f172a', 'font-size': 10.5,
+                    'font-weight': '600', class: 'map-label'
+                });
+                baseGroup.appendChild(label);
+                asmEntry.label = label;
+                asmEntry.labelMaxChars = maxChars;
+            }
         }
+        cache.assemblies.push(asmEntry);
 
         const inner = { x: x + 1, y: y + headerH + 1, w: Math.max(1, w - 2), h: Math.max(1, h - headerH - 2) };
-        const nsNodes = asm.namespaces.map(ns => {
-            const nsStats = computeContainerStats(ns.types, state);
-            return { data: { ns, stats: nsStats }, value: nsStats.weight };
-        });
+        const nsNodes = asm.namespaces.map(ns => ({
+            data: ns,
+            value: computeContainerWeight(ns.types, state)
+        }));
 
         for (const nr of squarify(nsNodes, inner.x, inner.y, inner.w, inner.h)) {
-            const { ns } = nr.data;
+            const ns = nr.data;
             const typeNodes = ns.types.map(t => ({
                 data: t,
                 value: getTypeWeight(t, state.weightMode, state.model.hasLocMetrics)
             }));
             for (const tr of squarify(typeNodes, nr.x + 0.5, nr.y + 0.5, Math.max(1, nr.w - 1), Math.max(1, nr.h - 1))) {
-                drawTypeTile(baseGroup, tr.data, tr.x, tr.y, Math.max(0.8, tr.w - 0.8), Math.max(0.8, tr.h - 0.8), state, callbacks);
+                buildTypeTile(baseGroup, tr.data, tr.x, tr.y, Math.max(0.8, tr.w - 0.8), Math.max(0.8, tr.h - 0.8), state, cache);
             }
+        }
+    }
+
+    applyTreemapSpotlight(svg, state, cache);
+}
+
+function applyTreemapSpotlight(svg, state, cache) {
+    for (const entry of cache.assemblies) {
+        const stats = computeReachStats(entry.types, state);
+        entry.stats = stats;
+        entry.frame.setAttribute('stroke', stats.reached > 0 ? '#64748b' : '#cbd5e1');
+        if (entry.hdr) {
+            entry.hdr.setAttribute('fill', containerTint(stats, state));
+        }
+        if (entry.label) {
+            const lbl = state.spotlight && stats.reached > 0
+                ? `${entry.asm.name} (${stats.reached}/${stats.total})`
+                : entry.asm.name;
+            entry.label.textContent = truncate(lbl, entry.labelMaxChars);
+        }
+    }
+
+    for (const entry of cache.tiles) {
+        const t = entry.type;
+        const fill = getTypeFillColor(t, state);
+        const isStart = t.id === state.startTypeId;
+
+        entry.tile.setAttribute('fill', fill);
+        entry.tile.setAttribute('stroke', isStart ? '#b45309' : '#ffffff');
+        entry.tile.setAttribute('stroke-width', isStart ? '1.8' : '0.7');
+
+        if (entry.label) {
+            entry.label.setAttribute('fill', isDarkFill(fill) ? '#ffffff' : '#0f172a');
+            entry.label.setAttribute('font-weight', isStart ? '600' : '400');
+        }
+    }
+
+    // Cycle indicator strips only exist for types currently in a cycle (typically a tiny subset).
+    cache.cycleLayer.innerHTML = '';
+    if (state.spotlight && state.cycleSet.size > 0) {
+        for (const id of state.cycleSet) {
+            const r = state.mapTypeRects.get(id);
+            if (!r || r.w <= 2 || r.h <= 8) continue;
+            cache.cycleLayer.appendChild(svgEl('rect', {
+                x: r.x + 0.5, y: r.y + 0.5, width: Math.max(1, r.w - 1), height: 3,
+                fill: '#dc2626'
+            }));
         }
     }
 
@@ -113,11 +212,16 @@ export function renderTreemapPathOverlay(svg, state) {
     if (!overlay) return;
     overlay.innerHTML = '';
 
+    const tileById = layoutCache && layoutCache.svg === svg ? layoutCache.tileById : null;
+    const findTile = (id) => tileById
+        ? tileById.get(id)
+        : svg.querySelector(`.map-rect[data-type-id="${CSS.escape(id)}"]`);
+
     svg.querySelectorAll('.map-rect.path-node').forEach(r => r.classList.remove('path-node'));
     svg.querySelectorAll('.map-rect.selected').forEach(r => r.classList.remove('selected'));
 
     if (state.selectedTypeId) {
-        const selRect = svg.querySelector(`.map-rect[data-type-id="${CSS.escape(state.selectedTypeId)}"]`);
+        const selRect = findTile(state.selectedTypeId);
         if (selRect) selRect.classList.add('selected');
     }
 
@@ -135,7 +239,7 @@ export function renderTreemapPathOverlay(svg, state) {
     if (!path || path.nodes.length < 2) return;
 
     for (const nid of path.nodes) {
-        const rectNode = svg.querySelector(`.map-rect[data-type-id="${CSS.escape(nid)}"]`);
+        const rectNode = findTile(nid);
         if (rectNode) rectNode.classList.add('path-node');
     }
 
@@ -220,48 +324,39 @@ export function renderTreemapPathOverlay(svg, state) {
     });
 }
 
-function drawTypeTile(group, t, x, y, w, h, state, callbacks) {
-    const fill = getTypeFillColor(t, state);
-    const sp = state.spotlight;
-    const isSelected = state.selectedTypeId === t.id;
-    const isCycle = Boolean(sp && state.cycleSet.has(t.id));
-
+function buildTypeTile(group, t, x, y, w, h, state, cache) {
     const tile = svgEl('rect', {
         x, y, width: w, height: h,
         rx: w > 6 && h > 6 ? 1.5 : 0,
-        fill,
-        stroke: isSelected ? '#0f172a' : (t.id === state.startTypeId ? '#b45309' : '#ffffff'),
-        'stroke-width': isSelected ? 2 : (t.id === state.startTypeId ? 1.8 : 0.7),
-        class: 'map-rect' + (isSelected ? ' selected' : ''),
+        fill: '#e2e8f0',
+        stroke: '#ffffff',
+        'stroke-width': 0.7,
+        class: 'map-rect',
         'data-type-id': t.id
     });
 
-    tile.addEventListener('mouseenter', () => callbacks.onHoverType(t.id));
-    tile.addEventListener('mouseleave', () => callbacks.onLeave());
+    tile.addEventListener('mouseenter', () => cache.callbacks.onHoverType(t.id));
+    tile.addEventListener('mouseleave', () => cache.callbacks.onLeave());
     tile.addEventListener('click', (ev) => {
         ev.stopPropagation();
-        callbacks.onClickType(t.id);
+        cache.callbacks.onClickType(t.id);
     });
     tile.addEventListener('dblclick', (ev) => {
         ev.stopPropagation();
-        callbacks.onDblClickType(t.id);
+        cache.callbacks.onDblClickType(t.id);
     });
-    tile.addEventListener('contextmenu', (ev) => callbacks.onContextMenu(ev, t.id));
+    tile.addEventListener('contextmenu', (ev) => cache.callbacks.onContextMenu(ev, t.id));
     group.appendChild(tile);
-
-    if (isCycle && w > 2 && h > 8) {
-        group.appendChild(svgEl('rect', {
-            x: x + 0.5, y: y + 0.5, width: Math.max(1, w - 1), height: 3,
-            fill: '#dc2626', 'pointer-events': 'none'
-        }));
-    }
 
     state.mapTypeRects.set(t.id, { x, y, w, h, cx: x + w / 2, cy: y + h / 2 });
 
+    let label = null;
     if (w >= 34 && h >= 15) {
-        const textColor = isDarkFill(fill) ? '#ffffff' : '#0f172a';
-        appendFittedLabel(group, t.name, x + 4, y + 13, w - 8, textColor, 10.5, t.id === state.startTypeId);
+        label = appendFittedLabel(group, t.name, x + 4, y + 13, w - 8, '#0f172a', 10.5, false);
     }
+
+    cache.tiles.push({ type: t, tile, label });
+    cache.tileById.set(t.id, tile);
 }
 
 function getTypeFillColor(t, state) {
@@ -285,20 +380,29 @@ function getScopedHierarchy(state) {
     return state.assemblies;
 }
 
-function computeContainerStats(types, state) {
+function computeContainerWeight(types, state) {
     let weight = 0;
+    for (const t of types) {
+        weight += getTypeWeight(t, state.weightMode, state.model.hasLocMetrics);
+    }
+    return Math.max(weight, 1);
+}
+
+function computeReachStats(types, state) {
     let reached = 0;
     let minHop = Infinity;
     const dist = state.spotlight ? state.spotlight.primaryDistances : null;
 
-    for (const t of types) {
-        weight += getTypeWeight(t, state.weightMode, state.model.hasLocMetrics);
-        if (dist && dist[t.id] !== undefined) {
-            reached++;
-            if (dist[t.id] < minHop) minHop = dist[t.id];
+    if (dist) {
+        for (const t of types) {
+            const d = dist[t.id];
+            if (d !== undefined) {
+                reached++;
+                if (d < minHop) minHop = d;
+            }
         }
     }
-    return { weight: Math.max(weight, 1), total: types.length, reached, minHop };
+    return { total: types.length, reached, minHop };
 }
 
 function containerTint(stats, state) {
@@ -310,13 +414,14 @@ function containerTint(stats, state) {
 
 function appendFittedLabel(group, text, x, y, maxW, color, fontSize, bold) {
     const maxChars = Math.floor(maxW / (fontSize * 0.58));
-    if (maxChars < 2) return;
+    if (maxChars < 2) return null;
     const txt = svgEl('text', {
         x, y, fill: color, 'font-size': fontSize,
         'font-weight': bold ? '600' : '400', class: 'map-label'
     });
     txt.textContent = truncate(text, maxChars);
     group.appendChild(txt);
+    return txt;
 }
 
 // Squarified Treemap (Bruls-Huizing-van Wijk)
