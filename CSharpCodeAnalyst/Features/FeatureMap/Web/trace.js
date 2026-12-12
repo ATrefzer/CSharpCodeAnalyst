@@ -1,11 +1,11 @@
 import { svgEl, escapeHtml, truncate, iconImgHtml, formatKindsBadge, formatString } from './utils.js';
 
 /**
- * Renders Expanding Trace Columns (Miller-Columns) using neighbor lists computed in C#.
+ * Renders Expanding Trace Columns (Miller-Columns) using neighbor lists computed in C#,
+ * with accurate directional connector arrows and clickable edges/badges that populate
+ * the right Info Panel just like Subway.
  */
 export function renderTraceView(columnsContainer, connectorsSvg, scrollContainer, state, callbacks) {
-    // Preserve vertical scroll per column and horizontal scroll so clicking a row far down
-    // never jumps back to the top.
     const prevColScrollTops = [...columnsContainer.querySelectorAll('.trace-col-body')].map(b => b.scrollTop);
     const prevScrollLeft = scrollContainer.scrollLeft;
     const prevColCount = prevColScrollTops.length;
@@ -27,7 +27,6 @@ export function renderTraceView(columnsContainer, connectorsSvg, scrollContainer
         columnsContainer.appendChild(buildNeighborColumn(colIdx, prevSelected, col, state, callbacks));
     }
 
-    // Restore each existing column's scrollTop before drawing connectors.
     const newBodies = [...columnsContainer.querySelectorAll('.trace-col-body')];
     newBodies.forEach((body, idx) => {
         if (idx < prevColScrollTops.length) {
@@ -36,7 +35,6 @@ export function renderTraceView(columnsContainer, connectorsSvg, scrollContainer
     });
     scrollContainer.scrollLeft = prevScrollLeft;
 
-    // If a brand-new column opened to the right, gently bring it into view horizontally.
     if (newBodies.length > prevColCount) {
         const maxScroll = Math.max(0, scrollContainer.scrollWidth - scrollContainer.clientWidth);
         if (maxScroll > scrollContainer.scrollLeft) {
@@ -44,10 +42,10 @@ export function renderTraceView(columnsContainer, connectorsSvg, scrollContainer
         }
     }
 
-    requestAnimationFrame(() => drawTraceConnectors(columnsContainer, connectorsSvg, scrollContainer));
+    requestAnimationFrame(() => drawTraceConnectors(columnsContainer, connectorsSvg, scrollContainer, state, callbacks));
 }
 
-export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollContainer) {
+export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollContainer, state, callbacks) {
     const cols = [...columnsContainer.querySelectorAll('.trace-col')];
     if (cols.length < 2) {
         connectorsSvg.innerHTML = '';
@@ -58,6 +56,24 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
     connectorsSvg.setAttribute('height', scrollContainer.clientHeight);
     connectorsSvg.innerHTML = '';
 
+    const defs = svgEl('defs');
+    defs.innerHTML = `
+        <marker id="tr-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7.5" markerHeight="7.5" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#94a3b8" />
+        </marker>
+        <marker id="tr-arrow-sel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+        </marker>
+        <marker id="tr-arrow-bridge" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#7c3aed" />
+        </marker>
+        <marker id="tr-arrow-active" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#ea580c" />
+        </marker>
+    `;
+    connectorsSvg.appendChild(defs);
+
+    const isIncoming = state?.direction === 'incoming';
     const scrollRect = scrollContainer.getBoundingClientRect();
     const scrollLeft = scrollContainer.scrollLeft;
 
@@ -67,31 +83,93 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
         if (selectedRows.length === 0 || rightRows.length === 0) continue;
 
         const rightSelected = [...cols[i + 1].querySelectorAll('.trace-row.selected')];
-        const targets = rightSelected.length > 0 ? rightSelected : rightRows.slice(0, 14);
+        const targets = rightSelected.length > 0 ? rightSelected : rightRows.slice(0, 18);
 
         for (const srcRow of selectedRows) {
+            const srcId = srcRow.dataset.typeId;
             const sr = srcRow.getBoundingClientRect();
+            if (sr.bottom < scrollRect.top || sr.top > scrollRect.bottom) continue;
             const x1 = sr.right - scrollRect.left + scrollLeft;
             const y1 = sr.top + sr.height / 2 - scrollRect.top;
 
             for (const dstRow of targets) {
+                const dstId = dstRow.dataset.typeId;
+                const fromIds = dstRow._traceItem?.fromIds || [];
+                // Only draw connectors for genuine (srcId, dstId) pairs!
+                if (fromIds.length > 0 && !fromIds.includes(srcId)) continue;
+
                 const dr = dstRow.getBoundingClientRect();
                 if (dr.bottom < scrollRect.top || dr.top > scrollRect.bottom) continue;
                 const x2 = dr.left - scrollRect.left + scrollLeft;
                 const y2 = dr.top + dr.height / 2 - scrollRect.top;
-                const cx = (x1 + x2) / 2;
 
-                const isBridge = dstRow.classList.contains('is-bridge');
+                const stub = Math.min(6, Math.max(2, (x2 - x1) * 0.18));
+                const sx = x1 + stub;
+                const ex = x2 - stub;
+                const cx = (sx + ex) / 2;
+                const d = `M ${x1} ${y1} L ${sx} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${ex} ${y2} L ${x2} ${y2}`;
+
+                const item = dstRow._traceItem || { kinds: [], weight: 1, isBridge: false };
+                const isBridge = Boolean(item.isBridge);
                 const isSel = dstRow.classList.contains('selected');
 
-                connectorsSvg.appendChild(svgEl('path', {
-                    d: `M ${x1} ${y1} C ${cx} ${y1}, ${cx} ${y2}, ${x2} ${y2}`,
+                const depSourceId = isIncoming ? dstId : srcId;
+                const depTargetId = isIncoming ? srcId : dstId;
+                const edgeKey = `${depSourceId}->${depTargetId}:${isBridge}`;
+                const isSelectedEdge = state?.selectedEdgeKey === edgeKey;
+
+                const edgeObj = {
+                    dependencySourceId: depSourceId,
+                    dependencyTargetId: depTargetId,
+                    isBridge,
+                    kinds: item.kinds || [],
+                    weight: item.weight || 1
+                };
+
+                const stroke = isSelectedEdge
+                    ? '#ea580c'
+                    : (isBridge ? '#7c3aed' : (isSel ? '#2563eb' : '#94a3b8'));
+                const marker = isSelectedEdge
+                    ? 'url(#tr-arrow-active)'
+                    : (isBridge ? 'url(#tr-arrow-bridge)' : (isSel ? 'url(#tr-arrow-sel)' : 'url(#tr-arrow)'));
+
+                const attrs = {
+                    d,
                     fill: 'none',
-                    stroke: isBridge ? '#7c3aed' : (isSel ? '#2563eb' : '#cbd5e1'),
-                    'stroke-width': isSel ? 2.2 : 1.2,
+                    stroke,
+                    'stroke-width': isSelectedEdge ? 2.8 : (isSel ? 2.1 : 1.35),
                     'stroke-dasharray': isBridge ? '4,3' : '',
-                    opacity: isSel ? 0.95 : 0.7
-                }));
+                    opacity: isSelectedEdge || isSel ? 0.95 : 0.72,
+                    class: 'trace-edge' + (isSelectedEdge ? ' selected-edge' : '')
+                };
+                if (isIncoming) {
+                    attrs['marker-start'] = marker;
+                } else {
+                    attrs['marker-end'] = marker;
+                }
+
+                const visiblePath = svgEl('path', attrs);
+                const hitPath = svgEl('path', { d, class: 'trace-edge-hit' });
+
+                if (callbacks) {
+                    hitPath.addEventListener('mouseenter', () => {
+                        visiblePath.setAttribute('stroke-width', '2.8');
+                        visiblePath.setAttribute('opacity', '1');
+                        callbacks.onHoverEdge?.(edgeObj);
+                    });
+                    hitPath.addEventListener('mouseleave', () => {
+                        visiblePath.setAttribute('stroke-width', isSelectedEdge ? '2.8' : (isSel ? '2.1' : '1.35'));
+                        visiblePath.setAttribute('opacity', isSelectedEdge || isSel ? '0.95' : '0.72');
+                        callbacks.onLeave?.();
+                    });
+                    hitPath.addEventListener('click', (ev) => {
+                        ev.stopPropagation();
+                        callbacks.onClickEdge?.(edgeObj, edgeKey);
+                    });
+                }
+
+                connectorsSvg.appendChild(visiblePath);
+                connectorsSvg.appendChild(hitPath);
             }
         }
     }
@@ -102,7 +180,7 @@ function buildStartColumn(t, state, callbacks) {
     col.className = 'trace-col';
     col.innerHTML = `<div class="trace-col-header"><span>★ Start (Hop 0)</span><span>1</span></div><div class="trace-col-body"></div>`;
     col.querySelector('.trace-col-body').appendChild(
-        createTraceRow(0, { typeId: t.id, kinds: [], weight: 0, isBridge: false, isCycle: false }, true, state, callbacks)
+        createTraceRow(0, { typeId: t.id, fromIds: [], kinds: [], weight: 0, isBridge: false, isCycle: false }, true, state, callbacks)
     );
     return col;
 }
@@ -146,7 +224,6 @@ function buildNeighborColumn(colIdx, parentIds, colState, state, callbacks) {
         }
     }
 
-    // Group normal neighbors by assembly
     const byAsm = new Map();
     for (const item of normal) {
         const t = state.typesById.get(item.typeId);
@@ -191,11 +268,16 @@ function createTraceRow(colIdx, item, isSelected, state, callbacks) {
     row.className = 'trace-row' +
         (isSelected ? ' selected' : '') +
         (item.isBridge ? ' is-bridge' : '');
+    row.dataset.typeId = t.id;
+    row._traceItem = item;
 
     const kindText = formatKindsBadge(item.kinds, item.isBridge);
+    const relTitle = item.isBridge
+        ? 'Implements (Flow) — click to inspect relationships in Info panel'
+        : `${(item.kinds || []).join(', ')} (${item.weight}) — click to inspect relationships in Info panel`;
     const relTag = item.isBridge
-        ? `<span class="rel-tag bridge">${escapeHtml(kindText)}</span>`
-        : (kindText ? `<span class="rel-tag" title="${escapeHtml((item.kinds || []).join(', '))}">${escapeHtml(kindText)}${item.weight > 1 ? ' ×' + item.weight : ''}</span>` : '');
+        ? `<span class="rel-tag bridge clickable" title="${escapeHtml(relTitle)}">${escapeHtml(kindText)}</span>`
+        : (kindText ? `<span class="rel-tag clickable" title="${escapeHtml(relTitle)}">${escapeHtml(kindText)}${item.weight > 1 ? ' ×' + item.weight : ''}</span>` : '');
     const cycTag = item.isCycle ? '<span class="rel-tag cycle" title="Already visited earlier in trail (cycle)">⟳</span>' : '';
 
     row.innerHTML = `
@@ -206,6 +288,26 @@ function createTraceRow(colIdx, item, isSelected, state, callbacks) {
         </div>
         <div class="trace-row-meta">${cycTag}${relTag}</div>
     `;
+
+    // Clicking the relationship badge inspects the bundled relationships in the right Info Panel!
+    const badgeEl = row.querySelector('.rel-tag.clickable');
+    if (badgeEl && colIdx > 0 && item.fromIds && item.fromIds.length > 0) {
+        badgeEl.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const isIncoming = state.direction === 'incoming';
+            const parentId = item.fromIds[0];
+            const depSourceId = isIncoming ? t.id : parentId;
+            const depTargetId = isIncoming ? parentId : t.id;
+            const edgeKey = `${depSourceId}->${depTargetId}:${Boolean(item.isBridge)}`;
+            callbacks.onClickEdge?.({
+                dependencySourceId: depSourceId,
+                dependencyTargetId: depTargetId,
+                isBridge: Boolean(item.isBridge),
+                kinds: item.kinds || [],
+                weight: item.weight || 1
+            }, edgeKey);
+        });
+    }
 
     row.addEventListener('mouseenter', () => callbacks.onHoverType(t.id));
     row.addEventListener('mouseleave', () => callbacks.onLeave());

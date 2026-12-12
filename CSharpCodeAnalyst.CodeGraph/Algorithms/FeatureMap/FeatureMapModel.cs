@@ -137,6 +137,7 @@ public sealed class FeatureMapSpotlight
 /// <summary>One row inside an Expanding Trace Column.</summary>
 public sealed record FeatureMapTraceItem(
     string TypeId,
+    IReadOnlyList<string> FromIds,
     IReadOnlyList<string> Kinds,
     int Weight,
     bool IsBridge,

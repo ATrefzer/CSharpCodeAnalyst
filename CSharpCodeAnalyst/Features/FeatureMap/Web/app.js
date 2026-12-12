@@ -510,18 +510,35 @@ function renderFlowPane() {
             requestTraceColumnFromHost(1);
         }
 
-        renderTraceView(el.traceColumns, el.traceConnectors, el.traceScroll, state, {
+        const traceCallbacks = {
             onHoverType: (id) => {
+                cancelHoverLeave();
                 state.hoveredTypeId = id;
                 state.hoveredEdge = null;
-                renderTreemapPathOverlay(el.mapSvg, state);
+                if (!state.selectedTypeId) {
+                    renderTreemapPathOverlay(el.mapSvg, state);
+                }
                 renderGlobalFooter();
             },
-            onLeave: () => {
+            onHoverEdge: (edge) => {
+                cancelHoverLeave();
+                state.hoveredEdge = edge;
                 state.hoveredTypeId = null;
-                renderTreemapPathOverlay(el.mapSvg, state);
                 renderGlobalFooter();
             },
+            onClickEdge: (edge, edgeKey) => {
+                state.selectedEdgeKey = edgeKey;
+                state.hoveredEdge = edge;
+                drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll, state, traceCallbacks);
+                renderGlobalFooter();
+                postToHost({
+                    type: 'selectEdge',
+                    sourceId: edge.dependencySourceId,
+                    targetId: edge.dependencyTargetId,
+                    isBridge: edge.isBridge
+                });
+            },
+            onLeave: scheduleHoverLeave,
             onSelectRow: (colIdx, typeId, multi) => {
                 if (colIdx > 0) {
                     const sel = state.traceColumns[colIdx].selectedIds;
@@ -549,9 +566,12 @@ function renderFlowPane() {
             },
             onDblClickType: (id) => setStartType(id, true),
             onRedrawConnectors: () => requestAnimationFrame(() =>
-                drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll)),
+                drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll, state, traceCallbacks)),
             onContextMenu: (ev, id) => openContextMenu(ev, id)
-        });
+        };
+
+        state.activeTraceCallbacks = traceCallbacks;
+        renderTraceView(el.traceColumns, el.traceConnectors, el.traceScroll, state, traceCallbacks);
 
         const trailCount = getCuratedTraceIds().length;
         el.traceSummary.textContent = `Trail: ${trailCount} ${trailCount === 1 ? 'type' : 'types'} · Ctrl+Click for multi-select`;
@@ -1170,7 +1190,7 @@ function initEvents() {
         dragging = false;
         el.splitter.classList.remove('dragging');
         renderTreemap();
-        if (state.flowMode === 'trace') drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll);
+        if (state.flowMode === 'trace') drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll, state, state.activeTraceCallbacks);
     });
 
     // Clicking empty canvas background in Treemap or Subway releases any active pin
@@ -1197,7 +1217,7 @@ function initEvents() {
     });
 
     el.traceScroll.addEventListener('scroll', () =>
-        requestAnimationFrame(() => drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll)));
+        requestAnimationFrame(() => drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll, state, state.activeTraceCallbacks)));
 
     let resizeRaf = 0;
     let lastMapW = 0;
@@ -1213,7 +1233,7 @@ function initEvents() {
                 lastMapH = mh;
                 renderTreemap();
             }
-            if (state.flowMode === 'trace') drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll);
+            if (state.flowMode === 'trace') drawTraceConnectors(el.traceColumns, el.traceConnectors, el.traceScroll, state, state.activeTraceCallbacks);
         });
     });
     ro.observe(el.mapStage);

@@ -215,6 +215,8 @@ public class FeatureMapEngineTests
         var neighbors = engine.GetTraceNeighbors([iface.Id], query);
 
         Assert.That(neighbors.Bridges.Select(b => b.TypeId), Is.EquivalentTo(new[] { impl.Id }));
+        Assert.That(neighbors.Bridges[0].FromIds, Is.EquivalentTo(new[] { iface.Id }));
         Assert.That(neighbors.Normal.Select(n => n.TypeId), Is.EquivalentTo(new[] { helper.Id }));
+        Assert.That(neighbors.Normal[0].FromIds, Is.EquivalentTo(new[] { iface.Id }));
     }
 }

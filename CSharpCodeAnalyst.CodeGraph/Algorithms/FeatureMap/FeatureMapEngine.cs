@@ -140,6 +140,7 @@ public sealed class FeatureMapEngine
                     targetBucket[edge.TargetId] = acc;
                 }
 
+                acc.FromIds.Add(srcId);
                 acc.Weight += edge.Weight;
                 foreach (var kind in edge.Kinds)
                 {
@@ -398,6 +399,7 @@ public sealed class FeatureMapEngine
         return bucket
             .Select(kv => new FeatureMapTraceItem(
                 TypeId: kv.Key,
+                FromIds: kv.Value.FromIds.OrderBy(id => id, StringComparer.Ordinal).ToList(),
                 Kinds: kv.Value.Kinds
                     .OrderBy(k => Enum.TryParse<RelationshipType>(k, out var rt)
                         ? FeatureMapModelBuilder.GetRelationshipPriority(rt)
@@ -427,6 +429,7 @@ public sealed class FeatureMapEngine
     private sealed class TraceAccumulator(bool isBridge, bool isCycle)
     {
         public int Weight { get; set; }
+        public HashSet<string> FromIds { get; } = new(StringComparer.Ordinal);
         public HashSet<string> Kinds { get; } = new(StringComparer.Ordinal);
         public bool IsBridge { get; } = isBridge;
         public bool IsCycle { get; } = isCycle;

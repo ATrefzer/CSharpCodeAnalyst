@@ -721,7 +721,20 @@ html, body {
     top: 0;
     left: 0;
     pointer-events: none;
-    z-index: 1;
+    z-index: 3;
+}
+
+.trace-edge {
+    fill: none;
+    pointer-events: none;
+}
+
+.trace-edge-hit {
+    fill: none;
+    stroke: transparent;
+    stroke-width: 11px;
+    cursor: pointer;
+    pointer-events: stroke;
 }
 
 .trace-columns {
@@ -806,7 +819,17 @@ html, body {
     font-weight: 600;
 }
 
+.rel-tag.clickable {
+    cursor: pointer;
+}
+
+.rel-tag.clickable:hover {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
 .rel-tag.bridge { background: #ede9fe; color: #6d28d9; }
+.rel-tag.bridge.clickable:hover { background: #ddd6fe; color: #5b21b6; }
 .rel-tag.cycle { background: var(--cycle-soft); color: var(--cycle); }
 
 .trace-util-toggle {
