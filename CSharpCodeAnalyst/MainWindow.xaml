@@ -79,6 +79,9 @@
                 <RibbonContextualTabGroup Header="{x:Static resources:Strings.CodeExplorerTools_Header}"
                                           Background="#3B82F6"
                                           Visibility="{Binding IsCodeExplorerTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <RibbonContextualTabGroup Header="{x:Static resources:Strings.ArchitecturalRulesTools_Header}"
+                                          Background="#16A34A"
+                                          Visibility="{Binding IsArchitecturalRulesTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
             </Ribbon.ContextualTabGroups>
             <Ribbon.ApplicationMenu>
                 <RibbonApplicationMenu KeyTip="F">
@@ -507,6 +510,88 @@
                     </Grid>
                 </RibbonGroup>
             </RibbonTab>
+
+            <!-- Contextual: Architectural Rules, visible only while the Architectural Rules tab is active -->
+            <RibbonTab x:Name="ArchitecturalRulesRibbonTab"
+                       Header="{x:Static resources:Strings.ArchitecturalRules_Header}"
+                       ContextualTabGroupHeader="{x:Static resources:Strings.ArchitecturalRulesTools_Header}"
+                       KeyTip="R">
+                <RibbonGroup Header="{x:Static resources:Strings.Rules_Validation_Header}"
+                             LargeImageSource="/Resources/synchronize_32.png">
+                    <RibbonButton Label="{x:Static resources:Strings.Rules_Validate_Label}"
+                                  LargeImageSource="/Resources/synchronize_32.png"
+                                  Command="{Binding ArchitecturalRules.ValidateCommand}" KeyTip="VA">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Rules_Validate_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+                </RibbonGroup>
+
+                <RibbonGroup Header="{x:Static resources:Strings.File_Header}"
+                             LargeImageSource="/Resources/save_project.png">
+                    <RibbonButton Label="{x:Static resources:Strings.Rules_Load_Label}"
+                                  LargeImageSource="/Resources/load_project.png"
+                                  Command="{Binding ArchitecturalRules.LoadFileCommand}" KeyTip="LO">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Rules_Load_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.Rules_Save_Label}"
+                                  LargeImageSource="/Resources/save_project.png"
+                                  Command="{Binding ArchitecturalRules.SaveFileCommand}" KeyTip="SA">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Rules_Save_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.Clear_Label}"
+                                  LargeImageSource="/Resources/trash-can_32.png"
+                                  Command="{Binding ArchitecturalRules.ClearCommand}" KeyTip="CL">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Rules_Clear_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+                </RibbonGroup>
+
+                <RibbonGroup Header="{x:Static resources:Strings.Rules_Maintenance_Header}"
+                             LargeImageSource="/Resources/workflow.png">
+                    <RibbonButton Label="{x:Static resources:Strings.Rules_Generate_Label}"
+                                  LargeImageSource="/Resources/workflow.png"
+                                  Command="{Binding ArchitecturalRules.GenerateRulesCommand}" KeyTip="GE">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Rules_Generate_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.Rules_RemoveUnused_Label}"
+                                  LargeImageSource="/Resources/clear_32.png"
+                                  Command="{Binding ArchitecturalRules.RemoveUnusedRulesCommand}" KeyTip="RU">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Rules_RemoveUnused_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.Rules_AcceptBaseline_Label}"
+                                  LargeImageSource="/Resources/snapshot_32.png"
+                                  Command="{Binding ArchitecturalRules.AcceptBaselineCommand}" KeyTip="AB">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Rules_AcceptBaseline_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+                </RibbonGroup>
+
+                <RibbonGroup Header="{x:Static resources:Strings.Rules_Cli_Header}"
+                             LargeImageSource="/Resources/clipboard_32.png">
+                    <RibbonButton Label="{x:Static resources:Strings.Rules_CopyCommandLine}"
+                                  LargeImageSource="/Resources/clipboard_32.png"
+                                  Command="{Binding ArchitecturalRules.CopyCommandLineCommand}" KeyTip="CM">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Rules_CopyCommandLine_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+                </RibbonGroup>
+            </RibbonTab>
         </Ribbon>
 
         <Grid Grid.Row="1" x:Name="SplitterGrid">
@@ -570,7 +655,8 @@
 
 
             <!-- Without ClipToBounds we can draw the nodes over the tree and ribbon.-->
-            <TabControl Grid.Column="2" SelectedIndex="{Binding SelectedRightTabIndex}" x:Name="WorkingArea">
+            <TabControl Grid.Column="2" SelectedIndex="{Binding SelectedRightTabIndex}" x:Name="WorkingArea"
+                        SelectionChanged="WorkingArea_SelectionChanged">
                 <!-- Web View is the first tab so its WebView2 initializes eagerly at start-up
                      (a non-selected WPF tab is not in the visual tree, so it could not init). -->
                 <TabItem Header="{x:Static resources:Strings.WebView_TabHeader}">

@@ -64,20 +64,56 @@ public partial class MainWindow
 
     private void MainViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (sender is not MainViewModel mainVm)
+        {
+            return;
+        }
+
         if (e.PropertyName == nameof(MainViewModel.IsCodeExplorerTabSelected) &&
-            sender is MainViewModel { IsCodeExplorerTabSelected: true } &&
+            mainVm.IsCodeExplorerTabSelected &&
             _hasUsedCodeExplorerRibbonTab)
         {
-            // Activate the contextual tab once the Visibility binding has unhidden it.
-            Dispatcher.BeginInvoke(() =>
-            {
-                if (DataContext is MainViewModel { IsCodeExplorerTabSelected: true } &&
-                    CodeExplorerRibbonTab.Visibility == Visibility.Visible)
-                {
-                    MainRibbon.SelectedItem = CodeExplorerRibbonTab;
-                }
-            }, DispatcherPriority.Input);
+            ActivateContextualRibbonTab(CodeExplorerRibbonTab, () => mainVm.IsCodeExplorerTabSelected);
         }
+        else if (e.PropertyName == nameof(MainViewModel.IsArchitecturalRulesTabSelected) &&
+                 mainVm.IsArchitecturalRulesTabSelected)
+        {
+            // Architectural Rules has no inline toolbar, so its contextual tab activates immediately.
+            ActivateContextualRibbonTab(ArchitecturalRulesRibbonTab, () => mainVm.IsArchitecturalRulesTabSelected);
+        }
+    }
+
+    private void ActivateContextualRibbonTab(RibbonTab tab, Func<bool> isStillSelected)
+    {
+        // Activate the contextual tab once the Visibility binding has unhidden it.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (isStillSelected() && tab.Visibility == Visibility.Visible)
+            {
+                MainRibbon.SelectedItem = tab;
+            }
+        }, DispatcherPriority.Input);
+    }
+
+    private void WorkingArea_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Ignore SelectionChanged events bubbling up from DataGrids or ComboBoxes inside tabs.
+        if (!ReferenceEquals(e.OriginalSource, WorkingArea))
+        {
+            return;
+        }
+
+        if (DataContext is MainViewModel mainVm)
+        {
+            mainVm.ActiveDynamicTab = GetDynamicTabViewModel(WorkingArea.SelectedItem);
+        }
+    }
+
+    private static ITabViewModel? GetDynamicTabViewModel(object? selectedItem)
+    {
+        return selectedItem is TabItem tabItem
+            ? tabItem.Tag as ITabViewModel ?? tabItem.Content as ITabViewModel
+            : null;
     }
 
     /// <summary>
@@ -152,7 +188,15 @@ public partial class MainWindow
             }
         };
 
-        mainVm.DynamicTabActivated += tab => { WorkingArea.SelectedItem = FindDynamicTabItem(tab); };
+        mainVm.DynamicTabActivated += tab =>
+        {
+            var tabItem = FindDynamicTabItem(tab);
+            WorkingArea.SelectedItem = tabItem;
+            if (ReferenceEquals(tab, mainVm.ArchitecturalRules) && mainVm.IsArchitecturalRulesTabSelected)
+            {
+                ActivateContextualRibbonTab(ArchitecturalRulesRibbonTab, () => mainVm.IsArchitecturalRulesTabSelected);
+            }
+        };
     }
 
     private TabItem? FindDynamicTabItem(ITabViewModel tab)
