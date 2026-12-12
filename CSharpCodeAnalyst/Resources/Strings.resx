@@ -1849,10 +1849,16 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
     <value>No matching type found</value>
   </data>
   <data name="FeatureMapWeb_PathIdleHint" xml:space="preserve">
-    <value>Hover or click a reached type to trace its shortest path.</value>
+    <value>Hover or click a reached type within the hop limit.</value>
   </data>
   <data name="FeatureMapWeb_PathNodeTooltip" xml:space="preserve">
     <value>{0} (Click: select · Double-click: set as start)</value>
+  </data>
+  <data name="FeatureMapWeb_ShortestPathLabel" xml:space="preserve">
+    <value>Shortest path:</value>
+  </data>
+  <data name="FeatureMapWeb_ShortestPathTooltip" xml:space="preserve">
+    <value>Shortest path from the start type within the active hop limit (may be shorter than a manually traced column trail)</value>
   </data>
   <data name="FeatureMapWeb_RefsMany" xml:space="preserve">
     <value>{0} refs</value>

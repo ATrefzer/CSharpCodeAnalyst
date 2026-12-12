@@ -704,8 +704,21 @@ function renderFooterPathRow() {
     const focusId = pinnedTarget || hoveredReached;
     const path = reconstructShortestPath(state.spotlight, focusId);
 
+    if (!state.startTypeId) {
+        return;
+    }
+
+    const label = document.createElement('span');
+    label.className = 'footer-path-label';
+    label.title = uiText('ShortestPathTooltip');
+    label.textContent = uiText('ShortestPathLabel');
+    el.footerPathSteps.appendChild(label);
+
     if (!path || path.nodes.length < 2) {
-        el.footerPathSteps.innerHTML = `<span class="footer-idle">${escapeHtml(state.startTypeId ? uiText('PathIdleHint') : '')}</span>`;
+        const idle = document.createElement('span');
+        idle.className = 'footer-idle';
+        idle.textContent = uiText('PathIdleHint');
+        el.footerPathSteps.appendChild(idle);
         return;
     }
 

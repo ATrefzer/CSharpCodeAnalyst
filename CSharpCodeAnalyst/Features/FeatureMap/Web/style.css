@@ -1010,6 +1010,16 @@ html, body {
     flex: 1;
 }
 
+.footer-path-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--text);
+    white-space: nowrap;
+    flex-shrink: 0;
+    margin-right: 2px;
+    cursor: help;
+}
+
 .story-node {
     display: inline-flex;
     align-items: center;
