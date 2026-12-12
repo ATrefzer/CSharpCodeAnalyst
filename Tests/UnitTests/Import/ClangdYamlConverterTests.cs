@@ -375,6 +375,9 @@ public class ClangdYamlConverterTests
     [Test]
     public void EnumConstantReference_LiftsToEnclosingEnum()
     {
+        // enum class Color { Red }: only a scoped enum appears in its enumerators' Scope. No definition
+        // reference here, so the Scope is all the converter has. Unscoped enums: see
+        // UnscopedEnumConstant_LiftsToTheEnumNamedByItsDefinitionReference.
         var yaml = """
                    --- !Symbol
                    ID:              E1
@@ -803,5 +806,219 @@ public class ClangdYamlConverterTests
         Assert.That(typeGraph.Vertices, Contains.Item(freeClass.Id));
         Assert.That(typeGraph.Out["C_WORKER"], Contains.Item(freeClass.Id));
         Assert.That(typeGraph.Out[freeClass.Id], Contains.Item("C_WORKER"));
+    }
+
+    // Shape of the following documents verified against real clangd-indexer output.
+
+    private static string Symbol(string id, string name, string scope, string kind, string file, int line,
+        string? definitionFile = null, string templateArgs = "")
+    {
+        var definition = definitionFile is null
+            ? string.Empty
+            : $"Definition:\n  FileURI:         'file://{definitionFile}'\n  Start:\n    Line:            {line}\n    Column:          0\n";
+        return $"--- !Symbol\nID:              {id}\nName:            '{name}'\nScope:           '{scope}'\n" +
+               $"SymInfo:\n  Kind:            {kind}\n  Lang:            Cpp\n" +
+               $"CanonicalDeclaration:\n  FileURI:         'file://{file}'\n  Start:\n    Line:            {line}\n    Column:          0\n" +
+               definition +
+               $"TemplateSpecializationArgs: '{templateArgs}'\n...\n";
+    }
+
+    private static string Refs(string targetId, params (int Kind, string File, int Line, string ContainerId)[] references)
+    {
+        var text = $"--- !Refs\nID:              {targetId}\nReferences:\n";
+        foreach (var (kind, file, line, containerId) in references)
+        {
+            text += $"  - Kind:            {kind}\n    Location:\n      FileURI:         'file://{file}'\n" +
+                    $"      Start:\n        Line:            {line}\n        Column:          4\n" +
+                    $"    Container:\n      ID:              {containerId}\n";
+        }
+
+        return text + "...\n";
+    }
+
+    [Test]
+    public void UnscopedEnumConstant_LiftsToTheEnumNamedByItsDefinitionReference()
+    {
+        // enum Color { Red }; in namespace ui. Clang leaves an unscoped enum out of its enumerators'
+        // qualified names, so Red's Scope is 'ui::' (not 'ui::Color::'). Only the definition reference
+        // (Kind 10 = Definition | Spelled) names the Enum, as its Container - and here it comes after the usage.
+        var yaml = Symbol("E1", "Color", "ui::", "Enum", "/src/color.h", 1) +
+                   Symbol("E2", "Red", "ui::", "EnumConstant", "/src/color.h", 2) +
+                   Symbol("F1", "Paint", "ui::", "Function", "/src/paint.cpp", 5) +
+                   Refs("E2", (12, "/src/paint.cpp", 7, "F1"), (10, "/src/color.h", 2, "E1"));
+
+        var converter = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/src");
+        var graph = converter.Convert(WriteYaml("unscoped.yaml", yaml), "Ui");
+
+        Assert.That(HasRelationship(graph, "F1", "E1", RelationshipType.Uses), Is.True);
+        Assert.That(graph.Nodes.ContainsKey("E2"), Is.False);
+        Assert.That(converter.SkippedUnresolvedReferences, Is.Zero);
+    }
+
+    [Test]
+    public void AnonymousEnumConstantInClass_LiftsToTheEnclosingClass()
+    {
+        // class Widget { enum { MaxItems = 8 }; }; The anonymous enum is no symbol, so the definition
+        // reference's Container is the class itself.
+        var yaml = Symbol("C1", "Widget", "", "Class", "/src/widget.h", 1) +
+                   Symbol("E2", "MaxItems", "Widget::", "EnumConstant", "/src/widget.h", 3) +
+                   Symbol("F1", "Layout", "", "Function", "/src/layout.cpp", 5) +
+                   Refs("E2", (10, "/src/widget.h", 3, "C1"), (12, "/src/layout.cpp", 7, "F1"));
+
+        var graph = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/src").Convert(WriteYaml("anon-enum.yaml", yaml), "Ui");
+
+        Assert.That(HasRelationship(graph, "F1", "C1", RelationshipType.Uses), Is.True);
+    }
+
+    [Test]
+    public void MemberOfAClassDeclaredOutsideTheSourceRoot_IsSkipped_InsteadOfTurningTheClassIntoANamespace()
+    {
+        // Source root /repo/src, class declared in /repo/include: only the out-of-line definitions of its
+        // members match the root. A free function next to them must still be imported.
+        var yaml = Symbol("C1", "Widget", "gui::", "Class", "/repo/include/widget.h", 1) +
+                   Symbol("M1", "paint", "gui::Widget::", "InstanceMethod", "/repo/include/widget.h", 3, "/repo/src/widget.cpp") +
+                   Symbol("M2", "Widget", "gui::Widget::", "Constructor", "/repo/include/widget.h", 2, "/repo/src/widget.cpp") +
+                   Symbol("F1", "helper", "gui::", "Function", "/repo/src/widget.cpp", 20, "/repo/src/widget.cpp");
+
+        var converter = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/repo/src");
+        var graph = converter.Convert(WriteYaml("outside.yaml", yaml), "Gui");
+
+        Assert.That(graph.Nodes.ContainsKey("M1"), Is.False);
+        Assert.That(graph.Nodes.ContainsKey("M2"), Is.False);
+        Assert.That(graph.Nodes.Values.Any(n => n.ElementType == CodeElementType.Namespace && n.Name == "Widget"), Is.False);
+        Assert.That(converter.SkippedExternalSymbols, Is.EqualTo(3));
+        Assert.That(graph.Nodes["F1"].FullName, Is.EqualTo("Gui.gui._free.helper"));
+    }
+
+    [Test]
+    public void MemberOfAnAnonymousUnion_IsAttachedToTheEnclosingType()
+    {
+        // struct Packet { union { int raw; float value; }; }; The unnamed union is no symbol.
+        var yaml = Symbol("S1", "Packet", "net::", "Struct", "/src/packet.h", 1) +
+                   Symbol("F1", "raw", "net::Packet::(anonymous union)::", "Field", "/src/packet.h", 3) +
+                   Symbol("F2", "bits", "net::Packet::(anonymous struct)::(unnamed union)::", "Field", "/src/packet.h", 5);
+
+        var graph = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/src").Convert(WriteYaml("union.yaml", yaml), "Net");
+
+        Assert.That(graph.Nodes["F1"].Parent?.Id, Is.EqualTo("S1"));
+        Assert.That(graph.Nodes["F2"].Parent?.Id, Is.EqualTo("S1"));
+        Assert.That(graph.Nodes.Values.Count(n => n.ElementType == CodeElementType.Namespace), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void MemberOfAPartialSpecialization_IsAttachedToThatSpecialization()
+    {
+        // template <class Scalar> struct Codec<geo::Cone<Scalar>> { static void Put(); };
+        // The specialization's args are spelled as written, its members' Scope uses canonical parameter names.
+        var yaml = Symbol("P0", "Codec", "io::", "Struct", "/src/serializer.h", 1) +
+                   Symbol("P1", "Codec", "io::", "Struct", "/src/serializer.h", 10, templateArgs: "<geo::Cone<Scalar>>") +
+                   Symbol("P2", "Codec", "io::", "Struct", "/src/serializer.h", 20, templateArgs: "<geo::Segment<T>>") +
+                   Symbol("P3", "Codec", "io::", "Struct", "/src/serializer.h", 30, templateArgs: "<std::pair<K,V>>") +
+                   Symbol("M1", "Put", "io::Codec<geo::Cone<type-parameter-0-0>>::", "StaticMethod", "/src/serializer.h", 11) +
+                   Symbol("M2", "Put", "io::Codec<geo::Segment<type-parameter-0-0>>::", "StaticMethod", "/src/serializer.h", 21) +
+                   Symbol("M3", "Put", "io::Codec<std::pair<type-parameter-0-0,type-parameter-0-1>>::", "StaticMethod", "/src/serializer.h", 31);
+
+        var graph = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/src").Convert(WriteYaml("partial.yaml", yaml), "Io");
+
+        Assert.That(graph.Nodes["M1"].Parent?.Id, Is.EqualTo("P1"));
+        Assert.That(graph.Nodes["M2"].Parent?.Id, Is.EqualTo("P2"));
+        Assert.That(graph.Nodes["M3"].Parent?.Id, Is.EqualTo("P3"));
+    }
+
+    [Test]
+    public void SpecializedMemberWithoutAClassSymbol_IsAttachedToThePrimaryTemplate()
+    {
+        // template <> void Cache<Sensor>::Reset() { ... } - an explicitly specialized member
+        // function: the class specialization is implicit and has no symbol of its own.
+        var yaml = Symbol("T1", "Cache", "app::", "Class", "/src/cache.h", 1) +
+                   Symbol("M1", "Reset", "app::Cache<app::Sensor>::", "InstanceMethod", "/src/cache.cpp", 40);
+
+        var graph = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/src").Convert(WriteYaml("explicit.yaml", yaml), "App");
+
+        Assert.That(graph.Nodes["M1"].Parent?.Id, Is.EqualTo("T1"));
+    }
+
+    [Test]
+    public void MemberOfAClassDeclaredInsideAFunction_IsAttachedToThatLocalClass()
+    {
+        // void Sorter::Sort(geo::Point) { struct ByLength { bool operator()(...); }; }
+        // The local class has an empty Scope; its members' Scope contains the function, with '::' in the parameters.
+        var yaml = Symbol("C1", "Sorter", "app::", "Class", "/src/sorter.h", 1) +
+                   Symbol("L1", "ByLength", "", "Struct", "/src/sorter.cpp", 10) +
+                   Symbol("M1", "operator()", "app::Sorter::Sort(geo::Point)::ByLength::", "InstanceMethod", "/src/sorter.cpp", 12);
+
+        var graph = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/src").Convert(WriteYaml("local.yaml", yaml), "App");
+
+        Assert.That(graph.Nodes["M1"].Parent?.Id, Is.EqualTo("L1"));
+    }
+
+    [Test]
+    public void TypeAliasUsage_LiftsToTheTypesItsDeclarationNames_ThroughAliasesOfAliases()
+    {
+        // using Points = std::vector<Point>;  using Path = Points;  typedef Map<Key, Value> Table;
+        // References inside an alias declaration have the alias as Container. The usages come first here.
+        var yaml = Symbol("P", "Point", "geo::", "Class", "/src/point.h", 1) +
+                   Symbol("K", "Key", "geo::", "Class", "/src/table.h", 1) +
+                   Symbol("V", "Value", "geo::", "Class", "/src/table.h", 2) +
+                   Symbol("A1", "Points", "geo::", "TypeAlias", "/src/point.h", 5) +
+                   Symbol("A2", "Path", "geo::", "TypeAlias", "/src/point.h", 6) +
+                   Symbol("A3", "Table", "geo::", "TypeAlias", "/src/table.h", 4) +
+                   Symbol("A4", "Names", "geo::", "TypeAlias", "/src/table.h", 5) +
+                   Symbol("F1", "route", "geo::", "Function", "/src/route.cpp", 10) +
+                   Refs("A2", (12, "/src/route.cpp", 10, "F1"), (10, "/src/point.h", 6, "A2")) +
+                   Refs("A3", (12, "/src/route.cpp", 11, "F1")) +
+                   Refs("A4", (12, "/src/route.cpp", 12, "F1")) +
+                   Refs("A1", (12, "/src/point.h", 6, "A2")) +
+                   Refs("P", (12, "/src/point.h", 5, "A1")) +
+                   Refs("K", (12, "/src/table.h", 4, "A3")) +
+                   Refs("V", (12, "/src/table.h", 4, "A3"));
+
+        var converter = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/src");
+        var graph = converter.Convert(WriteYaml("alias.yaml", yaml), "Geo");
+
+        Assert.That(graph.Nodes.Keys.Any(id => id.StartsWith('A')), Is.False, "aliases are no nodes");
+        Assert.That(graph.Nodes["F1"].Relationships.Select(r => (r.Type, r.TargetId)), Is.EquivalentTo(new[]
+        {
+            (RelationshipType.Uses, "P"), // Path -> Points -> Point
+            (RelationshipType.Uses, "K"), // Table -> Map<Key, Value>
+            (RelationshipType.Uses, "V")
+        }));
+        Assert.That(graph.Nodes["F1"].Relationships.Single(r => r.TargetId == "P").SourceLocations.Single().Line, Is.EqualTo(11));
+
+        // "Names" (A4) only names external types, e.g. std::vector<std::string>: nothing to lift to.
+        Assert.That(converter.SkippedUnresolvedReferences, Is.EqualTo(1));
+    }
+
+    [Test]
+    public void MocOutput_IsNoProjectCode_EvenWhenTheBuildDirectoryIsInsideTheSourceRoot()
+    {
+        // Q_OBJECT declares qt_static_metacall in a Qt header; moc defines it - and the signal bodies -
+        // in build/..._autogen/moc_sensor.cpp, which here lies inside the source root.
+        const string moc = "/repo/build/demo_autogen/include/moc_sensor.cpp";
+        var yaml = Symbol("S", "Sensor", "", "Class", "/repo/include/sensor.h", 1) +
+                   Symbol("SIG", "changed", "Sensor::", "InstanceMethod", "/repo/include/sensor.h", 5, moc) +
+                   Symbol("SLOT", "reset", "Sensor::", "InstanceMethod", "/repo/include/sensor.h", 7, "/repo/src/sensor.cpp") +
+                   Symbol("META", "qt_static_metacall", "Sensor::", "StaticMethod", "/qt/include/QtCore/qtmetamacros.h", 50, moc) +
+                   Symbol("DATA", "qt_meta_data_Sensor", "", "Variable", moc, 20, moc) +
+                   Refs("SLOT", (28, moc, 90, "META")) +
+                   Refs("S", (12, moc, 120, "SIG"), (12, "/repo/src/sensor.cpp", 3, "SLOT"));
+
+        var converter = new ClangdYamlConverter(ClangdHierarchyMode.Declared, "/repo");
+        var graph = converter.Convert(WriteYaml("moc.yaml", yaml), "Demo");
+
+        Assert.That(graph.Nodes.ContainsKey("META"), Is.False);
+        Assert.That(graph.Nodes.ContainsKey("DATA"), Is.False);
+        Assert.That(graph.Nodes["SIG"].SourceLocations.Select(l => l.File), Is.EqualTo(new[] { "/repo/include/sensor.h" }), "no location in moc output");
+        Assert.That(graph.Nodes["SIG"].Relationships, Is.Empty, "the signal body moc generated is no dependency");
+        Assert.That(HasRelationship(graph, "SLOT", "S", RelationshipType.Uses), Is.True);
+    }
+
+    [Test]
+    public void SplitScope_DoesNotCutInsideTemplateArgumentsOrFunctionParameters()
+    {
+        Assert.That(ClangdYamlConverter.SplitScope("A::f(geo::Point,std::vector<int>)::Local::"),
+            Is.EqualTo(new[] { "A", "f(geo::Point,std::vector<int>)", "Local" }));
+        Assert.That(ClangdYamlConverter.SplitScope("io::S<std::pair<K, V>>::"),
+            Is.EqualTo(new[] { "io", "S<std::pair<K,V>>" }));
     }
 }
