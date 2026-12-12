@@ -132,6 +132,10 @@
         <Resource Include="Resources\route_32.png" />
         <None Remove="Resources\server_32.png" />
         <Resource Include="Resources\server_32.png" />
+        <None Remove="Resources\generate_64.png" />
+        <Resource Include="Resources\generate_64.png" />
+        <None Remove="Resources\remove-unused_64.png" />
+        <Resource Include="Resources\remove-unused_64.png" />
     </ItemGroup>
 
 

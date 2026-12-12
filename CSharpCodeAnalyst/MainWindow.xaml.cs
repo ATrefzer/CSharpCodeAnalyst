@@ -81,6 +81,12 @@ public partial class MainWindow
             // Architectural Rules has no inline toolbar, so its contextual tab activates immediately.
             ActivateContextualRibbonTab(ArchitecturalRulesRibbonTab, () => mainVm.IsArchitecturalRulesTabSelected);
         }
+        else if (e.PropertyName == nameof(MainViewModel.IsDsmTabSelected) &&
+                 mainVm.IsDsmTabSelected)
+        {
+            // DSM has no inline toolbar, so its contextual tab activates immediately.
+            ActivateContextualRibbonTab(DsmRibbonTab, () => mainVm.IsDsmTabSelected);
+        }
     }
 
     private void ActivateContextualRibbonTab(RibbonTab tab, Func<bool> isStillSelected)
@@ -195,6 +201,10 @@ public partial class MainWindow
             if (ReferenceEquals(tab, mainVm.ArchitecturalRules) && mainVm.IsArchitecturalRulesTabSelected)
             {
                 ActivateContextualRibbonTab(ArchitecturalRulesRibbonTab, () => mainVm.IsArchitecturalRulesTabSelected);
+            }
+            else if (tab is DsmTabViewModel && mainVm.IsDsmTabSelected)
+            {
+                ActivateContextualRibbonTab(DsmRibbonTab, () => mainVm.IsDsmTabSelected);
             }
         };
     }

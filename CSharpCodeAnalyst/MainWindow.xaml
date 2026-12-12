@@ -15,6 +15,7 @@
                      xmlns:info="clr-namespace:CSharpCodeAnalyst.Features.Info"
                      xmlns:graph="clr-namespace:CSharpCodeAnalyst.Features.Graph"
                      xmlns:webGraph="clr-namespace:CSharpCodeAnalyst.Features.WebGraph"
+                     xmlns:converters="clr-namespace:CSharpCodeAnalyst.Shared.Converters"
                      xmlns:treeMap="clr-namespace:CSharpCodeAnalyst.TreeMap;assembly=CSharpCodeAnalyst.TreeMap"
                      x:Name="RootWindow"
                      Icon="/Resources/lamp.ico"
@@ -30,6 +31,8 @@
                 <ResourceDictionary Source="/CSharpCodeAnalyst.AnalyzerSdk;component/Styles/ImageStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+            <converters:InvertBooleanConverter x:Key="InvertBooleanConverter" />
+            <SolidColorBrush x:Key="ContextualRibbonAccentBrush" Color="#3B82F6" />
 
             <!-- Header/content look for the dynamic analyzer/partitions tabs; instantiated from
                  code-behind (MainWindow.xaml.cs) since those TabItems are not declared in XAML. -->
@@ -77,11 +80,14 @@
         <Ribbon x:Name="MainRibbon" SelectionChanged="MainRibbon_SelectionChanged">
             <Ribbon.ContextualTabGroups>
                 <RibbonContextualTabGroup Header="{x:Static resources:Strings.CodeExplorerTools_Header}"
-                                          Background="#3B82F6"
+                                          Background="{StaticResource ContextualRibbonAccentBrush}"
                                           Visibility="{Binding IsCodeExplorerTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
                 <RibbonContextualTabGroup Header="{x:Static resources:Strings.ArchitecturalRulesTools_Header}"
-                                          Background="#16A34A"
+                                          Background="{StaticResource ContextualRibbonAccentBrush}"
                                           Visibility="{Binding IsArchitecturalRulesTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                <RibbonContextualTabGroup Header="{x:Static resources:Strings.DsmTools_Header}"
+                                          Background="{StaticResource ContextualRibbonAccentBrush}"
+                                          Visibility="{Binding IsDsmTabSelected, Converter={StaticResource BooleanToVisibilityConverter}}" />
             </Ribbon.ContextualTabGroups>
             <Ribbon.ApplicationMenu>
                 <RibbonApplicationMenu KeyTip="F">
@@ -398,11 +404,6 @@
                                         ToolTip="{x:Static resources:Strings.ExportSvg_Tooltip}"
                                         Command="{Binding ExportToSvgCommand}" />
 
-                        <RibbonMenuItem Header="{x:Static resources:Strings.ExportDsi_Label}"
-                                        ImageSource="/Resources/spreadsheet_32.png"
-                                        ToolTip="{x:Static resources:Strings.ExportDsi_Tooltip}"
-                                        Command="{Binding ExportToDsiCommand}" />
-
                         <RibbonMenuItem Header="{x:Static resources:Strings.ExportPlainText_Label}"
                                         ImageSource="/Resources/png-file_32.png"
                                         ToolTip="{x:Static resources:Strings.ExportPlainText_Tooltip}"
@@ -555,9 +556,9 @@
                 </RibbonGroup>
 
                 <RibbonGroup Header="{x:Static resources:Strings.Rules_Maintenance_Header}"
-                             LargeImageSource="/Resources/workflow.png">
+                             LargeImageSource="/Resources/generate_64.png">
                     <RibbonButton Label="{x:Static resources:Strings.Rules_Generate_Label}"
-                                  LargeImageSource="/Resources/workflow.png"
+                                  LargeImageSource="/Resources/generate_64.png"
                                   Command="{Binding ArchitecturalRules.GenerateRulesCommand}" KeyTip="GE">
                         <RibbonButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.Rules_Generate_Tooltip}" />
@@ -565,7 +566,7 @@
                     </RibbonButton>
 
                     <RibbonButton Label="{x:Static resources:Strings.Rules_RemoveUnused_Label}"
-                                  LargeImageSource="/Resources/clear_32.png"
+                                  LargeImageSource="/Resources/remove-unused_64.png"
                                   Command="{Binding ArchitecturalRules.RemoveUnusedRulesCommand}" KeyTip="RU">
                         <RibbonButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.Rules_RemoveUnused_Tooltip}" />
@@ -590,6 +591,51 @@
                             <ToolTip Content="{x:Static resources:Strings.Rules_CopyCommandLine_Tooltip}" />
                         </RibbonButton.ToolTip>
                     </RibbonButton>
+                </RibbonGroup>
+            </RibbonTab>
+
+            <!-- Contextual: DSM Matrix, visible only while the DSM tab is active -->
+            <RibbonTab x:Name="DsmRibbonTab"
+                       Header="{x:Static resources:Strings.Dsm_Label}"
+                       ContextualTabGroupHeader="{x:Static resources:Strings.DsmTools_Header}"
+                       KeyTip="D">
+                <RibbonGroup Header="{x:Static resources:Strings.File_Header}"
+                             LargeImageSource="/Resources/load_project.png">
+                    <RibbonButton Label="{x:Static resources:Strings.Dsm_OpenFile_Label}"
+                                  LargeImageSource="/Resources/load_project.png"
+                                  Command="{Binding ActiveDsmTab.OpenFileCommand}" KeyTip="OP">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Dsm_OpenFile_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.Dsm_ExportDsi_Label}"
+                                  LargeImageSource="/Resources/spreadsheet_32.png"
+                                  Command="{Binding ExportToDsiCommand}" KeyTip="EX">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.ExportDsi_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+                </RibbonGroup>
+
+                <RibbonGroup Header="{x:Static resources:Strings.View_Header}"
+                             LargeImageSource="/Resources/home_32.png">
+                    <RibbonButton Label="{x:Static resources:Strings.Dsm_FullMatrix_Label}"
+                                  LargeImageSource="/Resources/home_32.png"
+                                  Command="{Binding ActiveDsmTab.Matrix.HomeCommand}" KeyTip="FM">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Dsm_FullMatrix_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonToggleButton Label="{x:Static resources:Strings.Dsm_CompactHeaders_Label}"
+                                        LargeImageSource="/Resources/collapse-all_32.png"
+                                        IsChecked="{Binding ActiveDsmTab.Matrix.ActiveMatrix.ColumnNamesVisible, Mode=TwoWay, Converter={StaticResource InvertBooleanConverter}, FallbackValue=False}"
+                                        KeyTip="CH">
+                        <RibbonToggleButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Dsm_CompactHeaders_Tooltip}" />
+                        </RibbonToggleButton.ToolTip>
+                    </RibbonToggleButton>
                 </RibbonGroup>
             </RibbonTab>
         </Ribbon>

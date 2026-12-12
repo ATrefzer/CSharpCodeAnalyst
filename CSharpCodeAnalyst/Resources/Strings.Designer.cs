@@ -1568,5 +1568,32 @@ namespace CSharpCodeAnalyst.Resources {
         public static string Rules_Cli_Header {
             get { return ResourceManager.GetString("Rules_Cli_Header", resourceCulture); }
         }
+        public static string DsmTools_Header {
+            get { return ResourceManager.GetString("DsmTools_Header", resourceCulture); }
+        }
+        public static string View_Header {
+            get { return ResourceManager.GetString("View_Header", resourceCulture); }
+        }
+        public static string Dsm_OpenFile_Label {
+            get { return ResourceManager.GetString("Dsm_OpenFile_Label", resourceCulture); }
+        }
+        public static string Dsm_OpenFile_Tooltip {
+            get { return ResourceManager.GetString("Dsm_OpenFile_Tooltip", resourceCulture); }
+        }
+        public static string Dsm_ExportDsi_Label {
+            get { return ResourceManager.GetString("Dsm_ExportDsi_Label", resourceCulture); }
+        }
+        public static string Dsm_FullMatrix_Label {
+            get { return ResourceManager.GetString("Dsm_FullMatrix_Label", resourceCulture); }
+        }
+        public static string Dsm_FullMatrix_Tooltip {
+            get { return ResourceManager.GetString("Dsm_FullMatrix_Tooltip", resourceCulture); }
+        }
+        public static string Dsm_CompactHeaders_Label {
+            get { return ResourceManager.GetString("Dsm_CompactHeaders_Label", resourceCulture); }
+        }
+        public static string Dsm_CompactHeaders_Tooltip {
+            get { return ResourceManager.GetString("Dsm_CompactHeaders_Tooltip", resourceCulture); }
+        }
     }
 }

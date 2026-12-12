@@ -461,10 +461,16 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             field = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(IsArchitecturalRulesTabSelected));
+            OnPropertyChanged(nameof(ActiveDsmTab));
+            OnPropertyChanged(nameof(IsDsmTabSelected));
         }
     }
 
     public bool IsArchitecturalRulesTabSelected => ReferenceEquals(ActiveDynamicTab, _architecturalRulesViewModel);
+
+    public DsmTabViewModel? ActiveDsmTab => ActiveDynamicTab as DsmTabViewModel;
+
+    public bool IsDsmTabSelected => ActiveDsmTab is not null;
 
     public bool IsCanvasHintsVisible
     {

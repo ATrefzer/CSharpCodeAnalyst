@@ -2031,4 +2031,31 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   <data name="Rules_Cli_Header" xml:space="preserve">
     <value>CLI</value>
   </data>
+  <data name="DsmTools_Header" xml:space="preserve">
+    <value>DSM Tools</value>
+  </data>
+  <data name="View_Header" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="Dsm_OpenFile_Label" xml:space="preserve">
+    <value>Open DSM/DSI</value>
+  </data>
+  <data name="Dsm_OpenFile_Tooltip" xml:space="preserve">
+    <value>Open a DSM (.dsm) or DSI (.dsi) file into this tab</value>
+  </data>
+  <data name="Dsm_ExportDsi_Label" xml:space="preserve">
+    <value>Export DSI</value>
+  </data>
+  <data name="Dsm_FullMatrix_Label" xml:space="preserve">
+    <value>Full matrix</value>
+  </data>
+  <data name="Dsm_FullMatrix_Tooltip" xml:space="preserve">
+    <value>Show the full matrix again and reset zoom to 100%</value>
+  </data>
+  <data name="Dsm_CompactHeaders_Label" xml:space="preserve">
+    <value>Compact headers</value>
+  </data>
+  <data name="Dsm_CompactHeaders_Tooltip" xml:space="preserve">
+    <value>Show or collapse the column header names</value>
+  </data>
 </root>
