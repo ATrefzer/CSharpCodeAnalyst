@@ -28,7 +28,6 @@ public partial class MainWindow
     public const double InfoMinWidthExpanded = 220;
     private const double InfoDefaultWidthExpanded = 280;
     private double _lastRightPanelWidth = InfoDefaultWidthExpanded;
-    private bool _hasUsedCodeExplorerRibbonTab;
 
     public MainWindow()
     {
@@ -54,14 +53,6 @@ public partial class MainWindow
         }
     }
 
-    private void MainRibbon_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (ReferenceEquals(MainRibbon.SelectedItem, CodeExplorerRibbonTab))
-        {
-            _hasUsedCodeExplorerRibbonTab = true;
-        }
-    }
-
     private void MainViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (sender is not MainViewModel mainVm)
@@ -70,21 +61,18 @@ public partial class MainWindow
         }
 
         if (e.PropertyName == nameof(MainViewModel.IsCodeExplorerTabSelected) &&
-            mainVm.IsCodeExplorerTabSelected &&
-            _hasUsedCodeExplorerRibbonTab)
+            mainVm.IsCodeExplorerTabSelected)
         {
             ActivateContextualRibbonTab(CodeExplorerRibbonTab, () => mainVm.IsCodeExplorerTabSelected);
         }
         else if (e.PropertyName == nameof(MainViewModel.IsArchitecturalRulesTabSelected) &&
                  mainVm.IsArchitecturalRulesTabSelected)
         {
-            // Architectural Rules has no inline toolbar, so its contextual tab activates immediately.
             ActivateContextualRibbonTab(ArchitecturalRulesRibbonTab, () => mainVm.IsArchitecturalRulesTabSelected);
         }
         else if (e.PropertyName == nameof(MainViewModel.IsDsmTabSelected) &&
                  mainVm.IsDsmTabSelected)
         {
-            // DSM has no inline toolbar, so its contextual tab activates immediately.
             ActivateContextualRibbonTab(DsmRibbonTab, () => mainVm.IsDsmTabSelected);
         }
     }

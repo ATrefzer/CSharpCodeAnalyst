@@ -77,7 +77,64 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <Ribbon x:Name="MainRibbon" SelectionChanged="MainRibbon_SelectionChanged">
+        <Ribbon x:Name="MainRibbon">
+            <!-- Always-visible compact analysis launcher on the right side of the ribbon tab strip -->
+            <Ribbon.HelpPaneContent>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0">
+                    <RibbonButton Label="{x:Static resources:Strings.Find_Cycles_Label}"
+                                  SmallImageSource="/Resources/cycle_32.png"
+                                  Command="{Binding FindCyclesCommand}">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Find_Cycles_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonSplitButton Label="{x:Static resources:Strings.Analyzers_Label}"
+                                       SmallImageSource="/Resources/analysis_32.png"
+                                       Command="{Binding ExecuteAnalyzerCommand}"
+                                       CommandParameter="{Binding Analyzers[0].Id}"
+                                       ItemsSource="{Binding Analyzers}"
+                                       Margin="2,0,0,0">
+                        <RibbonSplitButton.ItemContainerStyle>
+                            <Style TargetType="RibbonMenuItem">
+                                <Setter Property="Header" Value="{Binding Name}" />
+                                <Setter Property="ToolTip" Value="{Binding Description}" />
+                                <Setter Property="ImageSource" Value="/Resources/analysis_32.png" />
+                                <Setter Property="Command"
+                                        Value="{Binding DataContext.ExecuteAnalyzerCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                                <Setter Property="CommandParameter" Value="{Binding Id}" />
+                            </Style>
+                        </RibbonSplitButton.ItemContainerStyle>
+                    </RibbonSplitButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.ArchitecturalRules_Label}"
+                                  SmallImageSource="/Resources/workflow.png"
+                                  Command="{Binding ShowArchitecturalRulesCommand}"
+                                  Margin="2,0,0,0">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.ArchitecturalRules_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.Dsm_Label}"
+                                  SmallImageSource="/Resources/unstructured-data_32.png"
+                                  Command="{Binding ShowDsmCommand}"
+                                  Margin="2,0,0,0">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.Dsm_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
+                    <RibbonButton Label="{x:Static resources:Strings.FeatureMap_Label}"
+                                  SmallImageSource="/Resources/route_32.png"
+                                  Command="{Binding ShowFeatureMapCommand}"
+                                  Margin="2,0,0,0">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.FeatureMap_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+                </StackPanel>
+            </Ribbon.HelpPaneContent>
             <Ribbon.ContextualTabGroups>
                 <RibbonContextualTabGroup Header="{x:Static resources:Strings.CodeExplorerTools_Header}"
                                           Background="{StaticResource ContextualRibbonAccentBrush}"
@@ -168,14 +225,6 @@
                                   Command="{Binding FindCyclesCommand}" KeyTip="CY">
                         <RibbonButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.Find_Cycles_Tooltip}" />
-                        </RibbonButton.ToolTip>
-                    </RibbonButton>
-
-                    <RibbonButton Label="{x:Static resources:Strings.AiAdvise_Label}"
-                                  LargeImageSource="/Resources/advisor.png"
-                                  Command="{Binding AiAdviseCommand}" KeyTip="AI">
-                        <RibbonButton.ToolTip>
-                            <ToolTip Content="{x:Static resources:Strings.AiAdvise_Tooltip}" />
                         </RibbonButton.ToolTip>
                     </RibbonButton>
 
@@ -336,6 +385,14 @@
                        KeyTip="C">
                 <RibbonGroup Header="{x:Static resources:Strings.Graph_Header}"
                              LargeImageSource="/Resources/four-arrows_32.png">
+                    <RibbonButton Label="{x:Static resources:Strings.AiAdvise_Label}"
+                                  LargeImageSource="/Resources/advisor.png"
+                                  Command="{Binding AiAdviseCommand}" KeyTip="AI">
+                        <RibbonButton.ToolTip>
+                            <ToolTip Content="{x:Static resources:Strings.AiAdvise_Tooltip}" />
+                        </RibbonButton.ToolTip>
+                    </RibbonButton>
+
                     <RibbonButton Label="{x:Static resources:Strings.Clear_Label}"
                                   LargeImageSource="/Resources/trash-can_32.png"
                                   Command="{Binding GraphClearCommand}" KeyTip="CL">
