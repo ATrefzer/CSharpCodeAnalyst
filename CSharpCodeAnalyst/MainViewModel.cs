@@ -37,7 +37,6 @@ using CSharpCodeAnalyst.Features.Info;
 using CSharpCodeAnalyst.Features.Mcp;
 using CSharpCodeAnalyst.Features.Partitions;
 using CSharpCodeAnalyst.Features.Refactoring;
-using CSharpCodeAnalyst.Features.Statistics;
 using CSharpCodeAnalyst.Features.Tree;
 using CSharpCodeAnalyst.Persistence.Contracts;
 using CSharpCodeAnalyst.Persistence.Dto;
@@ -461,16 +460,6 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
     public ICommand OpenFilterDialogCommand { get; }
     public ICommand OpenSettingsDialogCommand { get; }
-
-    public ObservableCollection<IStatistic> Statistics
-    {
-        set
-        {
-            field = value;
-            OnPropertyChanged();
-        }
-        get;
-    } = [];
 
     public int SelectedLeftTabIndex
     {
@@ -1167,18 +1156,12 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         _externalContractStore.Clear();
         InfoPanelViewModel?.ClearQuickInfo();
 
-        UpdateStatistics(codeGraph);
+        UpdateModelStatus(codeGraph);
     }
 
-    private void UpdateStatistics(CodeGraph.Graph.CodeGraph codeGraph)
+    private void UpdateModelStatus(CodeGraph.Graph.CodeGraph codeGraph)
     {
-        // Default output: summary of graph
         var numberOfRelationships = codeGraph.GetAllRelationships().Count();
-        var outputs = new ObservableCollection<IStatistic>();
-        outputs.Clear();
-        outputs.Add(new StatisticsOutput(Strings.Statistics_CodeElements, codeGraph.Nodes.Count.ToString(CultureInfo.InvariantCulture)));
-        outputs.Add(new StatisticsOutput(Strings.Statistics_Relationships, numberOfRelationships.ToString(CultureInfo.InvariantCulture)));
-        Statistics = outputs;
         ModelStatusText = string.Format(
             Strings.StatusBar_ModelSummary,
             codeGraph.Nodes.Count.ToString("N0"),
@@ -1454,7 +1437,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         _architecturalRulesViewModel.LoadCodeGraph(message.Graph);
         InfoPanelViewModel?.ClearQuickInfo();
 
-        UpdateStatistics(message.Graph);
+        UpdateModelStatus(message.Graph);
 
         // Force new file
         _projectService.MarkDirty(true);

@@ -178,7 +178,7 @@ export function drawTraceConnectors(columnsContainer, connectorsSvg, scrollConta
 function buildStartColumn(t, state, callbacks) {
     const col = document.createElement('div');
     col.className = 'trace-col';
-    col.innerHTML = `<div class="trace-col-header"><span>★ Start (Hop 0)</span><span>1</span></div><div class="trace-col-body"></div>`;
+    col.innerHTML = `<div class="trace-col-header"><span>Hop 0</span><span>1</span></div><div class="trace-col-body"></div>`;
     col.querySelector('.trace-col-body').appendChild(
         createTraceRow(0, { typeId: t.id, fromIds: [], kinds: [], weight: 0, isBridge: false, isCycle: false }, true, state, callbacks)
     );

@@ -628,10 +628,6 @@
                     <dynamicDataGrid1:DynamicDataGrid TableData="{Binding Cycles}" />
                 </TabItem>
 
-                <TabItem Header="{x:Static resources:Strings.Statistics_TabHeader}">
-                    <dynamicDataGrid1:DynamicDataGrid SelfDescribingData="{Binding Statistics}" />
-                </TabItem>
-
                 <!-- Analyzer / Partitions / hierarchical (tree-map) results: dynamic tabs, one per
                      result id, appended and removed here in code-behind (see MainWindow.xaml.cs) as
                      MainViewModel.DynamicTabs changes. Templates above define how such a tab's header

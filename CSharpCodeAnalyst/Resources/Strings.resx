@@ -412,9 +412,6 @@ If you abort the graph is maintained but not rendered. Use undo to get to the pr
   <data name="CycleSummary_TabHeader" xml:space="preserve">
     <value>Cycle summary</value>
   </data>
-  <data name="Statistics_TabHeader" xml:space="preserve">
-    <value>Statistics</value>
-  </data>
   <data name="Partitions_TabHeader" xml:space="preserve">
     <value>Partitions: {0}</value>
   </data>
@@ -787,12 +784,6 @@ Search with resharper style = Use at least one uppercase character in a search t
   </data>
   <data name="Load_Message_Default" xml:space="preserve">
     <value>Loading ...</value>
-  </data>
-  <data name="Statistics_CodeElements" xml:space="preserve">
-    <value># Code elements</value>
-  </data>
-  <data name="Statistics_Relationships" xml:space="preserve">
-    <value># Relationships</value>
   </data>
   <data name="DynamicGrid_CopyAsCsv" xml:space="preserve">
     <value>Copy table as CSV</value>

@@ -1394,15 +1394,6 @@ namespace CSharpCodeAnalyst.Resources {
         public static string SourceHistory_Header {
             get { return ResourceManager.GetString("SourceHistory_Header", resourceCulture); }
         }
-        public static string Statistics_CodeElements {
-            get { return ResourceManager.GetString("Statistics_CodeElements", resourceCulture); }
-        }
-        public static string Statistics_Relationships {
-            get { return ResourceManager.GetString("Statistics_Relationships", resourceCulture); }
-        }
-        public static string Statistics_TabHeader {
-            get { return ResourceManager.GetString("Statistics_TabHeader", resourceCulture); }
-        }
         public static string StatusBar_CanvasEmpty {
             get { return ResourceManager.GetString("StatusBar_CanvasEmpty", resourceCulture); }
         }
