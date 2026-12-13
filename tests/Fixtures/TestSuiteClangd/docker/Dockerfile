@@ -1,4 +1,4 @@
-# Records Tests/TestData/clangd-fixture-index.yaml from TestSuiteClangd. Run ../record.ps1, not this directly.
+# Records tests/Tests/TestData/clangd-fixture-index.yaml from TestSuiteClangd. Run ../record.ps1, not this directly.
 FROM ubuntu:24.04
 
 ARG CLANGD_VERSION=23.1.0

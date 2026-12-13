@@ -6,7 +6,7 @@ need, as source, so it can be patched and debugged in one build.
 - Origin: <https://github.com/ernstaii/dsmsuite.sourcecode>, commit `8a41375d6bb49b0e5f6b5ee1bcec61eb966d0f5a`
 - Upstream of that fork: <https://github.com/dsmsuite/dsmsuite.sourcecode>
 - License: GPL-3.0-or-later (`LICENSE`), originally MIT (`LICENSE-jmuijsenberg`), see
-  `ThirdPartyNotices/GPL-3.0-LICENSED-LIBRARIES.txt`
+  `ThirdParty/Notices/GPL-3.0-LICENSED-LIBRARIES.txt`
 
 ## What was kept
 

@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Re-records Tests/TestData/clangd-fixture-index.yaml from this fixture with clangd-indexer in Docker.
+    Re-records tests/Tests/TestData/clangd-fixture-index.yaml from this fixture with clangd-indexer in Docker.
 .PARAMETER RawDirectory
     Optional directory that also receives the unfiltered index (large, never commit it).
 #>
@@ -11,7 +11,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $fixture = $PSScriptRoot
-$testData = Join-Path (Split-Path $fixture -Parent) "Tests\TestData"
+$testData = Join-Path (Split-Path (Split-Path $fixture -Parent) -Parent) "Tests\TestData"
 $image = "csca-clangd-fixture"
 
 docker build -t $image (Join-Path $fixture "docker")

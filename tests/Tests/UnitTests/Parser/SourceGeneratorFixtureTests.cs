@@ -37,7 +37,7 @@ public class SourceGeneratorFixtureTests
 
         var parser = new CSharpCodeAnalyst.CodeParser.Parser.Parser(
             new ParserConfig(new ProjectExclusionRegExCollection(), false));
-        _graph = (await parser.ParseAsync(@"..\..\..\..\TestSuiteGenerated\TestSuiteGenerated.sln")).CodeGraph;
+        _graph = (await parser.ParseAsync(@"..\..\..\..\Fixtures\TestSuiteGenerated\TestSuiteGenerated.sln")).CodeGraph;
     }
 
     private CodeGraph _graph = null!;

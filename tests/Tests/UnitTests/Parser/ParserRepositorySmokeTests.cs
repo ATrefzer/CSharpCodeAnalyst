@@ -25,7 +25,7 @@ public class ParserRepositorySmokeTests
         var root = FindRepositoryRoot();
         var parser = new CSharpCodeAnalyst.CodeParser.Parser.Parser(
             new ParserConfig(new ProjectExclusionRegExCollection(), includeExternals: false, includeXamlReferences: false));
-        var result = await parser.ParseAsync(Path.Combine(root, projectName, projectName + ".csproj"));
+        var result = await parser.ParseAsync(Path.Combine(root, "src", projectName, projectName + ".csproj"));
         Assert.That(parser.Diagnostics.Failures, Is.Empty, parser.Diagnostics.FormatFailures());
         Assert.That(result.CodeGraph.Nodes.Count, Is.GreaterThan(100));
         GraphInvariantAssertions.AssertValid(result.CodeGraph);
@@ -39,7 +39,7 @@ public class ParserRepositorySmokeTests
         {
             for (var directory = new DirectoryInfo(start); directory is not null; directory = directory.Parent)
             {
-                if (File.Exists(Path.Combine(directory.FullName, "CSharpCodeAnalyst.CodeParser", "CSharpCodeAnalyst.CodeParser.csproj")))
+                if (File.Exists(Path.Combine(directory.FullName, "src", "CSharpCodeAnalyst.CodeParser", "CSharpCodeAnalyst.CodeParser.csproj")))
                 {
                     return directory.FullName;
                 }

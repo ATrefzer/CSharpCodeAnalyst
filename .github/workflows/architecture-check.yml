@@ -44,7 +44,7 @@ jobs:
           dotnet-version: "10.0.x"
 
       - name: Restore
-        run: dotnet restore CSharpCodeAnalyst.sln -p:EnableWindowsTargeting=true
+        run: dotnet restore CSharpCodeAnalyst.slnx -p:EnableWindowsTargeting=true
 
       # Restore alone is not enough: MSBuildWorkspace's design-time build for the WPF
       # projects needs referenced projects' DLLs to physically exist (e.g.
@@ -52,11 +52,11 @@ jobs:
       # logs "Parser failures" for those projects but still exits 0 on an incomplete graph -
       # confirmed by reproducing it locally.
       - name: Build
-        run: dotnet build CSharpCodeAnalyst.sln --no-restore -c Debug -p:EnableWindowsTargeting=true
+        run: dotnet build CSharpCodeAnalyst.slnx --no-restore -c Debug -p:EnableWindowsTargeting=true
 
       - name: Publish C# Code Analyst CLI (from branch)
         if: ${{ (inputs.cli_source || 'branch') == 'branch' }}
-        run: dotnet publish CSharpCodeAnalyst.Cli/CSharpCodeAnalyst.Cli.csproj -c Release -o tools/codeanalyst-cli -p:SatelliteResourceLanguages=en
+        run: dotnet publish src/CSharpCodeAnalyst.Cli/CSharpCodeAnalyst.Cli.csproj -c Release -o tools/codeanalyst-cli -p:SatelliteResourceLanguages=en
 
       - name: Download C# Code Analyst CLI (latest release)
         if: ${{ inputs.cli_source == 'release' }}
@@ -76,7 +76,7 @@ jobs:
           $outDir = Join-Path $env:GITHUB_WORKSPACE $env:OUT_DIR
           $argList = @(
             $cliDll.FullName,
-            "-sln:$(Join-Path $env:GITHUB_WORKSPACE 'CSharpCodeAnalyst.sln')",
+            "-sln:$(Join-Path $env:GITHUB_WORKSPACE 'CSharpCodeAnalyst.slnx')",
             "-rules:$(Join-Path $env:GITHUB_WORKSPACE 'architecture.rules.txt')",
             "-exclude-projects:.*Tests",
             # SARIF is what turns findings into annotations on the pull request. -source-root

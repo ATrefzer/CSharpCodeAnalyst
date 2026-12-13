@@ -28,7 +28,7 @@ public class SplitPropertyAccessorsTests
         }
 
         var parser = new CSharpCodeAnalyst.CodeParser.Parser.Parser(new ParserConfig(new ProjectExclusionRegExCollection(), false));
-        _graph = (await parser.ParseAsync(@"..\..\..\..\TestSuite\TestSuite.sln")).CodeGraph;
+        _graph = (await parser.ParseAsync(@"..\..\..\..\Fixtures\TestSuite\TestSuite.sln")).CodeGraph;
     }
 
     [Test]

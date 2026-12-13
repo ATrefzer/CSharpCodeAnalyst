@@ -175,7 +175,7 @@ Das löst nebenbei den Sonderfall elegant: Schreibt man die Property in einem Re
 record Order(int Id) { public int Id { get; init; } = Id; }
 ```
 
-— dann ist die Deklarationssyntax dieser Property die `PropertyDeclarationSyntax`, nicht der Parameter. `FindPositionalProperty` findet dafür nichts, gibt `null` zurück, und die ganz normale `case PropertyDeclarationSyntax`-Verzweigung erzeugt das Element stattdessen — ohne dass irgendjemand diesen Fall extra behandeln musste. Es entsteht **keine doppelte Property**: `case PropertyDeclarationSyntax` trifft für die ausgeschriebene Zeile, `case ParameterSyntax` geht für dieselbe Property bewusst ins Leere (getestet in `AWrittenOutProperty_IsNotCreatedTwice`, [PositionalRecordMemberParseTests.cs](../../Tests/UnitTests/Parser/PositionalRecordMemberParseTests.cs)).
+— dann ist die Deklarationssyntax dieser Property die `PropertyDeclarationSyntax`, nicht der Parameter. `FindPositionalProperty` findet dafür nichts, gibt `null` zurück, und die ganz normale `case PropertyDeclarationSyntax`-Verzweigung erzeugt das Element stattdessen — ohne dass irgendjemand diesen Fall extra behandeln musste. Es entsteht **keine doppelte Property**: `case PropertyDeclarationSyntax` trifft für die ausgeschriebene Zeile, `case ParameterSyntax` geht für dieselbe Property bewusst ins Leere (getestet in `AWrittenOutProperty_IsNotCreatedTwice`, [PositionalRecordMemberParseTests.cs](../../tests/Tests/UnitTests/Parser/PositionalRecordMemberParseTests.cs)).
 
 Umgekehrt gilt: `case PropertyDeclarationSyntax` wird bei einer rein positionalen Record-Property (ohne Ausschreiben) **nie** getroffen, weil es dafür überhaupt keinen `PropertyDeclarationSyntax`-Knoten im geparsten Baum gibt — der einzige Ort im Quelltext, an dem etwas von dieser Property steht, ist die Parameterliste selbst. Genau deshalb musste `case ParameterSyntax` überhaupt eingeführt werden.
 
@@ -194,7 +194,7 @@ Service                                 Service
              ⇒ 2 Partitionen                                  ⇒ 1 Partition, korrekt kohäsiv
 ```
 
-Dieselbe Klasse, zweimal gemessen. Ohne Feld-Element haben `Start` und `Stop` keinen gemeinsamen Knoten und erscheinen als zwei unabhängige Partitionen. Mit dem neuen `Field`-Element für `logger` zeigen beide Methoden per `Uses`-Kante darauf — genau die Verbindung, die eine handgeschriebene `private readonly ILogger _logger`-Variante schon immer hatte. Getestet in `TheCSharp12FormAndTheWrittenOutForm_AgreeOnCohesion` ([CapturedPrimaryConstructorParameterParseTests.cs](../../Tests/UnitTests/Parser/CapturedPrimaryConstructorParameterParseTests.cs)).
+Dieselbe Klasse, zweimal gemessen. Ohne Feld-Element haben `Start` und `Stop` keinen gemeinsamen Knoten und erscheinen als zwei unabhängige Partitionen. Mit dem neuen `Field`-Element für `logger` zeigen beide Methoden per `Uses`-Kante darauf — genau die Verbindung, die eine handgeschriebene `private readonly ILogger _logger`-Variante schon immer hatte. Getestet in `TheCSharp12FormAndTheWrittenOutForm_AgreeOnCohesion` ([CapturedPrimaryConstructorParameterParseTests.cs](../../tests/Tests/UnitTests/Parser/CapturedPrimaryConstructorParameterParseTests.cs)).
 
 ## 08 Phase 2: Wer zieht die `Uses`-Kante?
 

@@ -24,6 +24,6 @@ internal static class DartFixture
     public static string PackageDirectory
     {
         get => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!,
-            "..", "..", "..", "..", "TestSuiteDart"));
+            "..", "..", "..", "..", "Fixtures", "TestSuiteDart"));
     }
 }

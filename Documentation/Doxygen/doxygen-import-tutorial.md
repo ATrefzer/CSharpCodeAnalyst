@@ -210,7 +210,7 @@ Because `CSharpCodeAnalyst.Linux` references neither WPF nor Roslyn, it can be p
 
 Almost all tests run without Doxygen installed: they write small, realistic XML snippets into a temp folder and pass them to `DoxygenXmlConverter`.
 
-| Test fixture (`Tests/UnitTests/`) | Coverage |
+| Test fixture (`tests/Tests/UnitTests/`) | Coverage |
 | --- | --- |
 | `Import/DoxygenXmlConverterTests` | Hierarchy, `global` namespace, sanitization, deduplication across file compounds, basic edges, unresolved reference count |
 | `Import/DoxygenDirectoryHierarchyTests` | `Directories` mode: folder namespaces, nested types, `global`, absolute source paths, identical edges |

@@ -22,7 +22,7 @@ internal static class ClangdFixture
     public static string FixtureDirectory
     {
         get => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)!,
-            "..", "..", "..", "..", "TestSuiteClangd"));
+            "..", "..", "..", "..", "Fixtures", "TestSuiteClangd"));
     }
 
     /// <param name="sourceRoot">Source root prefix relative to the fixture ("" for the whole fixture, "src" for src/).</param>

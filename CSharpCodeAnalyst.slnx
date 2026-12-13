@@ -1,0 +1,48 @@
+<Solution>
+  <Folder Name="/App/">
+    <Project Path="src/CSharpCodeAnalyst/CSharpCodeAnalyst.csproj" />
+  </Folder>
+  <Folder Name="/Core/">
+    <Project Path="src/CSharpCodeAnalyst.AnalyzerSdk/CSharpCodeAnalyst.AnalyzerSdk.csproj" />
+    <Project Path="src/CSharpCodeAnalyst.ArchitecturalRules/CSharpCodeAnalyst.ArchitecturalRules.csproj" />
+    <Project Path="src/CSharpCodeAnalyst.CodeGraph/CSharpCodeAnalyst.CodeGraph.csproj" />
+    <Project Path="src/CSharpCodeAnalyst.CodeParser/CSharpCodeAnalyst.CodeParser.csproj" />
+    <Project Path="src/CSharpCodeAnalyst.Common/CSharpCodeAnalyst.Common.csproj" />
+  </Folder>
+  <Folder Name="/Features/">
+    <Project Path="src/CSharpCodeAnalyst.Analyzers/CSharpCodeAnalyst.Analyzers.csproj" />
+    <Project Path="src/CSharpCodeAnalyst.History/CSharpCodeAnalyst.History.csproj" />
+    <Project Path="src/CSharpCodeAnalyst.Mcp/CSharpCodeAnalyst.Mcp.csproj" />
+    <Project Path="src/CSharpCodeAnalyst.TreeMap/CSharpCodeAnalyst.TreeMap.csproj" />
+  </Folder>
+  <Folder Name="/Importers/">
+    <Project Path="src/CSharpCodeAnalyst.Importers/CSharpCodeAnalyst.Importers.csproj" />
+    <Project Path="src/CSharpCodeAnalyst.Importers.Clangd/CSharpCodeAnalyst.Importers.Clangd.csproj" />
+    <Project Path="src/CSharpCodeAnalyst.Importers.Doxygen/CSharpCodeAnalyst.Importers.Doxygen.csproj" />
+  </Folder>
+  <Folder Name="/Tools/">
+    <Project Path="src/CSharpCodeAnalyst.Cli/CSharpCodeAnalyst.Cli.csproj" />
+    <Project Path="src/CSharpCodeAnalyst.Linux/CSharpCodeAnalyst.Linux.csproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="tests/ApprovalTestTool/ApprovalTestTool.csproj" />
+    <Project Path="tests/Tests/Tests.csproj" />
+  </Folder>
+  <Folder Name="/ThirdParty/" />
+  <Folder Name="/ThirdParty/DsmSuite/">
+    <Project Path="ThirdParty/DsmSuite/DsmSuite.Analyzer.Model/DsmSuite.Analyzer.Model.csproj" />
+    <Project Path="ThirdParty/DsmSuite/DsmSuite.Common.Model/DsmSuite.Common.Model.csproj" />
+    <Project Path="ThirdParty/DsmSuite/DsmSuite.Common.Util/DsmSuite.Common.Util.csproj" />
+    <Project Path="ThirdParty/DsmSuite/DsmSuite.DsmViewer.Application/DsmSuite.DsmViewer.Application.csproj" />
+    <Project Path="ThirdParty/DsmSuite/DsmSuite.DsmViewer.Model/DsmSuite.DsmViewer.Model.csproj" />
+    <Project Path="ThirdParty/DsmSuite/DsmSuite.DsmViewer.View/DsmSuite.DsmViewer.View.csproj" />
+    <Project Path="ThirdParty/DsmSuite/DsmSuite.DsmViewer.ViewModel/DsmSuite.DsmViewer.ViewModel.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="architecture.rules.txt" />
+    <File Path="CLAUDE.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="README.md" />
+  </Folder>
+</Solution>

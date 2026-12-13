@@ -212,11 +212,11 @@ The fast in-memory fixtures validate graph structure after parsing: every edge h
 Two explicit MSBuild smoke tests import the repository's CodeGraph and CodeParser projects, assert clean compilation diagnostics and validate graph structure. Run them from the restored repository root with an installed .NET SDK:
 
 ```powershell
-dotnet test Tests/Tests.csproj -c Release --filter "FullyQualifiedName~ParserRepositorySmokeTests"
+dotnet test tests/Tests/Tests.csproj -c Release --filter "FullyQualifiedName~ParserRepositorySmokeTests"
 ```
 
 They remain opt-in because design-time builds and MSBuild host communication depend on the environment. A failure to start/connect to that host is not a successful parser validation. The fast parser suite can be selected separately:
 
 ```powershell
-dotnet test Tests/Tests.csproj -c Release --filter "FullyQualifiedName~UnitTests.Parser&FullyQualifiedName!~ParserRepositorySmokeTests"
+dotnet test tests/Tests/Tests.csproj -c Release --filter "FullyQualifiedName~UnitTests.Parser&FullyQualifiedName!~ParserRepositorySmokeTests"
 ```

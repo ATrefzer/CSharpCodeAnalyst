@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0-windows</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+
+        <IsPackable>false</IsPackable>
+        <IsTestProject>true</IsTestProject>
+        <RootNamespace>CodeParserTests</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+        <PackageReference Include="NUnit" Version="5.0.0" />
+        <PackageReference Include="NUnit.Analyzers" Version="4.15.0">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+        <PackageReference Include="NUnit3TestAdapter" Version="6.4.0" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.CodeGraph\CSharpCodeAnalyst.CodeGraph.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.CodeParser\CSharpCodeAnalyst.CodeParser.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst\CSharpCodeAnalyst.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.AnalyzerSdk\CSharpCodeAnalyst.AnalyzerSdk.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Analyzers\CSharpCodeAnalyst.Analyzers.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.ArchitecturalRules\CSharpCodeAnalyst.ArchitecturalRules.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Cli\CSharpCodeAnalyst.Cli.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Importers\CSharpCodeAnalyst.Importers.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Importers.Clangd\CSharpCodeAnalyst.Importers.Clangd.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Importers.Doxygen\CSharpCodeAnalyst.Importers.Doxygen.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Linux\CSharpCodeAnalyst.Linux.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Common\CSharpCodeAnalyst.Common.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Mcp\CSharpCodeAnalyst.Mcp.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="NUnit.Framework" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <!-- Recorded output of the Dart extractor over TestSuiteDart, so the mapping can be
+             asserted without a Dart SDK. Regenerate with DartFixtureRecordingTests. -->
+        <Content Include="TestData\**\*">
+            <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+        </Content>
+    </ItemGroup>
+
+</Project>
