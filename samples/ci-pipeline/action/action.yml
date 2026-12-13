@@ -3,20 +3,20 @@ description: >
   Download the C# Code Analyst CLI release and run headless -validate on a solution.
   Works on Linux, Windows, and macOS runners (any runner with the .NET 10 SDK installed;
   for solutions containing WPF/Windows projects on Linux, restore/build with
-  -p:EnableWindowsTargeting=true first). Writes raw + parsed results to output-dir when
-  requested (does not upload them as a GitHub Actions artifact, and does not upload the
+  -p:EnableWindowsTargeting=true first). Writes the text report and the SARIF report to
+  output-dir (does not upload them as a GitHub Actions artifact, and does not upload the
   SARIF report either - add your own upload-artifact / upload-sarif steps for that, see
   samples/ci-pipeline/README.md).
 
 inputs:
   solution:
-    description: Path to the .sln relative to the workspace (or absolute).
+    description: Path to the .sln / .slnx (or a .csproj) relative to the workspace (or absolute).
     required: true
   rules:
     description: Path to the architectural rules text file.
     required: true
   output-dir:
-    description: Directory for validation-result.txt, log, SARIF report, and parsed JSON.
+    description: Directory for validation-result.txt and the SARIF report (architecture.sarif).
     required: false
     default: artifacts/codeanalyst
   source-root:
@@ -30,10 +30,6 @@ inputs:
     description: Zip URL for the standalone CLI tool (default = latest release zip name used by upstream CI).
     required: false
     default: https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest/download/CSharpCodeAnalyst.Cli.zip
-  parse-results:
-    description: If true, run the sample parser into JSONL edges + handoff JSON.
-    required: false
-    default: "true"
   continue-on-violation:
     description: >
       If true (the default), violations do not fail this action - they are reported in the SARIF
@@ -106,10 +102,9 @@ runs:
         "exit-code=$code" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
         "sarif-file=$sarif" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
 
-        # A failed analysis stops here - there is no result to parse or upload. Violations do
-        # not fail this step: the findings are in the SARIF report, and failing here would skip
-        # every following step, including the parse step, exactly when there is something to
-        # parse. The opt-in failure happens in the last step instead.
+        # A failed analysis stops here - there is no result to upload. Violations do not fail
+        # this step: the findings are in the SARIF report, and the opt-in failure happens in
+        # the last step, so that the action's outputs (exit-code, sarif-file) are always set.
         if ($code -eq 2) { exit 2 }
 
         if ($code -eq 1) {
@@ -117,21 +112,7 @@ runs:
         }
         exit 0
 
-    - name: Parse validation result
-      if: inputs.parse-results == 'true'
-      shell: pwsh
-      run: |
-        $script = Join-Path $env:GITHUB_ACTION_PATH ".." "scripts" "parse_validation_result.py" | Resolve-Path
-        $input = Join-Path "${{ inputs.output-dir }}" "validation-result.txt"
-        $edges = Join-Path "${{ inputs.output-dir }}" "edges-codeanalyst.jsonl"
-        $hand = Join-Path "${{ inputs.output-dir }}" "handoff-codeanalyst.json"
-        if (-not (Test-Path $input)) {
-          Write-Warning "No validation-result.txt to parse"
-          exit 0
-        }
-        python $script --input $input --edges-out $edges --handoff-out $hand
-
-    # Last, so that the result files and the parsed edges exist before the step can fail.
+    # Last, so that the result files and the outputs exist before the step can fail.
     - name: Fail on violations
       if: inputs.continue-on-violation != 'true'
       shell: pwsh

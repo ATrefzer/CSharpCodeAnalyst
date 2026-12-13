@@ -1,7 +1,7 @@
 // Example architectural rules for headless CI.
 // Replace MyApp.* with paths that match YOUR graph (Tree View / advanced search).
 // Wrong prefixes silently match nothing — verify with one interactive validation first.
-// See Documentation/architectural-rules.md and Documentation/ci-and-multi-source-pipeline.md
+// Rule syntax: Documentation/architectural-rules.md in the C# Code Analyst repository.
 
 // Layer: domain/core must not depend on UI
 DENY MyApp.Core.** -> MyApp.UI.**
