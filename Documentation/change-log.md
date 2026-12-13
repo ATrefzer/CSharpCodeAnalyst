@@ -1,5 +1,22 @@
 ## What's New
 
+# Version v1.0.146
+
+### Contextual Ribbon & Workspace Navigation
+- **Contextual ribbon tabs:** Moved view-specific commands into dedicated contextual ribbon tabs (**Code Explorer**, **Architectural Rules**, and **DSM**) that appear and activate automatically when their working-area tab is selected, while keeping **Home** active at startup for loading and importing projects.
+- **Always-visible analysis quick-launch bar:** Added a compact launcher (**Cycles**, **Analyzers**, **Rules**, **DSM**, **Feature Map**) on the right side of the ribbon tab strip so any analysis view can be opened in one click without switching back to **Home**.
+- **Cleaner tool views:** Removed the inline toolbar from **Architectural Rules** (moving the syntax-help icon into the editor header) and the floating top-left overlay from **DSM** (keeping *Full matrix*, *Compact headers*, *Open DSM/DSI*, and *Export DSI* reachable at every zoom level without obscuring the matrix).
+- **Code Explorer ribbon refinements:** Moved **AI Advisor** (into its own **AI** group) and **Legend** into the **Code Explorer** contextual tab, moved **Export DSI** to the **DSM** tab, and hid the unused **Flat Graph** toggle.
+
+### Architectural Rules
+- **Exact line numbers & jump-to-line on warnings:** Rule warnings (such as typos in a merged `RESTRICT` group) now carry the exact line number of the offending rule, with clickable `L…` jump buttons in the warnings banner and `Line <n>:` prefixes in CLI output. Grouped `RESTRICT` violation cards also list all participating lines in their tooltip.
+- **Smarter *Remove unused rules* cleanup:** `RESTRICT` rules with an unmatched target are now removed when another kept `RESTRICT` rule already covers the same (or a broader) source set, while solitary or group-bridging `RESTRICT` rules remain protected to preserve enforcement.
+
+### C++ / Qt `clangd` Importer
+- **Fixes against real `clangd-indexer` output:** Improved owner resolution for unscoped/anonymous enums, anonymous structs/unions, local classes, and partial template specializations; resolved `using`/`typedef` type aliases transitively; excluded Qt `moc`-generated files (`moc_*.cpp`, `*.moc`) inside the source root; and prevented `::` inside parameter lists from splitting scopes.
+- **Factory `Creates` & method-group references:** Factory methods now emit `Creates` edges on their class (restricting the self-construction exception to delegating/base constructor calls), and non-call function references (`&Class::Method`, function pointers, and Qt `connect`/`disconnect` slots) are classified as `Uses` with `IsMethodGroup` for cleaner incoming-call exploration.
+- **Recorded Qt 6 fixture & scanner cleanup:** Added a recorded `clangd-indexer` fixture (`TestSuiteClangd` / `ClangdFixtureApprovalTests`) and split the source scanner cleanly into C++ and Qt modules.
+
 # Version v1.0.145
 
 Ran checking branch commits for release notes summary
