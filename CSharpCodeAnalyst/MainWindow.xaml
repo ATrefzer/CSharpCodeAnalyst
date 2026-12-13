@@ -517,6 +517,7 @@
                         </RibbonToggleButton>
 
 
+                        <!-- Hidden from the ribbon for now; view-model and rendering wiring stays intact.
                         <RibbonToggleButton Grid.Row="1" Grid.Column="0" HorizontalAlignment="Left"
                                             Label="{x:Static resources:Strings.FlatGraph_Label}"
                                             SmallImageSource="/Resources/left-right_small.png"
@@ -525,9 +526,9 @@
                                 <ToolTip Content="{x:Static resources:Strings.FlatGraph_Tooltip}" />
                             </RibbonToggleButton.ToolTip>
                         </RibbonToggleButton>
+                        -->
 
-                        <RibbonToggleButton Grid.Row="0" Grid.Column="1" HorizontalAlignment="Left"
-                                            Margin="4,0,0,0"
+                        <RibbonToggleButton Grid.Row="1" Grid.Column="0" HorizontalAlignment="Left"
                                             Label="{x:Static resources:Strings.MissingNeighbors_Label}"
                                             SmallImageSource="/Resources/explore_neighbors_16.png"
                                             IsChecked="{Binding GraphViewModel.ShowMissingNeighbors, Mode=TwoWay}" KeyTip="MN">
