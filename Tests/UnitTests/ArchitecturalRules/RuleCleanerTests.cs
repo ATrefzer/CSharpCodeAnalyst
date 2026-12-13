@@ -82,14 +82,101 @@ public class RuleCleanerTests
     [Test]
     public void KeepsRestrict_WithUnmatchedTarget()
     {
-        // A RESTRICT with an unmatched target still forbids all external dependencies of its
-        // source, so it must NOT be removed (removing it would hide violations).
+        // A solitary RESTRICT with an unmatched target still forbids all external dependencies of
+        // its source, so it must NOT be removed (removing it would hide violations).
         var rulesText = "RESTRICT MyApp.Business.** -> MyApp.Nope.**";
 
         var (cleaned, removed) = RuleCleaner.RemoveUnusedRules(rulesText, _codeGraph);
 
         Assert.That(removed, Is.EqualTo(0));
         Assert.That(cleaned, Is.EqualTo(rulesText));
+    }
+
+    [Test]
+    public void RemovesRestrict_WithUnmatchedTarget_WhenAnotherRestrictCoversSameSource()
+    {
+        // Dead-target line appears BEFORE the valid rule to verify order independence.
+        var rulesText =
+            "RESTRICT MyApp.Business.** -> MyApp.Nope.**\n" +
+            "RESTRICT MyApp.Business.** -> MyApp.Data.**";
+
+        var before = RuleEngine.Execute(RuleParser.ParseRules(rulesText), _codeGraph, new MetricStore());
+        var (cleaned, removed) = RuleCleaner.RemoveUnusedRules(rulesText, _codeGraph);
+        var after = RuleEngine.Execute(RuleParser.ParseRules(cleaned), _codeGraph, new MetricStore());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(removed, Is.EqualTo(1));
+            Assert.That(cleaned, Is.EqualTo("RESTRICT MyApp.Business.** -> MyApp.Data.**"));
+            Assert.That(after.Violations.Count, Is.EqualTo(before.Violations.Count));
+            Assert.That(after.Warnings, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void RemovesRestrict_WithUnmatchedTarget_WhenBroaderRestrictCoversSource()
+    {
+        var business = _codeGraph.Nodes.Values.Single(n => n.FullName == "MyApp.Business");
+        var reporting = _codeGraph.CreateNamespace("MyApp.Business.Reporting", business);
+        _codeGraph.CreateClass("ReportGenerator", reporting);
+
+        // MyApp.Business.** covers MyApp.Business.Reporting.**, so the narrower dead-target line is redundant.
+        var rulesText =
+            "RESTRICT MyApp.Business.** -> MyApp.Data.**\n" +
+            "RESTRICT MyApp.Business.Reporting.** -> MyApp.Nope.**";
+
+        var (cleaned, removed) = RuleCleaner.RemoveUnusedRules(rulesText, _codeGraph);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(removed, Is.EqualTo(1));
+            Assert.That(cleaned, Is.EqualTo("RESTRICT MyApp.Business.** -> MyApp.Data.**"));
+        });
+    }
+
+    [Test]
+    public void KeepsRestrict_WithUnmatchedTarget_WhenItBridgesDisjointRestrictRules()
+    {
+        var business = _codeGraph.Nodes.Values.Single(n => n.FullName == "MyApp.Business");
+        var orders = _codeGraph.CreateNamespace("MyApp.Business.Orders", business);
+        var billing = _codeGraph.CreateNamespace("MyApp.Business.Billing", business);
+        var orderSvc = _codeGraph.CreateClass("OrderService", orders);
+        var billingSvc = _codeGraph.CreateClass("BillingService", billing);
+        billingSvc.Relationships.Add(new Relationship(billingSvc.Id, orderSvc.Id, RelationshipType.Uses));
+
+        // MyApp.Business.** covers both Orders and Billing (neither sub-rule alone covers MyApp.Business.**).
+        // Removing it would split the merged RestrictRuleGroup and change the analysis result.
+        var rulesText =
+            "RESTRICT MyApp.Business.Orders.** -> MyApp.Data.**\n" +
+            "RESTRICT MyApp.Business.Billing.** -> MyApp.Business.Orders.**\n" +
+            "RESTRICT MyApp.Business.** -> MyApp.Nope.**";
+
+        var (cleaned, removed) = RuleCleaner.RemoveUnusedRules(rulesText, _codeGraph);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(removed, Is.EqualTo(0));
+            Assert.That(cleaned, Is.EqualTo(rulesText));
+        });
+    }
+
+    [Test]
+    public void RemovesRedundantDeadTargetRestrict_KeepingOneToPreserveEnforcement()
+    {
+        var rulesText =
+            "RESTRICT MyApp.Business.** -> MyApp.Nope1.**\n" +
+            "RESTRICT MyApp.Business.** -> MyApp.Nope2.**";
+
+        var before = RuleEngine.Execute(RuleParser.ParseRules(rulesText), _codeGraph, new MetricStore());
+        var (cleaned, removed) = RuleCleaner.RemoveUnusedRules(rulesText, _codeGraph);
+        var after = RuleEngine.Execute(RuleParser.ParseRules(cleaned), _codeGraph, new MetricStore());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(removed, Is.EqualTo(1));
+            Assert.That(cleaned, Is.EqualTo("RESTRICT MyApp.Business.** -> MyApp.Nope1.**"));
+            Assert.That(after.Violations.Count, Is.EqualTo(before.Violations.Count));
+        });
     }
 
     [Test]

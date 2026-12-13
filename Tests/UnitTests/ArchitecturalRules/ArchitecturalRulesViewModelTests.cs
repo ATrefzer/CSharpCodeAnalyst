@@ -202,6 +202,40 @@ public class ArchitecturalRulesViewModelTests
         Assert.That(jumpedLine, Is.EqualTo(3));
     }
 
+    [Test]
+    public void JumpToWarningLineCommand_ScrollsToExactTypoedRestrictRuleLine()
+    {
+        var app = _codeGraph.CreateNamespace("MyApp.App");
+        var common = _codeGraph.CreateNamespace("MyApp.Common");
+        var services = _codeGraph.CreateNamespace("MyApp.Services");
+        var main = _codeGraph.CreateClass("Main", app);
+        _codeGraph.CreateClass("Helper", common);
+        var svc = _codeGraph.CreateClass("Service", services);
+        main.Relationships.Add(new Relationship(main.Id, svc.Id, RelationshipType.Uses));
+
+        _vm.LoadCodeGraph(_codeGraph);
+        _vm.RulesText = """
+                        RESTRICT MyApp.App.** -> MyApp.Common.**
+                        // spacer
+                        RESTRICT MyApp.App.** -> MyApp.ServicesTypo.**
+                        """;
+        _vm.Validate();
+
+        int? jumpedLine = null;
+        _vm.ScrollToRuleLineRequested += line => jumpedLine = line;
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_vm.Warnings, Has.Count.EqualTo(1));
+            Assert.That(_vm.Warnings[0].LineNumber, Is.EqualTo(3));
+            Assert.That(_vm.Warnings[0].LineNumberLabel, Is.EqualTo("L3"));
+            Assert.That(_vm.FilteredViolations.Single().LineNumberTooltip, Does.Contain("1, 3"));
+        });
+
+        _vm.JumpToWarningLineCommand.Execute(_vm.Warnings[0]);
+        Assert.That(jumpedLine, Is.EqualTo(3));
+    }
+
     private sealed class StubUserNotification : IUserNotification
     {
         public List<string> Errors { get; } = [];

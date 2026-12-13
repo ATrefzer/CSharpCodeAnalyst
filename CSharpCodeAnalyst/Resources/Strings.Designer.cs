@@ -1517,5 +1517,86 @@ namespace CSharpCodeAnalyst.Resources {
         public static string ExploreInFeatureMap_MenuItem {
             get { return ResourceManager.GetString("ExploreInFeatureMap_MenuItem", resourceCulture); }
         }
+        public static string CodeExplorerTools_Header {
+            get { return ResourceManager.GetString("CodeExplorerTools_Header", resourceCulture); }
+        }
+        public static string Graph_Header {
+            get { return ResourceManager.GetString("Graph_Header", resourceCulture); }
+        }
+        public static string ArchitecturalRulesTools_Header {
+            get { return ResourceManager.GetString("ArchitecturalRulesTools_Header", resourceCulture); }
+        }
+        public static string ArchitecturalRules_Header {
+            get { return ResourceManager.GetString("ArchitecturalRules_Header", resourceCulture); }
+        }
+        public static string Rules_Validation_Header {
+            get { return ResourceManager.GetString("Rules_Validation_Header", resourceCulture); }
+        }
+        public static string Rules_Validate_Label {
+            get { return ResourceManager.GetString("Rules_Validate_Label", resourceCulture); }
+        }
+        public static string Rules_Validate_Tooltip {
+            get { return ResourceManager.GetString("Rules_Validate_Tooltip", resourceCulture); }
+        }
+        public static string Rules_Load_Label {
+            get { return ResourceManager.GetString("Rules_Load_Label", resourceCulture); }
+        }
+        public static string Rules_Load_Tooltip {
+            get { return ResourceManager.GetString("Rules_Load_Tooltip", resourceCulture); }
+        }
+        public static string Rules_Save_Label {
+            get { return ResourceManager.GetString("Rules_Save_Label", resourceCulture); }
+        }
+        public static string Rules_Save_Tooltip {
+            get { return ResourceManager.GetString("Rules_Save_Tooltip", resourceCulture); }
+        }
+        public static string Rules_Clear_Tooltip {
+            get { return ResourceManager.GetString("Rules_Clear_Tooltip", resourceCulture); }
+        }
+        public static string Rules_Maintenance_Header {
+            get { return ResourceManager.GetString("Rules_Maintenance_Header", resourceCulture); }
+        }
+        public static string Rules_Generate_Label {
+            get { return ResourceManager.GetString("Rules_Generate_Label", resourceCulture); }
+        }
+        public static string Rules_RemoveUnused_Label {
+            get { return ResourceManager.GetString("Rules_RemoveUnused_Label", resourceCulture); }
+        }
+        public static string Rules_AcceptBaseline_Label {
+            get { return ResourceManager.GetString("Rules_AcceptBaseline_Label", resourceCulture); }
+        }
+        public static string Rules_Cli_Header {
+            get { return ResourceManager.GetString("Rules_Cli_Header", resourceCulture); }
+        }
+        public static string DsmTools_Header {
+            get { return ResourceManager.GetString("DsmTools_Header", resourceCulture); }
+        }
+        public static string View_Header {
+            get { return ResourceManager.GetString("View_Header", resourceCulture); }
+        }
+        public static string Dsm_OpenFile_Label {
+            get { return ResourceManager.GetString("Dsm_OpenFile_Label", resourceCulture); }
+        }
+        public static string Dsm_OpenFile_Tooltip {
+            get { return ResourceManager.GetString("Dsm_OpenFile_Tooltip", resourceCulture); }
+        }
+        public static string Dsm_ExportDsi_Label {
+            get { return ResourceManager.GetString("Dsm_ExportDsi_Label", resourceCulture); }
+        }
+        public static string Dsm_FullMatrix_Label {
+            get { return ResourceManager.GetString("Dsm_FullMatrix_Label", resourceCulture); }
+        }
+        public static string Dsm_FullMatrix_Tooltip {
+            get { return ResourceManager.GetString("Dsm_FullMatrix_Tooltip", resourceCulture); }
+        }
+        public static string Dsm_CompactHeaders_Label {
+            get { return ResourceManager.GetString("Dsm_CompactHeaders_Label", resourceCulture); }
+        }
+        public static string Dsm_CompactHeaders_Tooltip {
+            get { return ResourceManager.GetString("Dsm_CompactHeaders_Tooltip", resourceCulture); }
+        }
+        public static string Ai_Header {
+            get { return ResourceManager.GetString("Ai_Header", resourceCulture); }
+        }
     }
 }

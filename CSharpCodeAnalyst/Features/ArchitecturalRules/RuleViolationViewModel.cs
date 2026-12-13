@@ -47,6 +47,10 @@ public class RuleViolationViewModel : INotifyPropertyChanged
     public int LineNumber { get; }
     public bool HasLineNumber => LineNumber > 0;
     public string LineNumberLabel => LineNumber > 0 ? $"L{LineNumber}" : string.Empty;
+    public string LineNumberTooltip =>
+        _violation.Rule is RestrictRuleGroup { LineNumbers.Count: > 1 } group
+            ? $"Jump to first rule of group (lines {string.Join(", ", group.LineNumbers)})"
+            : "Jump to this rule in the editor";
     public bool HasTarget => !string.IsNullOrEmpty(Target);
     public bool HasDetails => Details.Count > 0;
 

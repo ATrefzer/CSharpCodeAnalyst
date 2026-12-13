@@ -212,7 +212,7 @@ Every row carries a number, and every column header repeats it. It is the cross 
 
 It is numbered straight through the tree as it currently stands, so **it changes whenever you expand or collapse something**. Do not write it down or use it to refer to an element later.
 
-The column header carries the element **name** next to the number as well, so a column is legible without the cross reference. That name is what makes the header tall. The **toggle button in the top-left corner** collapses the header back to the number alone, which reclaims that vertical space when you only need to read the shape.
+The column header carries the element **name** next to the number as well, so a column is legible without the cross reference. That name is what makes the header tall. **Compact headers** on the **DSM Tools → DSM** ribbon tab collapses the header back to the number alone, which reclaims that vertical space when you only need to read the shape.
 
 ### The blocks on the diagonal
 
@@ -274,6 +274,6 @@ It needs a **row** selection. Clicking a column header draws the crosshair but c
 - **Click a row header** to select it — this is what drives the indicator bars. Clicking a column header selects the column but clears them.
 - **Click the arrow** in a row header to expand or collapse; hold **shift** to do it recursively.
 - **Hover a cell** for the consumer and provider names plus the weight; **hover a row or column header** for the element's full name and type.
-- **Toggle button in the top-left corner** collapses the column headers from name + number down to the number alone, and back. Use it to reclaim the tall header band when you only need the shape. It hides itself once you zoom far out, where the names are unreadable anyway.
+- **Compact headers** on the **DSM Tools → DSM** contextual ribbon tab collapses the column headers from name + number down to the number alone, and back. Use it to reclaim the tall header band when you only need the shape. **Full matrix** on the same tab restores the full matrix (undoing *Show relation matrix*) and resets the zoom to 100%, and **Open DSM/DSI** / **Export DSI** load or export DsmSuite files.
 
 The view is **read-only**: it is a projection of the parsed code, so there is nothing to edit here. Metrics are not shown next to the rows either; the application computes those on its own tabs.

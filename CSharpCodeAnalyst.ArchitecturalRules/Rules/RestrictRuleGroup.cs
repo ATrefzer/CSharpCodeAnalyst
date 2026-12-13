@@ -30,6 +30,14 @@ public class RestrictRuleGroup : DependencyRule
 
     private List<RestrictRule> Rules { get; }
 
+    /// <summary>The distinct 1-based line numbers of all rules merged into this group, sorted ascending.</summary>
+    public IReadOnlyList<int> LineNumbers => Rules
+        .Select(r => r.LineNumber)
+        .Where(line => line > 0)
+        .Distinct()
+        .Order()
+        .ToList();
+
     /// <summary>The distinct source patterns of the rules in the group.</summary>
     public IEnumerable<string> Sources
     {

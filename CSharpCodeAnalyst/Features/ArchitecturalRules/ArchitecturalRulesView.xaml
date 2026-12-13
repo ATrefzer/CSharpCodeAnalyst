@@ -19,87 +19,6 @@
 
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
 
-            <!-- Primary accent button (Validate) -->
-            <Style x:Key="PrimaryActionButtonStyle" TargetType="Button">
-                <Setter Property="Background" Value="#0066CC" />
-                <Setter Property="BorderBrush" Value="#0052A3" />
-                <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="Foreground" Value="White" />
-                <Setter Property="FontWeight" Value="SemiBold" />
-                <Setter Property="FontSize" Value="12" />
-                <Setter Property="Padding" Value="12,4" />
-                <Setter Property="Cursor" Value="Hand" />
-                <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="Button">
-                            <Border x:Name="Border"
-                                    Background="{TemplateBinding Background}"
-                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="3"
-                                    Padding="{TemplateBinding Padding}">
-                                <ContentPresenter HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center"
-                                                  RecognizesAccessKey="True" />
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Border" Property="Background" Value="#0052A3" />
-                                </Trigger>
-                                <Trigger Property="IsPressed" Value="True">
-                                    <Setter TargetName="Border" Property="Background" Value="#004080" />
-                                </Trigger>
-                                <Trigger Property="IsEnabled" Value="False">
-                                    <Setter Property="Opacity" Value="0.45" />
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
-            <!-- Compact toolbar action button -->
-            <Style x:Key="RulesToolbarButtonStyle" TargetType="Button">
-                <Setter Property="Background" Value="White" />
-                <Setter Property="BorderBrush" Value="#CBD2D9" />
-                <Setter Property="BorderThickness" Value="1" />
-                <Setter Property="Foreground" Value="#24292F" />
-                <Setter Property="FontSize" Value="12" />
-                <Setter Property="Padding" Value="9,4" />
-                <Setter Property="Margin" Value="0,0,6,0" />
-                <Setter Property="Cursor" Value="Hand" />
-                <Setter Property="VerticalAlignment" Value="Center" />
-                <Setter Property="Template">
-                    <Setter.Value>
-                        <ControlTemplate TargetType="Button">
-                            <Border x:Name="Border"
-                                    Background="{TemplateBinding Background}"
-                                    BorderBrush="{TemplateBinding BorderBrush}"
-                                    BorderThickness="{TemplateBinding BorderThickness}"
-                                    CornerRadius="3"
-                                    Padding="{TemplateBinding Padding}">
-                                <ContentPresenter HorizontalAlignment="Center"
-                                                  VerticalAlignment="Center"
-                                                  RecognizesAccessKey="True" />
-                            </Border>
-                            <ControlTemplate.Triggers>
-                                <Trigger Property="IsMouseOver" Value="True">
-                                    <Setter TargetName="Border" Property="Background" Value="#E8EFF7" />
-                                    <Setter TargetName="Border" Property="BorderBrush" Value="#8AB4E8" />
-                                </Trigger>
-                                <Trigger Property="IsPressed" Value="True">
-                                    <Setter TargetName="Border" Property="Background" Value="#D6E4F5" />
-                                </Trigger>
-                                <Trigger Property="IsEnabled" Value="False">
-                                    <Setter Property="Opacity" Value="0.4" />
-                                </Trigger>
-                            </ControlTemplate.Triggers>
-                        </ControlTemplate>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
             <!-- Subtle link-style header action button (Expand all / Collapse all / L42) -->
             <Style x:Key="SubtlePillButtonStyle" TargetType="Button">
                 <Setter Property="Background" Value="Transparent" />
@@ -199,15 +118,6 @@
                     </DataTrigger>
                 </Style.Triggers>
             </Style>
-
-            <!-- Compact separator between toolbar button groups -->
-            <Style x:Key="ToolbarDividerStyle" TargetType="Border">
-                <Setter Property="Width" Value="1" />
-                <Setter Property="Height" Value="18" />
-                <Setter Property="Background" Value="#CBD2D9" />
-                <Setter Property="Margin" Value="4,0,10,0" />
-                <Setter Property="VerticalAlignment" Value="Center" />
-            </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -216,102 +126,39 @@
         <KeyBinding Key="Return" Modifiers="Control" Command="{Binding ValidateCommand}" />
     </UserControl.InputBindings>
 
+    <!-- Main 2-Column Workspace: Rules Editor (Left) | Validation Results (Right) -->
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="42*" MinWidth="260" />
+            <ColumnDefinition Width="5" />
+            <ColumnDefinition Width="58*" MinWidth="320" />
+        </Grid.ColumnDefinitions>
 
-        <!-- Top Action Toolbar -->
-        <Border Grid.Row="0"
-                Background="#F3F4F6"
-                BorderBrush="#D5D9DF"
-                BorderThickness="0,0,0,1"
-                Padding="10,6">
-            <DockPanel LastChildFill="False">
-                <WrapPanel DockPanel.Dock="Left" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button Style="{StaticResource PrimaryActionButtonStyle}"
-                            Content="Validate"
-                            ToolTip="Validate rules against the loaded solution (F5 or Ctrl+Enter)"
-                            Margin="0,0,6,0"
-                            Command="{Binding ValidateCommand}" />
+        <!-- LEFT PANE: Rules Editor -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-                    <Border Style="{StaticResource ToolbarDividerStyle}" />
-
-                    <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static resources:Strings.Rules_LoadFromFile}"
-                            Command="{Binding LoadFileCommand}" />
-                    <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static resources:Strings.Rules_SaveToFile}"
-                            Command="{Binding SaveFileCommand}" />
-                    <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static resources:Strings.Rules_Clear}"
-                            Command="{Binding ClearCommand}" />
-
-                    <Border Style="{StaticResource ToolbarDividerStyle}" />
-
-                    <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static resources:Strings.Rules_Generate}"
-                            ToolTip="{x:Static resources:Strings.Rules_Generate_Tooltip}"
-                            Command="{Binding GenerateRulesCommand}" />
-                    <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static resources:Strings.Rules_RemoveUnused}"
-                            ToolTip="{x:Static resources:Strings.Rules_RemoveUnused_Tooltip}"
-                            Command="{Binding RemoveUnusedRulesCommand}" />
-                    <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            Content="{x:Static resources:Strings.Rules_AcceptBaseline}"
-                            ToolTip="{x:Static resources:Strings.Rules_AcceptBaseline_Tooltip}"
-                            Command="{Binding AcceptBaselineCommand}" />
-
-                    <Border Style="{StaticResource ToolbarDividerStyle}" />
-
-                    <Button Style="{StaticResource RulesToolbarButtonStyle}"
-                            ToolTip="{x:Static resources:Strings.Rules_CopyCommandLine_Tooltip}"
-                            Command="{Binding CopyCommandLineCommand}">
-                        <StackPanel Orientation="Horizontal">
-                            <Image Source="/CSharpCodeAnalyst.AnalyzerSdk;component/Resources/clipboard_32.png"
-                                   Width="14" Height="14" Margin="0,0,5,0" VerticalAlignment="Center" />
-                            <TextBlock Text="{x:Static resources:Strings.Rules_CopyCommandLine}"
-                                       VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
-                </WrapPanel>
-
-                <Image DockPanel.Dock="Right"
-                       Style="{StaticResource InfoStyle}"
-                       VerticalAlignment="Center"
-                       ToolTip="{x:Static resources:Strings.ArchitectureRules_Info}" />
-            </DockPanel>
-        </Border>
-
-        <!-- Main 2-Column Workspace: Rules Editor (Left) | Validation Results (Right) -->
-        <Grid Grid.Row="1">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="42*" MinWidth="260" />
-                <ColumnDefinition Width="5" />
-                <ColumnDefinition Width="58*" MinWidth="320" />
-            </Grid.ColumnDefinitions>
-
-            <!-- LEFT PANE: Rules Editor -->
-            <Grid Grid.Column="0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="*" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-
-                <!-- Editor sub-header -->
-                <Border Grid.Row="0"
-                        Background="#F8F9FB"
-                        BorderBrush="#E2E5E9"
-                        BorderThickness="0,0,0,1"
-                        Padding="10,5">
-                    <DockPanel>
-                        <TextBlock DockPanel.Dock="Right"
-                                   Text="Drag elements from Tree or Search"
+            <!-- Editor sub-header -->
+            <Border Grid.Row="0"
+                    Background="#F8F9FB"
+                    BorderBrush="#E2E5E9"
+                    BorderThickness="0,0,0,1"
+                    Padding="10,5">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="Drag elements from Tree or Search"
                                    FontSize="11"
                                    Foreground="#8A94A6"
                                    VerticalAlignment="Center" />
+                        <Image Style="{StaticResource InfoStyle}"
+                               Margin="6,0,0,0"
+                               VerticalAlignment="Center"
+                               ToolTip="{x:Static resources:Strings.ArchitectureRules_Info}" />
+                    </StackPanel>
 
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Text="RULES"
@@ -545,12 +392,35 @@
                         <ScrollViewer MaxHeight="130" VerticalScrollBarVisibility="Auto" Margin="18,4,0,2">
                             <ItemsControl ItemsSource="{Binding Warnings}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding}"
-                                                   FontSize="11.5"
-                                                   Foreground="#78350F"
-                                                   TextWrapping="Wrap"
-                                                   Margin="0,1" />
+                                    <DataTemplate DataType="{x:Type arch:RuleWarningViewModel}">
+                                        <DockPanel Margin="0,2">
+                                            <Button DockPanel.Dock="Right"
+                                                    Style="{StaticResource SubtlePillButtonStyle}"
+                                                    Content="{Binding LineNumberLabel}"
+                                                    ToolTip="Jump to this rule in the editor"
+                                                    Foreground="#92400E"
+                                                    FontFamily="Consolas"
+                                                    Margin="8,0,0,0"
+                                                    VerticalAlignment="Top"
+                                                    Command="{Binding DataContext.JumpToWarningLineCommand,
+                                                        RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Visibility="{Binding HasLineNumber, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                                            <TextBlock Text="{Binding Message}"
+                                                       FontSize="11.5"
+                                                       Foreground="#78350F"
+                                                       TextWrapping="Wrap"
+                                                       VerticalAlignment="Center"
+                                                       Cursor="Hand">
+                                                <TextBlock.InputBindings>
+                                                    <MouseBinding MouseAction="LeftClick"
+                                                                  Command="{Binding DataContext.JumpToWarningLineCommand,
+                                                                      RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                  CommandParameter="{Binding}" />
+                                                </TextBlock.InputBindings>
+                                            </TextBlock>
+                                        </DockPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -682,7 +552,7 @@
                                                             Margin="8,0,0,0">
                                                     <Button Style="{StaticResource SubtlePillButtonStyle}"
                                                             Content="{Binding LineNumberLabel}"
-                                                            ToolTip="Jump to this rule in the editor"
+                                                            ToolTip="{Binding LineNumberTooltip}"
                                                             FontFamily="Consolas"
                                                             Margin="0,0,6,0"
                                                             Command="{Binding DataContext.JumpToRuleLineCommand,
@@ -770,5 +640,4 @@
                 </Grid>
             </Grid>
         </Grid>
-    </Grid>
 </UserControl>

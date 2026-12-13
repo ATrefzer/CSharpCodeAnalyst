@@ -1980,4 +1980,85 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   <data name="ExploreInFeatureMap_MenuItem" xml:space="preserve">
     <value>Explore in Feature Map</value>
   </data>
+  <data name="CodeExplorerTools_Header" xml:space="preserve">
+    <value>Code Explorer Tools</value>
+  </data>
+  <data name="Graph_Header" xml:space="preserve">
+    <value>Graph</value>
+  </data>
+  <data name="ArchitecturalRulesTools_Header" xml:space="preserve">
+    <value>Architectural Rules Tools</value>
+  </data>
+  <data name="ArchitecturalRules_Header" xml:space="preserve">
+    <value>Architectural Rules</value>
+  </data>
+  <data name="Rules_Validation_Header" xml:space="preserve">
+    <value>Validation</value>
+  </data>
+  <data name="Rules_Validate_Label" xml:space="preserve">
+    <value>Validate</value>
+  </data>
+  <data name="Rules_Validate_Tooltip" xml:space="preserve">
+    <value>Validate rules against the loaded solution (F5 or Ctrl+Enter)</value>
+  </data>
+  <data name="Rules_Load_Label" xml:space="preserve">
+    <value>Load</value>
+  </data>
+  <data name="Rules_Load_Tooltip" xml:space="preserve">
+    <value>Load rules from a file</value>
+  </data>
+  <data name="Rules_Save_Label" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Rules_Save_Tooltip" xml:space="preserve">
+    <value>Save rules to a file</value>
+  </data>
+  <data name="Rules_Clear_Tooltip" xml:space="preserve">
+    <value>Clear all rules from the editor</value>
+  </data>
+  <data name="Rules_Maintenance_Header" xml:space="preserve">
+    <value>Maintenance</value>
+  </data>
+  <data name="Rules_Generate_Label" xml:space="preserve">
+    <value>Generate</value>
+  </data>
+  <data name="Rules_RemoveUnused_Label" xml:space="preserve">
+    <value>Remove unused</value>
+  </data>
+  <data name="Rules_AcceptBaseline_Label" xml:space="preserve">
+    <value>Accept baseline</value>
+  </data>
+  <data name="Rules_Cli_Header" xml:space="preserve">
+    <value>CLI</value>
+  </data>
+  <data name="DsmTools_Header" xml:space="preserve">
+    <value>DSM Tools</value>
+  </data>
+  <data name="View_Header" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="Dsm_OpenFile_Label" xml:space="preserve">
+    <value>Open DSM/DSI</value>
+  </data>
+  <data name="Dsm_OpenFile_Tooltip" xml:space="preserve">
+    <value>Open a DSM (.dsm) or DSI (.dsi) file into this tab</value>
+  </data>
+  <data name="Dsm_ExportDsi_Label" xml:space="preserve">
+    <value>Export DSI</value>
+  </data>
+  <data name="Dsm_FullMatrix_Label" xml:space="preserve">
+    <value>Full matrix</value>
+  </data>
+  <data name="Dsm_FullMatrix_Tooltip" xml:space="preserve">
+    <value>Show the full matrix again and reset zoom to 100%</value>
+  </data>
+  <data name="Dsm_CompactHeaders_Label" xml:space="preserve">
+    <value>Compact headers</value>
+  </data>
+  <data name="Dsm_CompactHeaders_Tooltip" xml:space="preserve">
+    <value>Show or collapse the column header names</value>
+  </data>
+  <data name="Ai_Header" xml:space="preserve">
+    <value>AI</value>
+  </data>
 </root>

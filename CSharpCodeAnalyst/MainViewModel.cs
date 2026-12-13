@@ -200,6 +200,8 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
     public HistoryViewModel History { get; private set; }
 
+    public ArchitecturalRulesViewModel ArchitecturalRules => _architecturalRulesViewModel;
+
 
     public WpfCommand ExportPlainTextCommand { get; set; }
 
@@ -440,8 +442,35 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
             field = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(IsCodeExplorerTabSelected));
         }
     } = TabIndices.Right.WebView; // Web View is the start-up tab (so its WebView2 inits eagerly)
+
+    public bool IsCodeExplorerTabSelected => SelectedRightTabIndex == TabIndices.Right.WebView;
+
+    public ITabViewModel? ActiveDynamicTab
+    {
+        get;
+        set
+        {
+            if (ReferenceEquals(field, value))
+            {
+                return;
+            }
+
+            field = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsArchitecturalRulesTabSelected));
+            OnPropertyChanged(nameof(ActiveDsmTab));
+            OnPropertyChanged(nameof(IsDsmTabSelected));
+        }
+    }
+
+    public bool IsArchitecturalRulesTabSelected => ReferenceEquals(ActiveDynamicTab, _architecturalRulesViewModel);
+
+    public DsmTabViewModel? ActiveDsmTab => ActiveDynamicTab as DsmTabViewModel;
+
+    public bool IsDsmTabSelected => ActiveDsmTab is not null;
 
     public bool IsCanvasHintsVisible
     {

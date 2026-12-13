@@ -5,10 +5,10 @@ using CSharpCodeAnalyst.Shared.Tabs;
 namespace CSharpCodeAnalyst.Features.DsmMatrix;
 
 /// <summary>
-///     Hosts DsmSuite's matrix view plus our own overlay toolbar. Its DataContext is the
-///     <see cref="DsmTabViewModel" />: the hosted MatrixView is rebound onto its <c>Matrix</c> (DsmSuite's
-///     own MainViewModel, see <see cref="DsmMatrixFactory" />), and the toolbar binds the tab's
-///     <see cref="DsmTabViewModel.OpenFileCommand" />.
+///     Hosts DsmSuite's matrix view. Its DataContext is the <see cref="DsmTabViewModel" />: the hosted
+///     MatrixView is rebound onto its <c>Matrix</c> (DsmSuite's own MainViewModel, see
+///     <see cref="DsmMatrixFactory" />), while tab-level and view commands live on the DSM contextual
+///     ribbon tab in <c>MainWindow.xaml</c>.
 /// </summary>
 public partial class DsmMatrixView : UserControl
 {

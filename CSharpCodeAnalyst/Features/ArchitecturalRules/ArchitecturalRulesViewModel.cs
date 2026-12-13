@@ -70,6 +70,7 @@ public sealed class ArchitecturalRulesViewModel : ITabViewModel
         ClearFilterCommand = new WpfCommand(() => FilterText = string.Empty, () => !string.IsNullOrEmpty(FilterText));
         JumpToParseErrorCommand = new WpfCommand(JumpToParseError, () => ParseErrorLine is > 0);
         JumpToRuleLineCommand = new WpfCommand<RuleViolationViewModel>(JumpToRuleLine, vm => vm is { LineNumber: > 0 });
+        JumpToWarningLineCommand = new WpfCommand<RuleWarningViewModel>(JumpToWarningLine, vm => vm is { LineNumber: > 0 });
     }
 
     public string Id => TabId;
@@ -244,7 +245,7 @@ public sealed class ArchitecturalRulesViewModel : ITabViewModel
         }
     } = string.Empty;
 
-    public ObservableCollection<string> Warnings { get; } = [];
+    public ObservableCollection<RuleWarningViewModel> Warnings { get; } = [];
 
     public ObservableCollection<RuleViolationViewModel> FilteredViolations { get; } = [];
 
@@ -261,6 +262,7 @@ public sealed class ArchitecturalRulesViewModel : ITabViewModel
     public ICommand ClearFilterCommand { get; }
     public ICommand JumpToParseErrorCommand { get; }
     public ICommand JumpToRuleLineCommand { get; }
+    public ICommand JumpToWarningLineCommand { get; }
 
     public void LoadCodeGraph(CodeGraph.Graph.CodeGraph? graph)
     {
@@ -356,9 +358,9 @@ public sealed class ArchitecturalRulesViewModel : ITabViewModel
     private void PopulateResults(RuleAnalysisResult result, CodeGraph.Graph.CodeGraph graph)
     {
         Warnings.Clear();
-        foreach (var warning in result.Warnings)
+        foreach (var warning in result.RuleWarnings)
         {
-            Warnings.Add(warning);
+            Warnings.Add(new RuleWarningViewModel(warning.Message, warning.LineNumber));
         }
 
         _allViolations.Clear();
@@ -579,6 +581,14 @@ public sealed class ArchitecturalRulesViewModel : ITabViewModel
     }
 
     private void JumpToRuleLine(RuleViolationViewModel? vm)
+    {
+        if (vm is { LineNumber: > 0 })
+        {
+            ScrollToRuleLineRequested?.Invoke(vm.LineNumber);
+        }
+    }
+
+    private void JumpToWarningLine(RuleWarningViewModel? vm)
     {
         if (vm is { LineNumber: > 0 })
         {

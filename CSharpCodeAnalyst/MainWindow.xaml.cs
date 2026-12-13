@@ -49,7 +49,65 @@ public partial class MainWindow
         if (DataContext is MainViewModel mainVm)
         {
             InitializeDynamicTabs(mainVm);
+            mainVm.PropertyChanged += MainViewModel_PropertyChanged;
         }
+    }
+
+    private void MainViewModel_PropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (sender is not MainViewModel mainVm)
+        {
+            return;
+        }
+
+        if (e.PropertyName == nameof(MainViewModel.IsCodeExplorerTabSelected) &&
+            mainVm.IsCodeExplorerTabSelected)
+        {
+            ActivateContextualRibbonTab(CodeExplorerRibbonTab, () => mainVm.IsCodeExplorerTabSelected);
+        }
+        else if (e.PropertyName == nameof(MainViewModel.IsArchitecturalRulesTabSelected) &&
+                 mainVm.IsArchitecturalRulesTabSelected)
+        {
+            ActivateContextualRibbonTab(ArchitecturalRulesRibbonTab, () => mainVm.IsArchitecturalRulesTabSelected);
+        }
+        else if (e.PropertyName == nameof(MainViewModel.IsDsmTabSelected) &&
+                 mainVm.IsDsmTabSelected)
+        {
+            ActivateContextualRibbonTab(DsmRibbonTab, () => mainVm.IsDsmTabSelected);
+        }
+    }
+
+    private void ActivateContextualRibbonTab(RibbonTab tab, Func<bool> isStillSelected)
+    {
+        // Activate the contextual tab once the Visibility binding has unhidden it.
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (isStillSelected() && tab.Visibility == Visibility.Visible)
+            {
+                MainRibbon.SelectedItem = tab;
+            }
+        }, DispatcherPriority.Input);
+    }
+
+    private void WorkingArea_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Ignore SelectionChanged events bubbling up from DataGrids or ComboBoxes inside tabs.
+        if (!ReferenceEquals(e.OriginalSource, WorkingArea))
+        {
+            return;
+        }
+
+        if (DataContext is MainViewModel mainVm)
+        {
+            mainVm.ActiveDynamicTab = GetDynamicTabViewModel(WorkingArea.SelectedItem);
+        }
+    }
+
+    private static ITabViewModel? GetDynamicTabViewModel(object? selectedItem)
+    {
+        return selectedItem is TabItem tabItem
+            ? tabItem.Tag as ITabViewModel ?? tabItem.Content as ITabViewModel
+            : null;
     }
 
     /// <summary>
@@ -124,7 +182,19 @@ public partial class MainWindow
             }
         };
 
-        mainVm.DynamicTabActivated += tab => { WorkingArea.SelectedItem = FindDynamicTabItem(tab); };
+        mainVm.DynamicTabActivated += tab =>
+        {
+            var tabItem = FindDynamicTabItem(tab);
+            WorkingArea.SelectedItem = tabItem;
+            if (ReferenceEquals(tab, mainVm.ArchitecturalRules) && mainVm.IsArchitecturalRulesTabSelected)
+            {
+                ActivateContextualRibbonTab(ArchitecturalRulesRibbonTab, () => mainVm.IsArchitecturalRulesTabSelected);
+            }
+            else if (tab is DsmTabViewModel && mainVm.IsDsmTabSelected)
+            {
+                ActivateContextualRibbonTab(DsmRibbonTab, () => mainVm.IsDsmTabSelected);
+            }
+        };
     }
 
     private TabItem? FindDynamicTabItem(ITabViewModel tab)

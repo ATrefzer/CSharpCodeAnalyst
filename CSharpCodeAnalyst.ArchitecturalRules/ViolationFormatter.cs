@@ -12,7 +12,18 @@ public static class ViolationsFormatter
     {
         var sb = new StringBuilder();
 
-        if (result.Warnings.Count > 0)
+        if (result.RuleWarnings.Count > 0)
+        {
+            sb.AppendLine(Strings.Cmd_WarningsHeader);
+            foreach (var warning in result.RuleWarnings)
+            {
+                var linePrefix = warning.LineNumber > 0 ? $"Line {warning.LineNumber}: " : string.Empty;
+                sb.AppendLine($"- {linePrefix}{warning.Message}");
+            }
+
+            sb.AppendLine();
+        }
+        else if (result.Warnings.Count > 0)
         {
             sb.AppendLine(Strings.Cmd_WarningsHeader);
             foreach (var warning in result.Warnings)

@@ -141,7 +141,13 @@ One case is slightly wider than "precisely what exists today": if a non-generic 
 
 ## Remove unused rules
 
-Over time, after refactoring or deleting baselined elements, some rules might no longer match anything. **Remove unused rules** deletes every rule that currently has no effect (its source or target pattern matches no code element). The cleanup is careful: it never removes a rule that still enforces something, so your checks stay strong.
+Over time, after refactoring or deleting baselined elements, some rules might no longer match anything. **Remove unused rules** deletes every rule whose removal cannot change the analysis result:
+
+- **`DENY`** and **`ALLOW`** rules are removed when either their source or their target pattern matches no code element.
+- **`ISOLATE`**, **`NOCYCLES`**, and scoped metric rules (such as **`MAXLINES`**) are removed when their pattern matches no code element.
+- **`RESTRICT`** rules are removed when their source pattern matches nothing — or when their target pattern matches nothing **and** another kept `RESTRICT` rule already covers every element of the same source set (for example, a stale target line in a group of `RESTRICT` rules for the same assembly). A solitary `RESTRICT` with an unmatched target is intentionally kept, because it still forbids all external dependencies of its source.
+
+The cleanup is strictly behaviour-preserving: it never removes a rule that still enforces a constraint, so your checks stay strong.
 
 ## Command-line
 
