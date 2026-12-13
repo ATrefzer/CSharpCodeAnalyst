@@ -8,8 +8,10 @@ Copy what you need into your product repo. Nothing here is required for day-to-d
 2. Drop [`workflows/codeanalyst-validate.example.yml`](workflows/codeanalyst-validate.example.yml) into your `.github/workflows/` and edit every line marked `# EDIT ME` in it (your solution path, rules path, default branch name).
 3. On a **Linux, Windows, or macOS** runner with the **.NET 10 SDK**, the job restores, builds, downloads `CSharpCodeAnalyst.Cli.zip`, runs `-validate`, and uploads both `validation-result.txt` and the SARIF report.
 
-Or call the composite action from this repository (after you vendor or reference it). Three
-things it deliberately leaves to your own workflow, same as step 2 above:
+Or call the composite action from this repository: reference it as
+`ATrefzer/CSharpCodeAnalyst/samples/ci-pipeline/action@main` (pin a commit SHA instead of `main`
+if you want reproducible runs), or copy the `action/` folder into your repository and use
+`./<path-to>/action`. Three things it deliberately leaves to your own workflow, same as step 2 above:
 
 - **Restore/build the solution first** - the action does not do this for you (see "Honesty
   bar" below for when a real `dotnet build`, not just `restore`, actually matters).
@@ -28,11 +30,16 @@ jobs:
       security-events: write # Required to upload the SARIF report
       contents: read
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
       - run: dotnet restore MyApp.sln            # EDIT ME - your solution's path
       - run: dotnet build MyApp.sln --no-restore # EDIT ME - add -p:EnableWindowsTargeting=true on Linux if your solution includes WPF/Windows projects
 
       - id: codeanalyst
-        uses: ./samples/ci-pipeline/action
+        uses: ATrefzer/CSharpCodeAnalyst/samples/ci-pipeline/action@main
         with:
           solution: MyApp.sln           # EDIT ME - your solution's path
           rules: architecture.rules.txt # EDIT ME - your rules file's path
@@ -55,8 +62,9 @@ jobs:
 
 `-validate` writes a [SARIF 2.1.0](../../Documentation/command-line-arguments.md#sarif-output)
 report, one result per offending relationship or element, with repository-relative paths. Upload
-it and every finding becomes a code scanning alert, anchored at the line it was found on. Prefer
-it over the text-scraping scripts below.
+it and every finding becomes a code scanning alert, anchored at the line it was found on. To
+process the findings further, read the SARIF file rather than the text report in
+`validation-result.txt`: the text is meant for people and its layout is not a stable format.
 
 Both the example workflow and the action treat the exit codes by meaning:
 
@@ -72,25 +80,6 @@ is wrong with the tool. To block a pull request on violations, use the **Code sc
 check in branch protection. If you would rather fail the job itself, set the action's
 `continue-on-violation` input to `false`.
 
-## Multi-source hub (optional)
-
-These scripts predate the SARIF export and read the **text** report captured from `stdout`. They stay for
-setups that already depend on them; for anything new, read the SARIF file instead.
-
-```text
-python samples/ci-pipeline/scripts/parse_validation_result.py \
-  --input artifacts/codeanalyst/validation-result.txt \
-  --edges-out artifacts/pipeline/edges-codeanalyst.jsonl \
-  --handoff-out artifacts/pipeline/handoffs/codeanalyst.json
-
-# Your other importers write more JSONL files with the same edge shape…
-python samples/ci-pipeline/scripts/merge_edges_example.py \
-  --edges-dir artifacts/pipeline \
-  --dashboard-out artifacts/pipeline/dashboard.md
-```
-
-Schema: [`schema/edge.schema.json`](schema/edge.schema.json).  
-
 ## Requirements
 
 | Piece | Notes |
@@ -98,8 +87,6 @@ Schema: [`schema/edge.schema.json`](schema/edge.schema.json).
 | Linux, Windows, or macOS runner | `CSharpCodeAnalyst.Cli` targets plain `net10.0` (`ubuntu-latest` is fastest/cheapest) |
 | .NET 10 SDK on runner | Runs `dotnet CSharpCodeAnalyst.Cli.dll` and provides MSBuild for `MSBuildLocator` |
 | `-p:EnableWindowsTargeting=true` | Only needed on Linux/macOS when restoring/building solutions that include `net10.0-windows` / WPF projects (`CSharpCodeAnalyst.Cli` sets it automatically for Roslyn) |
-| Python 3.10+ | Only if you use the legacy parse/merge scripts |
-
 ## Honesty bar
 
 - Exit code 0 means **rules clean**, not "product wiring proven." The same holds for an empty
