@@ -13,7 +13,7 @@ everything, only `src/`, or excludes the build directory.
 
 ## How the tests use it
 
-The fixture is never built on the test machine. `Tests/TestData/clangd-fixture-index.yaml` holds the
+The fixture is never built on the test machine. `tests/Tests/TestData/clangd-fixture-index.yaml` holds the
 recorded `clangd-indexer --format=yaml` output, reduced by `docker/filter_index.py` to the fixture's
 own symbols (plus `QObject::connect` / `disconnect`). Its file URIs point to `/work/TestSuiteClangd`,
 the path inside the container; `ClangdFixture` rewrites them to this directory, so the Qt step can
@@ -25,11 +25,11 @@ Docker, Qt nor clangd.
 Needs Docker (Rancher Desktop works). After changing the fixture:
 
 ```powershell
-.\TestSuiteClangd\record.ps1
+.\tests\Fixtures\TestSuiteClangd\record.ps1
 ```
 
 The image (Ubuntu 24.04, Qt 6 from the distribution, `clangd_indexing_tools` pinned in
 `docker/Dockerfile`) copies the fixture to `/work/TestSuiteClangd`, builds it with CMake/Ninja so the
 moc output exists, runs `clangd-indexer --executor=all-TUs`, filters the result and writes it to
-`Tests/TestData/`. Pass `-RawDirectory <dir>` to also get the unfiltered index for inspection (large,
+`tests/Tests/TestData/`. Pass `-RawDirectory <dir>` to also get the unfiltered index for inspection (large,
 never commit it). Then run `ClangdFixtureApprovalTests` and update the expectations.

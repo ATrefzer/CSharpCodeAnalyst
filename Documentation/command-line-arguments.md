@@ -140,7 +140,7 @@ The plain text format loses nothing here: it carries elements, roles, relationsh
 The release build attaches it as `CSharpCodeAnalyst.Linux-x64.zip` next to the application. The tool is published as **one self-contained file** — no .NET installation needed on the target. It can be built on Windows for Linux:
 
 ```powershell
-dotnet publish .\CSharpCodeAnalyst.Linux\CSharpCodeAnalyst.Linux.csproj -c Release -r linux-x64 -o publish-linux
+dotnet publish .\src\CSharpCodeAnalyst.Linux\CSharpCodeAnalyst.Linux.csproj -c Release -r linux-x64 -o artifacts\publish-linux
 ```
 
 Any other runtime identifier works as well (`linux-arm64`, `osx-arm64`, `win-x64`). The project switches on self-contained, single file and trimming as soon as a runtime identifier is given; the result is a single file of roughly 18 MB.

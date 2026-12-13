@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs inside the image. /fixture = TestSuiteClangd (read-only), /out = Tests/TestData.
+# Runs inside the image. /fixture = TestSuiteClangd (read-only), /out = tests/Tests/TestData.
 set -euo pipefail
 
 # Work on a copy at a fixed path, so the recorded file URIs do not depend on the host. The build

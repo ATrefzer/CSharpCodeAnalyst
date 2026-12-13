@@ -362,7 +362,7 @@ GPL-3.0-or-later (same as this project) and originally MIT-licensed by jmuijsenb
 subset of it is vendored under [ThirdParty/DsmSuite](ThirdParty/DsmSuite/).
 https://github.com/ernstaii/dsmsuite.sourcecode / https://github.com/dsmsuite/dsmsuite.sourcecode
 
-For complete third-party license information, see the [ThirdPartyNotices](ThirdPartyNotices/) folder.
+For complete third-party license information, see the [ThirdParty/Notices](ThirdParty/Notices/) folder.
 
 ## Contributing
 

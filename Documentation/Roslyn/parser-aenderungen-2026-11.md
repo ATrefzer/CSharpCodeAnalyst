@@ -293,19 +293,19 @@ sieht `AnalyzeAttributeRelationships` sie nicht. Für sie entsteht weder die Kon
 
 ## Tests
 
-- [PositionalRecordMemberParseTests.cs](../../Tests/UnitTests/Parser/PositionalRecordMemberParseTests.cs),
+- [PositionalRecordMemberParseTests.cs](../../tests/Tests/UnitTests/Parser/PositionalRecordMemberParseTests.cs),
   die drei Fälle am Ende: Record, ausgeschriebene Property, Klasse mit Primärkonstruktor.
-- [ImplicitBaseConstructorCallParseTests.cs](../../Tests/UnitTests/Parser/ImplicitBaseConstructorCallParseTests.cs):
+- [ImplicitBaseConstructorCallParseTests.cs](../../tests/Tests/UnitTests/Parser/ImplicitBaseConstructorCallParseTests.cs):
   alle drei Formen, dazu `this(...)`, statischer Konstruktor, optionale Parameter, geschachtelter Typ mit
   privatem Basiskonstruktor, generische Basis, generierte und externe Basis.
-- [ImplicitBaseConstructorOverloadParseTests.cs](../../Tests/UnitTests/Parser/ImplicitBaseConstructorOverloadParseTests.cs):
+- [ImplicitBaseConstructorOverloadParseTests.cs](../../tests/Tests/UnitTests/Parser/ImplicitBaseConstructorOverloadParseTests.cs):
   mehrere Basiskonstruktoren, die ohne Argumente aufrufbar sind - optional gegen `params`, zwei
   `params`-Arrays, parameterlos gegen optional.
-- [ImplicitBaseConstructorAccessibilityParseTests.cs](../../Tests/UnitTests/Parser/ImplicitBaseConstructorAccessibilityParseTests.cs):
+- [ImplicitBaseConstructorAccessibilityParseTests.cs](../../tests/Tests/UnitTests/Parser/ImplicitBaseConstructorAccessibilityParseTests.cs):
   zwei Projekte, interner Konstruktor in der anderen Assembly, privater Konstruktor mit und ohne
   geschachtelten Typ. Der Test baut seine Solution selbst; dafür ist `Parser.ParseSolutionInternal` jetzt
   `internal` statt `private`.
-- [AttributeConstructorParseTests.cs](../../Tests/UnitTests/Parser/AttributeConstructorParseTests.cs):
+- [AttributeConstructorParseTests.cs](../../tests/Tests/UnitTests/Parser/AttributeConstructorParseTests.cs):
   Konstruktor von jeder Art Element aus, die richtige Überladung, benannte Argumente als Schreibzugriff.
-- [PropertyAccessClassifierTests.cs](../../Tests/UnitTests/Parser/PropertyAccessClassifierTests.cs):
+- [PropertyAccessClassifierTests.cs](../../tests/Tests/UnitTests/Parser/PropertyAccessClassifierTests.cs):
   das benannte Attribut-Argument und die Abgrenzung zum anonymen Objekt.

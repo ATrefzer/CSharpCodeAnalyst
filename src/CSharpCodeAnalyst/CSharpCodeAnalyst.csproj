@@ -163,10 +163,10 @@
         <ProjectReference Include="..\CSharpCodeAnalyst.Mcp\CSharpCodeAnalyst.Mcp.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.TreeMap\CSharpCodeAnalyst.TreeMap.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.Common\CSharpCodeAnalyst.Common.csproj" />
-        <ProjectReference Include="..\ThirdParty\DsmSuite\DsmSuite.DsmViewer.View\DsmSuite.DsmViewer.View.csproj" />
-        <ProjectReference Include="..\ThirdParty\DsmSuite\DsmSuite.DsmViewer.ViewModel\DsmSuite.DsmViewer.ViewModel.csproj" />
-        <ProjectReference Include="..\ThirdParty\DsmSuite\DsmSuite.DsmViewer.Application\DsmSuite.DsmViewer.Application.csproj" />
-        <ProjectReference Include="..\ThirdParty\DsmSuite\DsmSuite.DsmViewer.Model\DsmSuite.DsmViewer.Model.csproj" />
+        <ProjectReference Include="..\..\ThirdParty\DsmSuite\DsmSuite.DsmViewer.View\DsmSuite.DsmViewer.View.csproj" />
+        <ProjectReference Include="..\..\ThirdParty\DsmSuite\DsmSuite.DsmViewer.ViewModel\DsmSuite.DsmViewer.ViewModel.csproj" />
+        <ProjectReference Include="..\..\ThirdParty\DsmSuite\DsmSuite.DsmViewer.Application\DsmSuite.DsmViewer.Application.csproj" />
+        <ProjectReference Include="..\..\ThirdParty\DsmSuite\DsmSuite.DsmViewer.Model\DsmSuite.DsmViewer.Model.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.Importers\CSharpCodeAnalyst.Importers.csproj" />
         <!-- Build-order dependency only: the CLI runner is a separate console Exe whose entry-point
              files are copied next to CSharpCodeAnalyst.exe below so both share the Roslyn/CodeGraph
@@ -198,14 +198,14 @@
     <ItemGroup>
 
         <!-- Copy LICENSE file to output directory -->
-        <None Include="..\LICENSE">
+        <None Include="..\..\LICENSE">
             <Link>LICENSE</Link>
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>
 
 
         <!-- Copy ThirdPartyNotices to output directory for license compliance -->
-        <None Include="..\ThirdPartyNotices\**\*">
+        <None Include="..\..\ThirdParty\Notices\**\*">
             <Link>ThirdPartyNotices\%(RecursiveDir)%(FileName)%(Extension)</Link>
             <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
         </None>

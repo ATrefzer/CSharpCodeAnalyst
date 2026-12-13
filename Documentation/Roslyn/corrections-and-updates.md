@@ -864,7 +864,7 @@ For conversions only, the key now includes the fully qualified return type. Each
 its own body, type dependencies and incoming calls. Other method keys are unchanged. The graph's
 display names may still both be `op_Implicit`; distinct identity does not require distinct labels.
 
-**Regression coverage:** [ConversionOperatorIdentityParseTests](../../Tests/UnitTests/Parser/ConversionOperatorIdentityParseTests.cs)
+**Regression coverage:** [ConversionOperatorIdentityParseTests](../../tests/Tests/UnitTests/Parser/ConversionOperatorIdentityParseTests.cs)
 checks implicit/explicit operators, both declaration orders, separate bodies and call targets.
 This is an identity fix, not a claim that all possible conversion contexts are visited.
 
@@ -906,7 +906,7 @@ member analysis → global-statement analysis → flush external elements → re
 The flush now occurs after all relationship producers have finished. It is a change of ordering,
 not a second pass over external references. External aggregation and `IncludeExternals` are unchanged.
 
-**Regression coverage:** [TopLevelExternalRelationshipParseTests](../../Tests/UnitTests/Parser/TopLevelExternalRelationshipParseTests.cs)
+**Regression coverage:** [TopLevelExternalRelationshipParseTests](../../tests/Tests/UnitTests/Parser/TopLevelExternalRelationshipParseTests.cs)
 checks newly discovered and already cached external types, complete parent/child links and externals
 disabled. The graph invariants described below also check endpoint existence.
 
@@ -950,7 +950,7 @@ all compilation diagnostics entails binding work; limiting displayed entries wou
 that work. Do not describe either a diagnostic cap or a measured performance improvement as part
 of this change.
 
-**Regression coverage:** [CompilationDiagnosticsParseTests](../../Tests/UnitTests/Parser/CompilationDiagnosticsParseTests.cs)
+**Regression coverage:** [CompilationDiagnosticsParseTests](../../tests/Tests/UnitTests/Parser/CompilationDiagnosticsParseTests.cs)
 covers unresolved calls alongside resolvable edges, syntax errors, clearing and valid input.
 
 ## Normalize internal member lookup centrally
@@ -993,7 +993,7 @@ original-definition key. Exact matches retain precedence. No constructed-instanc
 Named-type analysis must still collect concrete type arguments after a successful lookup. Returning
 early merely because normalization found the type would lose dependencies such as `Box<Token> → Token`.
 
-**Regression coverage:** [GenericMemberResolutionParseTests](../../Tests/UnitTests/Parser/GenericMemberResolutionParseTests.cs)
+**Regression coverage:** [GenericMemberResolutionParseTests](../../tests/Tests/UnitTests/Parser/GenericMemberResolutionParseTests.cs)
 checks property/indexer accessors, inherited generic implementations, event handlers and retained type
 arguments. Existing tests that expected property-container fallbacks now expect accessor edges.
 
@@ -1039,7 +1039,7 @@ it. Type signatures use the same collector. Existing record/CRTP self-reference 
 **Expected effect:** the member edge to `Value` is retained, and the owning element also uses
 `Token` and `Other`. No separate instantiation nodes are needed.
 
-**Regression coverage:** [QualifiedGenericDependencyParseTests](../../Tests/UnitTests/Parser/QualifiedGenericDependencyParseTests.cs)
+**Regression coverage:** [QualifiedGenericDependencyParseTests](../../tests/Tests/UnitTests/Parser/QualifiedGenericDependencyParseTests.cs)
 covers namespace/global qualification, aliases, containing types, arrays and lambda bodies.
 
 ## Classify deconstruction and null-conditional assignment targets
@@ -1224,9 +1224,9 @@ not manufacture accessor nodes. Externals retain their aggregated `Uses` treatme
 **Previous failure:** climbing only parentheses left deconstruction leaves under `ArgumentSyntax`
 and conditional property names under `MemberBindingExpressionSyntax`; both incorrectly became reads.
 
-**Regression coverage:** [AssignmentAccessorParseTests](../../Tests/UnitTests/Parser/AssignmentAccessorParseTests.cs)
+**Regression coverage:** [AssignmentAccessorParseTests](../../tests/Tests/UnitTests/Parser/AssignmentAccessorParseTests.cs)
 covers nested tuples, right-hand reads, receiver chains, index arguments, simple/compound/coalescing
-conditional assignments and lambdas. [PropertyAccessClassifierTests](../../Tests/UnitTests/Parser/PropertyAccessClassifierTests.cs)
+conditional assignments and lambdas. [PropertyAccessClassifierTests](../../tests/Tests/UnitTests/Parser/PropertyAccessClassifierTests.cs)
 covers the classifier directly, including the retained named-attribute behavior.
 
 ## Field-like event initializers own their dependencies
@@ -1269,7 +1269,7 @@ on that event, consistently with field initializers.
 No additional `Handles` or event-registration policy is introduced for initialization. Existing
 assignment-based registration handling remains separate.
 
-**Regression coverage:** [EventInitializerParseTests](../../Tests/UnitTests/Parser/EventInitializerParseTests.cs)
+**Regression coverage:** [EventInitializerParseTests](../../tests/Tests/UnitTests/Parser/EventInitializerParseTests.cs)
 covers static/instance events, lambdas, anonymous methods, factories, receiver construction, multiple
 declarators and empty initializers.
 
@@ -1312,7 +1312,7 @@ A user-defined conversion contributes a `Uses` edge to its operator, owned by th
 It is not an immediate `Calls` edge. Block returns retain their existing handling; built-in numeric,
 reference and identity conversions do not invent operator edges.
 
-**Regression coverage:** [LambdaResultConversionParseTests](../../Tests/UnitTests/Parser/LambdaResultConversionParseTests.cs)
+**Regression coverage:** [LambdaResultConversionParseTests](../../tests/Tests/UnitTests/Parser/LambdaResultConversionParseTests.cs)
 covers simple, typed, parenthesized, nested and async lambdas, block/anonymous-method controls,
 explicit casts, built-in conversions and lambdas in event initializers.
 
@@ -1357,7 +1357,7 @@ static dispatch. Remaining instance syntax distinguishes `base`, explicit `this`
 and an unqualified current-instance call. Lambda invocations retain deferred `Uses` semantics rather
 than acquiring ordinary call-dispatch flags.
 
-**Regression coverage:** [CallClassificationParseTests](../../Tests/UnitTests/Parser/CallClassificationParseTests.cs)
+**Regression coverage:** [CallClassificationParseTests](../../tests/Tests/UnitTests/Parser/CallClassificationParseTests.cs)
 covers short/qualified/global/alias/generic forms plus instance, this/base, extension and deferred
 controls. This changes edge metadata, not the set of runtime dispatch targets.
 
@@ -1409,7 +1409,7 @@ No local-function, parameter or return nodes are introduced. Special constraints
 `class`/`new()` contribute no type edges. Local-function body traversal is unchanged; these edges
 describe declared dependencies even if the function is never invoked.
 
-**Regression coverage:** [DeclarativeTypeDependencyParseTests](../../Tests/UnitTests/Parser/DeclarativeTypeDependencyParseTests.cs)
+**Regression coverage:** [DeclarativeTypeDependencyParseTests](../../tests/Tests/UnitTests/Parser/DeclarativeTypeDependencyParseTests.cs)
 covers simple/generic/multiple constraints, arrays, returns, nesting, lambdas, special constraints and
 the absence of local-function nodes.
 
@@ -1474,7 +1474,7 @@ method loop skips them. Property analysis therefore supplies their signature han
 path visits only its final value parameter, not copied indexer parameters, so indexer annotations do
 not automatically spread to both accessors.
 
-**Regression coverage:** [SignatureAttributeParseTests](../../Tests/UnitTests/Parser/SignatureAttributeParseTests.cs)
+**Regression coverage:** [SignatureAttributeParseTests](../../tests/Tests/UnitTests/Parser/SignatureAttributeParseTests.cs)
 covers the ownership sites above, partial methods, record primary constructors, distinct source
 locations, argument dependencies and preservation of direct-owner annotation metadata.
 

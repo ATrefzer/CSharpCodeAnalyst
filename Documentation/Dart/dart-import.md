@@ -52,10 +52,10 @@ cannot be started without a shell. `DartRunner` therefore prefers a real `dart.e
 
 **Licensing follows from this, and only from this.** We ship our own Dart sources; `analyzer`, `path`
 and `yaml` are fetched by `pub` into the user's own cache. That is not redistribution, so their
-BSD-3-Clause terms are not triggered and they need no entry in `ThirdPartyNotices/` — the same reason
+BSD-3-Clause terms are not triggered and they need no entry in `ThirdParty/Notices/` — the same reason
 doxygen, which the C++/Python import depends on just as hard, has none either. **If the tool is ever
 switched to `dart compile exe`, this changes:** the packages would be compiled into a binary we ship,
-and then both `ThirdPartyNotices/` and the README acknowledgement become mandatory.
+and then both `ThirdParty/Notices/` and the README acknowledgement become mandatory.
 
 ## Hierarchy: Dart has no namespaces
 
@@ -231,7 +231,7 @@ the build agent:
 
 | Test | Needs Dart? | Job |
 | --- | --- | --- |
-| `DartFixtureApprovalTests` | no | Asserts the whole mapping against the recorded extractor output in `Tests/TestData/dart-fixture-graph.json` |
+| `DartFixtureApprovalTests` | no | Asserts the whole mapping against the recorded extractor output in `tests/Tests/TestData/dart-fixture-graph.json` |
 | `DartFixtureRecordingTests` | yes, `[Explicit]` | Runs the extractor over `TestSuiteDart/` and compares it to that recording; `ReRecordTheGraph` rewrites it |
 
 **After any change to `DartExtractor`:** run `RecordedGraphIsUpToDate`. If it fails, review what
