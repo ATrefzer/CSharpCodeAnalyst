@@ -2058,4 +2058,7 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   <data name="Dsm_CompactHeaders_Tooltip" xml:space="preserve">
     <value>Show or collapse the column header names</value>
   </data>
+  <data name="Ai_Header" xml:space="preserve">
+    <value>AI</value>
+  </data>
 </root>

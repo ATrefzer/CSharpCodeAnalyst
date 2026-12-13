@@ -1595,5 +1595,8 @@ namespace CSharpCodeAnalyst.Resources {
         public static string Dsm_CompactHeaders_Tooltip {
             get { return ResourceManager.GetString("Dsm_CompactHeaders_Tooltip", resourceCulture); }
         }
+        public static string Ai_Header {
+            get { return ResourceManager.GetString("Ai_Header", resourceCulture); }
+        }
     }
 }

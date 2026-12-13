@@ -82,7 +82,7 @@
             <Ribbon.HelpPaneContent>
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,4,0">
                     <RibbonButton Label="{x:Static resources:Strings.Find_Cycles_Label}"
-                                  SmallImageSource="/Resources/cycle_32.png"
+                                  SmallImageSource="/Resources/cycle_16.png"
                                   Command="{Binding FindCyclesCommand}">
                         <RibbonButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.Find_Cycles_Tooltip}" />
@@ -90,7 +90,7 @@
                     </RibbonButton>
 
                     <RibbonSplitButton Label="{x:Static resources:Strings.Analyzers_Label}"
-                                       SmallImageSource="/Resources/analysis_32.png"
+                                       SmallImageSource="/Resources/analysis_16.png"
                                        Command="{Binding ExecuteAnalyzerCommand}"
                                        CommandParameter="{Binding Analyzers[0].Id}"
                                        ItemsSource="{Binding Analyzers}"
@@ -108,7 +108,7 @@
                     </RibbonSplitButton>
 
                     <RibbonButton Label="{x:Static resources:Strings.ArchitecturalRules_Label}"
-                                  SmallImageSource="/Resources/workflow.png"
+                                  SmallImageSource="/Resources/rules_16.png"
                                   Command="{Binding ShowArchitecturalRulesCommand}"
                                   Margin="2,0,0,0">
                         <RibbonButton.ToolTip>
@@ -248,7 +248,7 @@
                     </RibbonSplitButton>
 
                     <RibbonButton Label="{x:Static resources:Strings.ArchitecturalRules_Label}"
-                                  LargeImageSource="/Resources/workflow.png"
+                                  LargeImageSource="/Resources/rules_64.png"
                                   Command="{Binding ShowArchitecturalRulesCommand}" KeyTip="AR">
                         <RibbonButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.ArchitecturalRules_Tooltip}" />
@@ -378,13 +378,13 @@
                 </RibbonGroup>
             </RibbonTab>
 
-            <!-- Contextual: Code Explorer (Graph Actions & Rendering), visible only while the Code Explorer tab is active -->
+            <!-- Contextual: Code Explorer (AI, Graph Actions, Rendering & Help), visible only while the Code Explorer tab is active -->
             <RibbonTab x:Name="CodeExplorerRibbonTab"
                        Header="{x:Static resources:Strings.CodeExplorer_Header}"
                        ContextualTabGroupHeader="{x:Static resources:Strings.CodeExplorerTools_Header}"
                        KeyTip="C">
-                <RibbonGroup Header="{x:Static resources:Strings.Graph_Header}"
-                             LargeImageSource="/Resources/four-arrows_32.png">
+                <RibbonGroup Header="{x:Static resources:Strings.Ai_Header}"
+                             LargeImageSource="/Resources/advisor.png">
                     <RibbonButton Label="{x:Static resources:Strings.AiAdvise_Label}"
                                   LargeImageSource="/Resources/advisor.png"
                                   Command="{Binding AiAdviseCommand}" KeyTip="AI">
@@ -392,7 +392,10 @@
                             <ToolTip Content="{x:Static resources:Strings.AiAdvise_Tooltip}" />
                         </RibbonButton.ToolTip>
                     </RibbonButton>
+                </RibbonGroup>
 
+                <RibbonGroup Header="{x:Static resources:Strings.Graph_Header}"
+                             LargeImageSource="/Resources/four-arrows_32.png">
                     <RibbonButton Label="{x:Static resources:Strings.Clear_Label}"
                                   LargeImageSource="/Resources/trash-can_32.png"
                                   Command="{Binding GraphClearCommand}" KeyTip="CL">

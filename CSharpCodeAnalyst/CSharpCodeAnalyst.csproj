@@ -47,6 +47,7 @@
         <Resource Include="Resources\funnel_32.png" />
         <Resource Include="Resources\check.png" />
         <Resource Include="Resources\analysis_32.png" />
+        <Resource Include="Resources\analysis_16.png" />
         <Resource Include="Resources\flag.png" />
         <Resource Include="Resources\guidepost_small.png" />
         <Resource Include="Resources\help_32.png" />
@@ -68,6 +69,7 @@
         <Resource Include="Resources\Collapse_16.png" />
         <Resource Include="Resources\complexity_32.png" />
         <Resource Include="Resources\cycle_32.png" />
+        <Resource Include="Resources\cycle_16.png" />
         <Resource Include="Resources\document-xml.png" />
         <Resource Include="Resources\document_graph_32.png" />
         <Resource Include="Resources\document-xml_32.png" />
@@ -114,30 +116,20 @@
         <Resource Include="Resources\snapshot_32.png" />
         <Resource Include="Resources\add-parent_32.png" />
         <Resource Include="Resources\advisor.png" />
-        <None Remove="Resources\inbox_32.png" />
+        <Resource Include="Resources\rules_64.png" />
         <Resource Include="Resources\inbox_32.png" />
-        <None Remove="Resources\collision_32.png" />
         <Resource Include="Resources\collision_32.png" />
-        <None Remove="Resources\hotspot_32.png" />
         <Resource Include="Resources\hotspot_32.png" />
-        <None Remove="Resources\knowledge_32.png" />
         <Resource Include="Resources\knowledge_32.png" />
-        <None Remove="Resources\clipboard_32.png" />
         <Resource Include="Resources\clipboard_32.png" />
-        <None Remove="Resources\alias_32.png" />
         <Resource Include="Resources\alias_32.png" />
-        <None Remove="Resources\home_32.png" />
         <Resource Include="Resources\home_32.png" />
-        <None Remove="Resources\route_32.png" />
         <Resource Include="Resources\route_32.png" />
-        <None Remove="Resources\server_32.png" />
         <Resource Include="Resources\server_32.png" />
-        <None Remove="Resources\generate_64.png" />
         <Resource Include="Resources\generate_64.png" />
-        <None Remove="Resources\remove-unused_64.png" />
         <Resource Include="Resources\remove-unused_64.png" />
-        <None Remove="Resources\baseline_64.png" />
         <Resource Include="Resources\baseline_64.png" />
+        <Resource Include="Resources\rules_16.png" />
     </ItemGroup>
 
 

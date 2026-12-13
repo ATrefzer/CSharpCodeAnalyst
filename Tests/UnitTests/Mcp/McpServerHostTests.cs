@@ -36,10 +36,11 @@ public class McpServerHostTests
     [TearDown]
     public async Task TearDown()
     {
-        await _host.StopAsync();
+        await _host?.StopAsync()!;
+        await _host.DisposeAsync();
     }
 
-    private McpServerHost _host = null!;
+    private McpServerHost? _host = null!;
     private int _port;
 
     /// <summary>
@@ -189,9 +190,9 @@ public class McpServerHostTests
     }
 
     [Test]
-    public void StartingTwice_IsRefused()
+    public async System.Threading.Tasks.Task StartingTwice_IsRefused()
     {
-        Assert.ThatAsync(() => _host.StartAsync(FakeSnapshotSource.Empty(), _port),
+        await Assert.ThatAsync(() => _host.StartAsync(FakeSnapshotSource.Empty(), _port),
             Throws.InstanceOf<InvalidOperationException>());
     }
 

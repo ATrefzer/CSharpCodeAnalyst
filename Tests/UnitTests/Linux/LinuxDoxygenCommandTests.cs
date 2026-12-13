@@ -264,7 +264,7 @@ public class LinuxDoxygenCommandTests
     }
 
     [Test]
-    public void AFailingRun_StillDeletesTheTemporaryDirectory()
+    public async System.Threading.Tasks.Task AFailingRun_StillDeletesTheTemporaryDirectory()
     {
         var options = ParseOptions("-doxygen", $"-source:{_sourceDirectory}", $"-out:{Path.Combine(_root, "graph.txt")}");
         string? usedWorkingDirectory = null;
@@ -275,8 +275,8 @@ public class LinuxDoxygenCommandTests
             Directory.CreateDirectory(workingDirectory);
             throw new InvalidOperationException("doxygen exited with code 1.");
         });
-
-        Assert.ThrowsAsync<InvalidOperationException>(() => command.ExecuteAsync(CancellationToken.None));
+        
+        await Assert.ThrowsAsync<InvalidOperationException>(() => command.ExecuteAsync(CancellationToken.None));
         Assert.That(Directory.Exists(usedWorkingDirectory), Is.False);
         Assert.That(File.Exists(Path.Combine(_root, "graph.txt")), Is.False);
     }
