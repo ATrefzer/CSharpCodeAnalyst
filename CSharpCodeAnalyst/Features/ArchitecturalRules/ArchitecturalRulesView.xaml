@@ -392,12 +392,35 @@
                         <ScrollViewer MaxHeight="130" VerticalScrollBarVisibility="Auto" Margin="18,4,0,2">
                             <ItemsControl ItemsSource="{Binding Warnings}">
                                 <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding}"
-                                                   FontSize="11.5"
-                                                   Foreground="#78350F"
-                                                   TextWrapping="Wrap"
-                                                   Margin="0,1" />
+                                    <DataTemplate DataType="{x:Type arch:RuleWarningViewModel}">
+                                        <DockPanel Margin="0,2">
+                                            <Button DockPanel.Dock="Right"
+                                                    Style="{StaticResource SubtlePillButtonStyle}"
+                                                    Content="{Binding LineNumberLabel}"
+                                                    ToolTip="Jump to this rule in the editor"
+                                                    Foreground="#92400E"
+                                                    FontFamily="Consolas"
+                                                    Margin="8,0,0,0"
+                                                    VerticalAlignment="Top"
+                                                    Command="{Binding DataContext.JumpToWarningLineCommand,
+                                                        RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                    CommandParameter="{Binding}"
+                                                    Visibility="{Binding HasLineNumber, Converter={StaticResource BooleanToVisibilityConverter}}" />
+
+                                            <TextBlock Text="{Binding Message}"
+                                                       FontSize="11.5"
+                                                       Foreground="#78350F"
+                                                       TextWrapping="Wrap"
+                                                       VerticalAlignment="Center"
+                                                       Cursor="Hand">
+                                                <TextBlock.InputBindings>
+                                                    <MouseBinding MouseAction="LeftClick"
+                                                                  Command="{Binding DataContext.JumpToWarningLineCommand,
+                                                                      RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                                  CommandParameter="{Binding}" />
+                                                </TextBlock.InputBindings>
+                                            </TextBlock>
+                                        </DockPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -529,7 +552,7 @@
                                                             Margin="8,0,0,0">
                                                     <Button Style="{StaticResource SubtlePillButtonStyle}"
                                                             Content="{Binding LineNumberLabel}"
-                                                            ToolTip="Jump to this rule in the editor"
+                                                            ToolTip="{Binding LineNumberTooltip}"
                                                             FontFamily="Consolas"
                                                             Margin="0,0,6,0"
                                                             Command="{Binding DataContext.JumpToRuleLineCommand,

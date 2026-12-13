@@ -71,8 +71,8 @@ public sealed class RuleEngine
     {
         foreach (var allowRule in allowRules)
         {
-            var sourceIds = Resolve(allowRule.Source, allowRule.RuleText);
-            var targetIds = Resolve(allowRule.Target, allowRule.RuleText);
+            var sourceIds = Resolve(allowRule.Source, allowRule);
+            var targetIds = Resolve(allowRule.Target, allowRule);
             if (sourceIds.Count > 0 && targetIds.Count > 0)
             {
                 _allowPairs.Add((sourceIds, targetIds));
@@ -85,8 +85,8 @@ public sealed class RuleEngine
     {
         foreach (var denyRule in denyRules)
         {
-            var sourceIds = Resolve(denyRule.Source, denyRule.RuleText);
-            var targetIds = Resolve(denyRule.Target, denyRule.RuleText);
+            var sourceIds = Resolve(denyRule.Source, denyRule);
+            var targetIds = Resolve(denyRule.Target, denyRule);
 
             AddViolation(denyRule, denyRule.ValidateRule(sourceIds, targetIds, _dependencies));
         }
@@ -97,7 +97,7 @@ public sealed class RuleEngine
     {
         foreach (var isolateRule in isolateRules)
         {
-            var sourceIds = Resolve(isolateRule.Source, isolateRule.RuleText);
+            var sourceIds = Resolve(isolateRule.Source, isolateRule);
 
             AddViolation(isolateRule, isolateRule.ValidateRule(sourceIds, [], _dependenciesToInternal));
         }
@@ -117,7 +117,7 @@ public sealed class RuleEngine
             var allowedTargetIds = new HashSet<string>(sourceIds);
             foreach (var restrictRule in rules)
             {
-                allowedTargetIds.UnionWith(Resolve(restrictRule.Target, restrictRule.RuleText));
+                allowedTargetIds.UnionWith(Resolve(restrictRule.Target, restrictRule));
             }
 
             restrictGroup.AllowedTargetIds = allowedTargetIds;
@@ -135,7 +135,7 @@ public sealed class RuleEngine
     private List<(HashSet<string> SourceIds, List<RestrictRule> Rules)> GroupOverlappingRestrictRules(
         IReadOnlyList<RestrictRule> restrictRules)
     {
-        var resolvedSources = restrictRules.Select(r => Resolve(r.Source, r.RuleText)).ToList();
+        var resolvedSources = restrictRules.Select(r => Resolve(r.Source, r)).ToList();
 
         // Merge the resolved source sets into disjoint partitions. Folding a new set into every
         // partition it overlaps also merges partitions that only become connected through it.
@@ -195,7 +195,7 @@ public sealed class RuleEngine
         foreach (var rule in noCyclesRules)
         {
             // The path always means the element and everything below it.
-            var subtree = ResolveSubtree(rule.Source, rule.RuleText);
+            var subtree = ResolveSubtree(rule.Source, rule);
 
             foreach (var cycleGroup in cycleGroups.Where(g => ViolatesRule(g, subtree)))
             {
@@ -268,7 +268,8 @@ public sealed class RuleEngine
                 // The whole graph has no source metrics (an interface-only solution, say), so the rule
                 // cannot be checked at all. Saying nothing would look like a pass. This is not the
                 // per-element "no metric for this element" case below, which is simply not applicable.
-                AddWarning(string.Format(Strings.Analyzer_ArchitecturalRules_NoSourceMetrics, metricRule.RuleText));
+                AddWarning(string.Format(Strings.Analyzer_ArchitecturalRules_NoSourceMetrics, metricRule.RuleText),
+                    metricRule.LineNumber);
                 continue;
             }
 
@@ -294,7 +295,7 @@ public sealed class RuleEngine
         // An empty pattern scopes the rule to the whole graph.
         IEnumerable<string> scope = metricRule.Source.Length == 0
             ? _graph.Nodes.Keys
-            : Resolve(metricRule.Source, metricRule.RuleText);
+            : Resolve(metricRule.Source, metricRule);
 
         var violatingElements = new List<ElementMetricViolation>();
         foreach (var elementId in scope)
@@ -317,35 +318,38 @@ public sealed class RuleEngine
     ///     Resolves a pattern to code element ids, warning about a pattern that matches nothing - such a
     ///     rule has no effect, and a silently dead rule is worse than none.
     /// </summary>
-    private HashSet<string> Resolve(string pattern, string ruleText)
+    private HashSet<string> Resolve(string pattern, RuleBase rule)
     {
         var ids = PatternMatcher.ResolvePattern(pattern, _graph);
         if (ids.Count == 0)
         {
-            AddWarning(string.Format(Strings.Analyzer_ArchitecturalRules_PatternNoMatch, ruleText, pattern));
+            AddWarning(string.Format(Strings.Analyzer_ArchitecturalRules_PatternNoMatch, rule.RuleText, pattern),
+                rule.LineNumber);
         }
 
         return ids;
     }
 
     /// <summary>Like <see cref="Resolve" />, but the path always means the whole subtree (NOCYCLES).</summary>
-    private HashSet<string> ResolveSubtree(string path, string ruleText)
+    private HashSet<string> ResolveSubtree(string path, RuleBase rule)
     {
         var ids = PatternMatcher.ResolveSubtree(path, _graph);
         if (ids.Count == 0)
         {
-            AddWarning(string.Format(Strings.Analyzer_ArchitecturalRules_PatternNoMatch, ruleText, path));
+            AddWarning(string.Format(Strings.Analyzer_ArchitecturalRules_PatternNoMatch, rule.RuleText, path),
+                rule.LineNumber);
         }
 
         return ids;
     }
 
     /// <summary>Reports a warning once, however many rules run into it.</summary>
-    private void AddWarning(string warning)
+    private void AddWarning(string warning, int lineNumber = 0)
     {
         if (_reportedWarnings.Add(warning))
         {
             _result.Warnings.Add(warning);
+            _result.RuleWarnings.Add(new RuleWarning(warning, lineNumber));
         }
     }
 

@@ -744,4 +744,50 @@ public class RuleEngineTests
         Assert.That(result.Warnings, Is.Empty);
         Assert.That(result.Violations, Has.Count.EqualTo(1));
     }
+
+    [Test]
+    public void RestrictGroup_TypoInLaterTarget_WarningPointsToExactRuleLine()
+    {
+        var app = _codeGraph.CreateNamespace("MyApp.App");
+        var common = _codeGraph.CreateNamespace("MyApp.Common");
+        var domain = _codeGraph.CreateNamespace("MyApp.Domain");
+        _codeGraph.CreateClass("Main", app);
+        _codeGraph.CreateClass("Helper", common);
+        _codeGraph.CreateClass("Entity", domain);
+
+        var result = Execute("""
+                             RESTRICT MyApp.App.** -> MyApp.Common.**
+                             RESTRICT MyApp.App.** -> MyApp.Domain.**
+                             RESTRICT MyApp.App.** -> MyApp.TypoTarget.**
+                             """);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.RuleWarnings, Has.Count.EqualTo(1));
+            Assert.That(result.RuleWarnings[0].LineNumber, Is.EqualTo(3));
+            Assert.That(result.RuleWarnings[0].Message, Contains.Substring("MyApp.TypoTarget.**"));
+        });
+    }
+
+    [Test]
+    public void RestrictGroup_TypoInLaterSource_WarningPointsToExactRuleLine()
+    {
+        var app = _codeGraph.CreateNamespace("MyApp.App");
+        var common = _codeGraph.CreateNamespace("MyApp.Common");
+        _codeGraph.CreateClass("Main", app);
+        _codeGraph.CreateClass("Helper", common);
+
+        var result = Execute("""
+                             RESTRICT MyApp.App.** -> MyApp.Common.**
+                             // spacer
+                             RESTRICT MyApp.AppTypo.** -> MyApp.Common.**
+                             """);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.RuleWarnings, Has.Count.EqualTo(1));
+            Assert.That(result.RuleWarnings[0].LineNumber, Is.EqualTo(3));
+            Assert.That(result.RuleWarnings[0].Message, Contains.Substring("MyApp.AppTypo.**"));
+        });
+    }
 }
