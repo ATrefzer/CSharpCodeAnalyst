@@ -1,10 +1,59 @@
 ## What's New
 
+# Version v1.0.147
+
+## Repository Cleanup
+
+### New repository layout
+The repository root used to hold 16 project folders, 4 test fixtures and stray files side by side. It is now grouped by role:
+
+- **`src/`** — all shipping projects plus the `DartExtractor` package.
+- **`tests/`** — the NUnit suite (`Tests/`), the `ApprovalTestTool`, and the parser-input fixtures under `tests/Fixtures/` (`TestSuite`, `TestSuiteDart`, `TestSuiteGenerated`, `TestSuiteClangd`).
+- **`ThirdParty/`** — the vendored DsmSuite and the license lists in `ThirdParty/Notices/`. The release package still ships them as `ThirdPartyNotices/` next to the executable.
+- **`CSharpCodeAnalyst.slnx`** replaces the `.sln`, with solution folders App, Core, Features, Importers, Tools, Tests and ThirdParty.
+- Local build and publish output now goes to the git-ignored `artifacts/` folder.
+- Removed the stale `rules.txt` from the root. It still referenced the long-gone `CSharpCodeAnalyst.Contracts` assembly; the rules used by CI are in `architecture.rules.txt`.
+
+Nothing changes for users of the application or the CLI. For contributors with open branches: git follows most renames on rebase, but edits to `.csproj` files and to the old `.sln` have to be carried over by hand.
+
+### CI pipeline sample (`samples/ci-pipeline`)
+- **Python is no longer needed:** The composite action used to run a legacy text-scraping script on every call, so the runner silently needed Python. That script, its companion merge script and their JSON schema are removed, together with the action's **`parse-results`** input. Remove that input if your workflow sets it. To process findings further, read the SARIF report.
+- **Fixed the action snippet in the README:** It now references the action as `ATrefzer/CSharpCodeAnalyst/samples/ci-pipeline/action@main`, because the previous `./` path only worked inside this repository. It also adds the `checkout` and `setup-dotnet` steps it was missing.
+- Fixed a dead documentation link in the example rules.
+
+### Resource designer files
+- Regenerated the `Strings.Designer.cs` files from their unchanged `.resx` files. They had drifted because they were edited by hand: the application's file was missing 108 getters, and TreeMap's `Strings` class is now `internal` to match its generator setting. `CLAUDE.md` now states that these files are generated, not hand-maintained.
+
+# Version v1.0.146
+
+### Contextual Ribbon & Workspace Navigation
+
+- **Contextual ribbon tabs:** Moved view-specific commands into dedicated contextual ribbon tabs (**Code Explorer**, **Architectural Rules**, and **DSM**) that appear and activate automatically when their working-area tab is selected, while keeping **Home** active at startup for loading and importing projects.
+- **Always-visible analysis quick-launch bar:** Added a compact launcher (**Cycles**, **Analyzers**, **Rules**, **DSM**, **Feature Map**) on the right side of the ribbon tab strip so any analysis view can be opened in one click without switching back to **Home**.
+- **Cleaner tool views:** Removed the inline toolbar from **Architectural Rules** (moving the syntax-help icon into the editor header) and the floating top-left overlay from **DSM** (keeping *Full matrix*, *Compact headers*, *Open DSM/DSI*, and *Export DSI* reachable at every zoom level without obscuring the matrix).
+- **Code Explorer ribbon refinements:** Moved **AI Advisor** (into its own **AI** group) and **Legend** into the **Code Explorer** contextual tab, moved **Export DSI** to the **DSM** tab, and hid the unused **Flat Graph** toggle.
+
+## Architectural Rules
+
+- **Exact line numbers & jump-to-line on warnings:** Rule warnings (such as typos in a merged `RESTRICT` group) now carry the exact line number of the offending rule, with clickable `L…` jump buttons in the warnings banner and `Line <n>:` prefixes in CLI output. Grouped `RESTRICT` violation cards also list all participating lines in their tooltip.
+- **Smarter \*Remove unused rules\* cleanup:** `RESTRICT` rules with an unmatched target are now removed when another kept `RESTRICT` rule already covers the same (or a broader) source set, while solitary or group-bridging `RESTRICT` rules remain protected to preserve enforcement.
+
+## C++ / Qt `clangd` Importer
+
+- **Fixes against real `clangd-indexer` output:** Improved owner resolution for unscoped/anonymous enums, anonymous structs/unions, local classes, and partial template specializations; resolved `using`/`typedef` type aliases transitively; excluded Qt `moc`-generated files (`moc_*.cpp`, `*.moc`) inside the source root; and prevented `::` inside parameter lists from splitting scopes.
+- **Factory `Creates` & method-group references:** Factory methods now emit `Creates` edges on their class (restricting the self-construction exception to delegating/base constructor calls), and non-call function references (`&Class::Method`, function pointers, and Qt `connect`/`disconnect` slots) are classified as `Uses` with `IsMethodGroup` for cleaner incoming-call exploration.
+- **Recorded Qt 6 fixture & scanner cleanup:** Added a recorded `clangd-indexer` fixture (`TestSuiteClangd` / `ClangdFixtureApprovalTests`) and split the source scanner cleanly into C++ and Qt modules.
+
+Automated build **v1.0.146**
+
+- Build number: 146
+- Commit: [`09f8453`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/09f84535eee9507902a6f2c4771b134b9456fcea)
+
 # Version v1.0.145
 
 Ran checking branch commits for release notes summary
 
-### Feature Map
+## Feature Map
 A new view that sits right between the **Code Explorer** (great for details, quickly crowded at scale) and the **DSM** (great bird's-eye overview, hard to trace paths). Pick any class—or right-click one in the tree and select **Explore in Feature Map**—to see how a feature spans your solution, either **Outgoing** (*what it uses*) or **Incoming** (*what depends on it*).
 
 - **Whole-solution map:** See every assembly and class at once, lit up by hop distance. Widely used helpers (like loggers) are folded away by default so they don't flood the view.
@@ -12,7 +61,7 @@ A new view that sits right between the **Code Explorer** (great for details, qui
 - **Shortest path & edge inspection:** Hover or click any type to trace its shortest path from the start, and click any edge to inspect the underlying member-level relationships in the Info panel.
 - **Bridge to Code Explorer:** Send the shortest path, your traced trail, or the reached types directly to the Code Explorer canvas for member-level analysis.
 
-### Other Improvements
+## Other Improvements
 - Removed the redundant **Statistics** tab.
 - Fixed an MSBuild target-framework conflict when running the desktop app from JetBrains Rider (`NETSDK1005` on `CSharpCodeAnalyst.Cli`).
 
