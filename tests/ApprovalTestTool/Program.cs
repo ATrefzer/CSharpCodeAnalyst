@@ -24,8 +24,8 @@ internal static class TestTool
     /// </summary>
     private static async Task Main(string[] args)
     {
-        var referenceFolder = @"d:\\ApprovalTests\\References";
-        var gitCloneFolder = @"d:\\ApprovalTests\\Repositories";
+        var referenceFolder = @"c:\\Data\\ApprovalTests\\References";
+        var gitCloneFolder = @"c:\\Data\\ApprovalTests\\Repositories";
 
         if (args.Length == 2)
         {

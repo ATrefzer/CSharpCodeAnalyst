@@ -3,7 +3,7 @@ using System.Windows.Controls;
 
 namespace CSharpCodeAnalyst.Shared.Notifications;
 
-public partial class ErrorWarningDialog : Window
+public partial class ErrorWarningDialog
 {
     private ErrorWarningDialog(List<string> errors, List<string> warnings)
     {

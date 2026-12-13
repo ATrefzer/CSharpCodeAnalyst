@@ -1,6 +1,5 @@
 using CSharpCodeAnalyst.CodeGraph.Export;
 using CSharpCodeAnalyst.CodeGraph.Graph;
-using CSharpCodeAnalyst.Importers.Clangd;
 using CSharpCodeAnalyst.Linux;
 
 namespace CodeParserTests.UnitTests.Linux;

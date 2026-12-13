@@ -1,5 +1,3 @@
-using System.IO;
-
 namespace CSharpCodeAnalyst.ArchitecturalRules.Sarif;
 
 /// <summary>

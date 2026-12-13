@@ -3,7 +3,7 @@ using System.Windows.Controls;
 
 namespace CSharpCodeAnalyst.Features.ArchitecturalRules;
 
-public partial class ArchitecturalRulesView : UserControl
+public partial class ArchitecturalRulesView
 {
     private ArchitecturalRulesViewModel? _subscribedViewModel;
 

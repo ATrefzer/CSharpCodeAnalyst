@@ -4,7 +4,6 @@ using CSharpCodeAnalyst.AnalyzerSdk.Notifications;
 using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Metrics;
 using CSharpCodeAnalyst.Shared.Contracts;
-using CSharpCodeAnalyst.Shared.Notifications;
 using DeadCode = CSharpCodeAnalyst.Analyzers.DeadCode;
 using MethodComplexity = CSharpCodeAnalyst.Analyzers.MethodComplexity;
 using SystemMetrics = CSharpCodeAnalyst.Analyzers.SystemMetrics;

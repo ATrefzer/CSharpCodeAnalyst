@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-using System.Collections.Generic;
-using System.Linq;
+
 using DsmSuite.DsmViewer.Application.Interfaces;
 using DsmSuite.DsmViewer.Model.Interfaces;
 

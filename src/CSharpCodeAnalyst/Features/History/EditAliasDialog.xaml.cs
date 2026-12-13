@@ -3,7 +3,7 @@ using System.Windows.Controls;
 
 namespace CSharpCodeAnalyst.Features.History;
 
-public partial class EditAliasDialog : Window
+public partial class EditAliasDialog
 {
     public EditAliasDialog(EditAliasDialogViewModel viewModel)
     {

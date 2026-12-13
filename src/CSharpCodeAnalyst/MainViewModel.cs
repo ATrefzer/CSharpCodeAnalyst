@@ -2,7 +2,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
@@ -18,7 +17,6 @@ using CSharpCodeAnalyst.CodeGraph.Algorithms.Partitioning;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Metrics;
-using CSharpCodeAnalyst.CodeParser.Parser;
 using CSharpCodeAnalyst.CodeParser.Parser.Config;
 using CSharpCodeAnalyst.Configuration;
 using CSharpCodeAnalyst.Features.AdvancedSearch;
@@ -42,7 +40,6 @@ using CSharpCodeAnalyst.Persistence.Contracts;
 using CSharpCodeAnalyst.Persistence.Dto;
 using CSharpCodeAnalyst.Resources;
 using CSharpCodeAnalyst.Shared;
-using CSharpCodeAnalyst.Shared.Contracts;
 using CSharpCodeAnalyst.Shared.Filter;
 using CSharpCodeAnalyst.Shared.Messages;
 using CSharpCodeAnalyst.Shared.Notifications;
@@ -1025,7 +1022,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         if (matrix is not null)
         {
             tab.Matrix = matrix;
-            tab.Title = System.IO.Path.GetFileName(path);
+            tab.Title = Path.GetFileName(path);
         }
     }
 

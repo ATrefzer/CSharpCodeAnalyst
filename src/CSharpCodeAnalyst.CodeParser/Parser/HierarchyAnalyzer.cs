@@ -197,20 +197,20 @@ public class HierarchyAnalyzer
     ///     Roslyn's accessibility onto ours. <c>NotApplicable</c> (namespaces, and anything Roslyn cannot
     ///     decide) maps to Unknown - the graph must not claim a visibility that does not exist.
     /// </summary>
-    private static CodeGraph.Graph.AccessLevel MapAccessLevel(
-        Microsoft.CodeAnalysis.Accessibility accessibility)
+    private static AccessLevel MapAccessLevel(
+        Accessibility accessibility)
     {
         return accessibility switch
         {
-            Microsoft.CodeAnalysis.Accessibility.Private => CodeGraph.Graph.AccessLevel.Private,
-            Microsoft.CodeAnalysis.Accessibility.Protected => CodeGraph.Graph.AccessLevel.Protected,
-            Microsoft.CodeAnalysis.Accessibility.Internal => CodeGraph.Graph.AccessLevel.Internal,
-            Microsoft.CodeAnalysis.Accessibility.ProtectedAndInternal => CodeGraph.Graph.AccessLevel
+            Accessibility.Private => AccessLevel.Private,
+            Accessibility.Protected => AccessLevel.Protected,
+            Accessibility.Internal => AccessLevel.Internal,
+            Accessibility.ProtectedAndInternal => AccessLevel
                 .ProtectedAndInternal,
-            Microsoft.CodeAnalysis.Accessibility.ProtectedOrInternal => CodeGraph.Graph.AccessLevel
+            Accessibility.ProtectedOrInternal => AccessLevel
                 .ProtectedOrInternal,
-            Microsoft.CodeAnalysis.Accessibility.Public => CodeGraph.Graph.AccessLevel.Public,
-            _ => CodeGraph.Graph.AccessLevel.Unknown
+            Accessibility.Public => AccessLevel.Public,
+            _ => AccessLevel.Unknown
         };
     }
 
@@ -513,11 +513,10 @@ public class HierarchyAnalyzer
         }
 
         var id = Guid.NewGuid().ToString();
-        var element = new CodeElement(id, CodeElementType.Field, parameter.Name,
-            typeElement.FullName + "." + parameter.Name, typeElement)
+        var element = new CodeElement(id, CodeElementType.Field, parameter.Name, typeElement.FullName + "." + parameter.Name, typeElement)
         {
             // The capture is not addressable from outside the type, whatever the parameter looks like.
-            AccessLevel = CodeGraph.Graph.AccessLevel.Private
+            AccessLevel = AccessLevel.Private
         };
 
         foreach (var parameterLocation in parameter.GetSymbolLocations())

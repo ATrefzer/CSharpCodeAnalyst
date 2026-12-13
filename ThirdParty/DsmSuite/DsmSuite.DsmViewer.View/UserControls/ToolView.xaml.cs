@@ -2,7 +2,6 @@
 using System.Windows;
 using System.Windows.Controls;
 using DsmSuite.DsmViewer.ViewModel.Main;
-using DsmSuite.DsmViewer.Application.Actions.Snapshot;
 using OpenFileDialog = Microsoft.Win32.OpenFileDialog;
 
 namespace DsmSuite.DsmViewer.View.UserControls

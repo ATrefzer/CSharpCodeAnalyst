@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-using System;
-using System.IO;
+
 using System.IO.Compression;
 
 namespace DsmSuite.Common.Util

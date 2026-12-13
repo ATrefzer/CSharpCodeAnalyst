@@ -7,7 +7,7 @@ using System.Windows.Threading;
 
 namespace CSharpCodeAnalyst.Features.CodePreview;
 
-public partial class CodePreviewWindow : Window
+public partial class CodePreviewWindow
 {
     private const int ContextLinesAboveTarget = 6;
 

@@ -7,9 +7,9 @@ public class GraphResult
     public bool Success { get; init; }
     public Graph.CodeGraph? NewGraph { get; init; }
 
-    public HashSet<string> RemovedIds { get; init; } = new();
+    public HashSet<string> RemovedIds { get; init; } = [];
 
-    public HashSet<string> AddedIds { get; init; } = new();
+    public HashSet<string> AddedIds { get; init; } = [];
 
     public static GraphResult Failure()
     {

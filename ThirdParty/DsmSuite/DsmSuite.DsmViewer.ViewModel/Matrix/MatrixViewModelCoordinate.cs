@@ -1,11 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using DsmSuite.DsmViewer.Model.Interfaces;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows.Media.Media3D;
 
 namespace DsmSuite.DsmViewer.ViewModel.Matrix
 {

@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Windows.Input;
 using CSharpCodeAnalyst.AnalyzerSdk.Wpf;
 using CSharpCodeAnalyst.Features.Graph;
-using CSharpCodeAnalyst.Shared.Wpf;
 
 namespace CSharpCodeAnalyst.Features.Gallery;
 

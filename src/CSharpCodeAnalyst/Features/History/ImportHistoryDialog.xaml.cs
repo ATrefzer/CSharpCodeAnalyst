@@ -5,7 +5,7 @@ using CSharpCodeAnalyst.Resources;
 
 namespace CSharpCodeAnalyst.Features.History;
 
-public partial class ImportHistoryDialog : Window
+public partial class ImportHistoryDialog
 {
     private readonly IUserNotification _ui;
     private string? _confirmedOverwritePath;

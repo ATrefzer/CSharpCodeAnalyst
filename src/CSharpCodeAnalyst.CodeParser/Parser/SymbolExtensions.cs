@@ -1,7 +1,6 @@
 ﻿using System.Collections.Immutable;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace CSharpCodeAnalyst.CodeParser.Parser;
 

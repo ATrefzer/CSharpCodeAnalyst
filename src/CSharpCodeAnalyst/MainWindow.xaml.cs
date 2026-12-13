@@ -16,7 +16,6 @@ using CSharpCodeAnalyst.Features.Graph;
 using CSharpCodeAnalyst.Shared.Contracts;
 using CSharpCodeAnalyst.Shared.Messages;
 using CSharpCodeAnalyst.Shared.Tabs;
-using CSharpCodeAnalyst.Shared.UI;
 
 namespace CSharpCodeAnalyst;
 

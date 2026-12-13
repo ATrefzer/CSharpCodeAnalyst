@@ -1,5 +1,4 @@
 using System.IO;
-using System.Reflection;
 using CSharpCodeAnalyst.AnalyzerSdk.Notifications;
 using CSharpCodeAnalyst.Importers.Contracts;
 

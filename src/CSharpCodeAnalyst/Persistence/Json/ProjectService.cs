@@ -4,7 +4,6 @@ using CSharpCodeAnalyst.Persistence.Contracts;
 using CSharpCodeAnalyst.Persistence.Dto;
 using CSharpCodeAnalyst.Resources;
 using CSharpCodeAnalyst.Shared;
-using CSharpCodeAnalyst.Shared.Notifications;
 
 namespace CSharpCodeAnalyst.Persistence.Json;
 

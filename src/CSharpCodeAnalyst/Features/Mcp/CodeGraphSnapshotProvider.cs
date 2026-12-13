@@ -1,7 +1,6 @@
 ﻿using System.Windows.Threading;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Mcp.Contracts;
-using CSharpCodeAnalyst.Persistence.Contracts;
 
 namespace CSharpCodeAnalyst.Features.Mcp;
 

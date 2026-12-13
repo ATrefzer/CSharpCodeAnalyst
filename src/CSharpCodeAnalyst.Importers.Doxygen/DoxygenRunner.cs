@@ -1,4 +1,3 @@
-using System.IO;
 using CSharpCodeAnalyst.Common.Processes;
 
 namespace CSharpCodeAnalyst.Importers.Doxygen;

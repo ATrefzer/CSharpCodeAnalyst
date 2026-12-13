@@ -1,4 +1,3 @@
-using System.IO;
 using System.Windows;
 using CSharpCodeAnalyst.CodeGraph.Contracts;
 using CSharpCodeAnalyst.CodeGraph.Metrics;

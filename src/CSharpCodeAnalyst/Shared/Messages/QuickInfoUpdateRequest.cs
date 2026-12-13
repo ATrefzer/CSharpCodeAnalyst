@@ -1,6 +1,4 @@
-﻿using CSharpCodeAnalyst.Shared;
-
-namespace CSharpCodeAnalyst.Shared.Messages;
+﻿namespace CSharpCodeAnalyst.Shared.Messages;
 
 public class QuickInfoUpdateRequest(List<QuickInfo> quickInfo)
 {

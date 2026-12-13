@@ -4,7 +4,6 @@ using System.Windows;
 using CSharpCodeAnalyst.AnalyzerSdk.Notifications;
 using CSharpCodeAnalyst.CodeGraph.Export;
 using CSharpCodeAnalyst.Resources;
-using CSharpCodeAnalyst.Shared.Notifications;
 
 namespace CSharpCodeAnalyst.Features.Export;
 

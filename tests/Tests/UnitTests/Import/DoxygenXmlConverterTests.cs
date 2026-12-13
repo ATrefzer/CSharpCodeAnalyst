@@ -1,5 +1,4 @@
 using CSharpCodeAnalyst.CodeGraph.Graph;
-using CSharpCodeAnalyst.Importers.Dart;
 using CSharpCodeAnalyst.Importers.Doxygen;
 
 namespace CodeParserTests.UnitTests.Import;

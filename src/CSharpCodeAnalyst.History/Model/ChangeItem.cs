@@ -28,14 +28,14 @@
         public string? Id { get; set; }
 
         public KindOfChange Kind { get; set; }
-        public string LocalPath { get; set; }
+        public required string LocalPath { get; set; }
 
         /// <summary>
         ///     Name on server. Later mapped to a local file.
         /// </summary>
-        public string ServerPath { get; set; }
+        public required string ServerPath { get; set; }
 
-        public string FromServerPath { get; set; }
+        public required string FromServerPath { get; set; }
 
         public bool Exists()
         {

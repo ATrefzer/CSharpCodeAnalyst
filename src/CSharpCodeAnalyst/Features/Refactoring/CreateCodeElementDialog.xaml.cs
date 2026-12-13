@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace CSharpCodeAnalyst.Features.Refactoring;
 
-public partial class CreateCodeElementDialog : Window
+public partial class CreateCodeElementDialog
 {
     public CreateCodeElementDialog(CreateCodeElementDialogViewModel viewModel)
     {

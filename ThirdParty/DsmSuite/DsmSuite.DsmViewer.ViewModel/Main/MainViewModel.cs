@@ -10,7 +10,6 @@ using DsmSuite.DsmViewer.ViewModel.Lists;
 using DsmSuite.DsmViewer.ViewModel.Matrix;
 using DsmSuite.DsmViewer.ViewModel.Settings;
 using System.Reflection;
-using System.Diagnostics;
 using System.Windows.Input;
 using System.Collections.ObjectModel;
 using System.IO;
