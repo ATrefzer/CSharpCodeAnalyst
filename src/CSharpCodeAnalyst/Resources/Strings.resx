@@ -178,6 +178,9 @@
   <data name="FindIncomingCalls" xml:space="preserve">
     <value>Find incoming Calls</value>
   </data>
+  <data name="FindIncomingCalls_Tooltip" xml:space="preserve">
+    <value>Adds the direct callers (one step). Unlike the strict "Calls" filter, it also finds callers that reach this member through a lambda, delegate or method group (e.g. a command) and leaves out event subscriptions (ev += Handler).</value>
+  </data>
   <data name="FindInheritanceTree" xml:space="preserve">
     <value>Find _inheritance tree</value>
   </data>
@@ -195,6 +198,9 @@
   </data>
   <data name="FollowIncomingCalls" xml:space="preserve">
     <value>Follow incoming Calls (Heuristic)</value>
+  </data>
+  <data name="FollowIncomingCalls_Tooltip" xml:space="preserve">
+    <value>Follows the callers transitively up to the entry points, also through interfaces, base declarations and events. Heuristic: the result can contain callers that never reach this member at runtime.</value>
   </data>
   <data name="HighlightOutgoingEdges" xml:space="preserve">
     <value>Outgoing edges</value>
@@ -839,20 +845,11 @@ Use "Copy setup command" to get the line that registers it with Claude Code. Sto
   <data name="Settings_IncludeExternalCode_Tooltip" xml:space="preserve">
     <value>Include external code when parsing the solution.</value>
   </data>
-  <data name="Message_FiltersAreActive" xml:space="preserve">
-    <value>Hide filters are active!</value>
-  </data>
   <data name="HideFilter_Label" xml:space="preserve">
     <value>Hide</value>
   </data>
   <data name="HideFilter_Tooltip" xml:space="preserve">
     <value>Hide code elements and relationships from the graph</value>
-  </data>
-  <data name="Settings_WarnIfFiltersActive" xml:space="preserve">
-    <value>_Warn if hide filters are active</value>
-  </data>
-  <data name="Settings_WarnIfFiltersActive_Tooltip" xml:space="preserve">
-    <value>Show a warning if hide filters are active when performing graph operations</value>
   </data>
   <data name="Settings_ShowOverviewOnImport" xml:space="preserve">
     <value>Show overview after import</value>
@@ -2060,5 +2057,17 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   </data>
   <data name="Ai_Header" xml:space="preserve">
     <value>AI</value>
+  </data>
+  <data name="IncomingRelationships_Menu" xml:space="preserve">
+    <value>In_coming</value>
+  </data>
+  <data name="OutgoingRelationships_Menu" xml:space="preserve">
+    <value>Out_going</value>
+  </data>
+  <data name="AllDirectRelationships" xml:space="preserve">
+    <value>_All</value>
+  </data>
+  <data name="AllDeepRelationships" xml:space="preserve">
+    <value>All (_deep)</value>
   </data>
 </root>

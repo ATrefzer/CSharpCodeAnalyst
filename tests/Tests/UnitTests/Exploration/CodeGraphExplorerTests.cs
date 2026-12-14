@@ -1009,4 +1009,201 @@ public class CodeGraphExplorerTests
             Assert.That(afterIncoming.Elements.Select(e => e.Id), Is.EquivalentTo([caller2.Id]));
         });
     }
+
+    [Test]
+    public void FindIncomingRelationships_WithAllowedTypes_FiltersStrictlyByRelationshipType()
+    {
+        var target = _graph.CreateClass("Target");
+        var creator = _graph.CreateMethod("CreateTarget", _graph.CreateClass("Factory"));
+        var user = _graph.CreateMethod("UseTarget", _graph.CreateClass("Consumer"));
+        var derived = _graph.CreateClass("Derived");
+
+        var createRel = Rel(creator, target, RelationshipType.Creates);
+        Rel(creator, target, RelationshipType.Uses);
+        Rel(user, target, RelationshipType.Uses);
+        Rel(derived, target, RelationshipType.Inherits);
+
+        var createsOnly = _explorer.FindIncomingRelationships(target.Id, new HashSet<RelationshipType> { RelationshipType.Creates });
+        var createsAndInherits = _explorer.FindIncomingRelationships(target.Id,
+            new HashSet<RelationshipType> { RelationshipType.Creates, RelationshipType.Inherits });
+        var callsOnly = _explorer.FindIncomingRelationships(target.Id, new HashSet<RelationshipType> { RelationshipType.Calls });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(createsOnly.Elements.Select(e => e.Id), Is.EquivalentTo([creator.Id]));
+            Assert.That(createsOnly.Relationships, Is.EquivalentTo([createRel]));
+            Assert.That(createsAndInherits.Elements.Select(e => e.Id), Is.EquivalentTo([creator.Id, derived.Id]));
+            Assert.That(callsOnly.Elements, Is.Empty);
+            Assert.That(callsOnly.Relationships, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void FindOutgoingRelationships_WithAllowedTypes_FiltersStrictlyByRelationshipType()
+    {
+        var cls = _graph.CreateClass("Cls");
+        var source = _graph.CreateMethod("Run", cls);
+        var created = _graph.CreateClass("Product");
+        var callee = _graph.CreateMethod("Helper", cls);
+
+        var createRel = Rel(source, created, RelationshipType.Creates);
+        Rel(source, created, RelationshipType.Uses);
+        Rel(source, callee, RelationshipType.Calls);
+
+        var createsOnly = _explorer.FindOutgoingRelationships(source.Id, new HashSet<RelationshipType> { RelationshipType.Creates });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(createsOnly.Elements.Select(e => e.Id), Is.EquivalentTo([created.Id]));
+            Assert.That(createsOnly.Relationships, Is.EquivalentTo([createRel]));
+        });
+    }
+
+    [Test]
+    public void SummarizeIncomingRelationships_CountsMissingPerType_AndTracksDifferentEdgeTypesSeparately()
+    {
+        var target = _graph.CreateClass("Target");
+        var factory = _graph.CreateClass("Factory");
+        var creator1 = _graph.CreateMethod("Create1", factory);
+        var creator2 = _graph.CreateMethod("Create2", factory);
+        var userOnly = _graph.CreateMethod("UseOnly", factory);
+
+        // creator1 has two Creates edges (must deduplicate to 1) AND one Uses edge.
+        var c1CreateA = Rel(creator1, target, RelationshipType.Creates);
+        Rel(creator1, target, RelationshipType.Creates);
+        Rel(creator1, target, RelationshipType.Uses);
+        Rel(creator2, target, RelationshipType.Creates);
+        Rel(userOnly, target, RelationshipType.Uses);
+
+        // Canvas already contains target, creator1, and the Creates edge from creator1,
+        // but NOT creator1's Uses edge, and neither creator2 nor userOnly.
+        var canvas = CanvasWith([target, creator1], [c1CreateA]);
+        var summary = _explorer.SummarizeIncomingRelationships(canvas, target.Id);
+
+        Assert.Multiple(() =>
+        {
+            // All 3 distinct neighbors still have at least one missing incoming relationship:
+            // creator1 is missing Uses, creator2 is missing Creates, userOnly is missing Uses.
+            Assert.That(summary.TotalNeighbors, Is.EqualTo(3));
+            Assert.That(summary.MissingNeighbors, Is.EqualTo(3));
+            Assert.That(summary.ByType, Is.EqualTo(new[]
+            {
+                new RelationshipTypeCount(RelationshipType.Creates, TotalNeighbors: 2, MissingNeighbors: 1),
+                new RelationshipTypeCount(RelationshipType.Uses, TotalNeighbors: 2, MissingNeighbors: 2)
+            }));
+        });
+    }
+
+    [Test]
+    public void SummarizeIncomingRelationships_ReportsZeroMissingWhenAllEdgesAlreadyOnCanvas()
+    {
+        var target = _graph.CreateClass("Target");
+        var creator = _graph.CreateMethod("Create", _graph.CreateClass("Factory"));
+        var rel = Rel(creator, target, RelationshipType.Creates);
+
+        var canvas = CanvasWith([target, creator], [rel]);
+        var summary = _explorer.SummarizeIncomingRelationships(canvas, target.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(summary.TotalNeighbors, Is.EqualTo(1));
+            Assert.That(summary.MissingNeighbors, Is.EqualTo(0));
+            Assert.That(summary.ByType, Is.EqualTo(new[]
+            {
+                new RelationshipTypeCount(RelationshipType.Creates, TotalNeighbors: 1, MissingNeighbors: 0)
+            }));
+        });
+    }
+
+    [Test]
+    public void SummarizeRelationships_IncludesHandlesAndExternal_ExcludesSelfLoopsContainmentAndBundled()
+    {
+        var cls = _graph.CreateClass("Cls");
+        var ev = _graph.CreateEvent("Clicked", cls);
+        var handler = _graph.CreateMethod("OnClicked", cls);
+        var extBase = _graph.CreateExternalClass("ExternalBase");
+
+        Rel(handler, ev, RelationshipType.Handles);
+        Rel(ev, ev, RelationshipType.Uses); // self-loop
+        Rel(cls, ev, RelationshipType.Containment);
+        Rel(cls, ev, RelationshipType.Bundled);
+        Rel(cls, extBase, RelationshipType.Inherits);
+
+        var canvas = CanvasWith([cls, ev]);
+        var evIncoming = _explorer.SummarizeIncomingRelationships(canvas, ev.Id);
+        var clsOutgoing = _explorer.SummarizeOutgoingRelationships(canvas, cls.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(evIncoming.ByType, Is.EqualTo(new[]
+            {
+                new RelationshipTypeCount(RelationshipType.Handles, TotalNeighbors: 1, MissingNeighbors: 1)
+            }));
+            Assert.That(clsOutgoing.ByType, Is.EqualTo(new[]
+            {
+                new RelationshipTypeCount(RelationshipType.Inherits, TotalNeighbors: 1, MissingNeighbors: 1)
+            }));
+        });
+    }
+
+    [Test]
+    public void SummarizeRelationships_OnProperty_AggregatesPropertyAccessorsWithoutInternalLoops()
+    {
+        var cls = _graph.CreateClass("Cls");
+        var prop = _graph.CreateProperty("Count", cls);
+        var getter = _graph.CreatePropertyAccessor("get_Count", prop);
+        var caller = _graph.CreateMethod("Read", cls);
+        var backingField = _graph.CreateField("_count", cls);
+
+        Rel(caller, getter, RelationshipType.Calls);
+        Rel(getter, backingField, RelationshipType.Uses);
+        Rel(prop, getter, RelationshipType.Uses); // internal property -> accessor link
+
+        var canvas = CanvasWith([prop]);
+        var incoming = _explorer.SummarizeIncomingRelationships(canvas, prop.Id);
+        var outgoing = _explorer.SummarizeOutgoingRelationships(canvas, prop.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(incoming.ByType, Is.EqualTo(new[]
+            {
+                new RelationshipTypeCount(RelationshipType.Calls, TotalNeighbors: 1, MissingNeighbors: 1)
+            }));
+            Assert.That(outgoing.ByType, Is.EqualTo(new[]
+            {
+                new RelationshipTypeCount(RelationshipType.Uses, TotalNeighbors: 1, MissingNeighbors: 1)
+            }));
+        });
+    }
+
+    [Test]
+    public void SummarizeIncomingRelationships_RespectsVisibilityPredicates()
+    {
+        var target = _graph.CreateClass("Target");
+        var cls = _graph.CreateClass("Owner");
+        var creator = _graph.CreateMethod("Make", cls);
+        var field = _graph.CreateField("_target", cls);
+        var methodUser = _graph.CreateMethod("Use", cls);
+
+        Rel(creator, target, RelationshipType.Creates);
+        Rel(field, target, RelationshipType.Uses);
+        Rel(methodUser, target, RelationshipType.Uses);
+
+        var canvas = CanvasWith([target]);
+        var summary = _explorer.SummarizeIncomingRelationships(
+            canvas,
+            target.Id,
+            isElementVisible: e => e.ElementType != CodeElementType.Field,
+            isRelationshipVisible: r => r.Type != RelationshipType.Uses);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(summary.TotalNeighbors, Is.EqualTo(1));
+            Assert.That(summary.MissingNeighbors, Is.EqualTo(1));
+            Assert.That(summary.ByType, Is.EqualTo(new[]
+            {
+                new RelationshipTypeCount(RelationshipType.Creates, TotalNeighbors: 1, MissingNeighbors: 1)
+            }));
+        });
+    }
 }

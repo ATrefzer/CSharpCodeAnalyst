@@ -11,20 +11,26 @@ namespace CSharpCodeAnalyst.Features.WebGraph;
 /// </summary>
 internal static class WebContextMenuFactory
 {
-    /// <summary>Node menu: commands for the right-clicked element, with separators.</summary>
+    /// <summary>Node menu: commands for the right-clicked element, with sub-menus and separators.</summary>
     public static ContextMenu BuildForNode(IReadOnlyList<ICodeElementContextCommand> commands, CodeElement element)
     {
         var menu = new ContextMenu();
-        var lastItemIsSeparator = true;
+        PopulateNodeItems(menu.Items, commands, element);
+        return menu;
+    }
+
+    private static void PopulateNodeItems(ItemCollection items, IReadOnlyList<ICodeElementContextCommand> commands,
+        CodeElement element)
+    {
+        var pendingSeparator = false;
 
         foreach (var cmd in commands)
         {
             if (cmd is SeparatorCommand)
             {
-                if (!lastItemIsSeparator)
+                if (items.Count > 0)
                 {
-                    menu.Items.Add(new Separator());
-                    lastItemIsSeparator = true;
+                    pendingSeparator = true;
                 }
 
                 continue;
@@ -35,18 +41,55 @@ internal static class WebContextMenuFactory
                 continue;
             }
 
+            if (cmd is ICodeElementSubMenuCommand subMenuCommand)
+            {
+                var subMenu = new MenuItem
+                {
+                    Header = subMenuCommand.Label,
+                    Icon = CreateIcon(subMenuCommand.Icon),
+                    IsEnabled = subMenuCommand.CanExecute(element)
+                };
+                PopulateNodeItems(subMenu.Items, subMenuCommand.GetChildren(element), element);
+                if (subMenu.Items.Count == 0)
+                {
+                    continue;
+                }
+
+                if (pendingSeparator)
+                {
+                    items.Add(new Separator());
+                    pendingSeparator = false;
+                }
+
+                items.Add(subMenu);
+                continue;
+            }
+
+            if (pendingSeparator)
+            {
+                items.Add(new Separator());
+                pendingSeparator = false;
+            }
+
             var menuItem = new MenuItem
             {
                 Header = cmd.Label,
                 Icon = CreateIcon(cmd.Icon),
                 IsEnabled = cmd.CanExecute(element)
             };
-            menuItem.Click += (_, _) => cmd.Invoke(element);
-            menu.Items.Add(menuItem);
-            lastItemIsSeparator = false;
-        }
+            if (!string.IsNullOrEmpty(cmd.InputGestureText))
+            {
+                menuItem.InputGestureText = cmd.InputGestureText;
+            }
 
-        return menu;
+            if (!string.IsNullOrEmpty(cmd.ToolTip))
+            {
+                menuItem.ToolTip = cmd.ToolTip;
+            }
+
+            menuItem.Click += (_, _) => cmd.Invoke(element);
+            items.Add(menuItem);
+        }
     }
 
     /// <summary>Edge menu: commands for the bundled relationships, with sub-menu groups.</summary>

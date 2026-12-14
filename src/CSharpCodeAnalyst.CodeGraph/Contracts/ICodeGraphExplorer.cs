@@ -69,6 +69,43 @@ public interface ICodeGraphExplorer
 
     SearchResult FindOutgoingRelationships(string id);
     SearchResult FindIncomingRelationships(string id);
+
+    /// <summary>
+    ///     Direct outgoing relationships of <paramref name="id" /> whose <see cref="Relationship.Type" />
+    ///     is in <paramref name="allowedTypes" />.
+    /// </summary>
+    SearchResult FindOutgoingRelationships(string id, IReadOnlySet<RelationshipType> allowedTypes);
+
+    /// <summary>
+    ///     Direct incoming relationships of <paramref name="id" /> whose <see cref="Relationship.Type" />
+    ///     is in <paramref name="allowedTypes" />.
+    /// </summary>
+    SearchResult FindIncomingRelationships(string id, IReadOnlySet<RelationshipType> allowedTypes);
+
+    /// <summary>
+    ///     Summarizes direct incoming relationships of <paramref name="id" /> (including its
+    ///     <see cref="CodeElementType.PropertyAccessor" /> children when <paramref name="id" /> is a property)
+    ///     grouped by <see cref="RelationshipType" />, counting both total distinct neighbors and distinct
+    ///     neighbors still missing that relationship on <paramref name="canvasGraph" />.
+    /// </summary>
+    DirectionalRelationshipSummary SummarizeIncomingRelationships(
+        Graph.CodeGraph canvasGraph,
+        string id,
+        Func<CodeElement, bool>? isElementVisible = null,
+        Func<Relationship, bool>? isRelationshipVisible = null);
+
+    /// <summary>
+    ///     Summarizes direct outgoing relationships of <paramref name="id" /> (including its
+    ///     <see cref="CodeElementType.PropertyAccessor" /> children when <paramref name="id" /> is a property)
+    ///     grouped by <see cref="RelationshipType" />, counting both total distinct neighbors and distinct
+    ///     neighbors still missing that relationship on <paramref name="canvasGraph" />.
+    /// </summary>
+    DirectionalRelationshipSummary SummarizeOutgoingRelationships(
+        Graph.CodeGraph canvasGraph,
+        string id,
+        Func<CodeElement, bool>? isElementVisible = null,
+        Func<Relationship, bool>? isRelationshipVisible = null);
+
     void LoadCodeGraph(CodeGraph.Graph.CodeGraph graph);
 
     /// <summary>

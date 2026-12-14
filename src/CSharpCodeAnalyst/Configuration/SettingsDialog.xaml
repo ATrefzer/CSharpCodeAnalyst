@@ -48,11 +48,6 @@
                                           Margin="0,5"
                                           ToolTip="{x:Static resources:Strings.Settings_IncludeExternalCode_Tooltip}" />
 
-                                <CheckBox x:Name="WarnIfFiltersActiveCheckBox"
-                                          Content="{x:Static resources:Strings.Settings_WarnIfFiltersActive}"
-                                          Margin="0,5"
-                                          ToolTip="{x:Static resources:Strings.Settings_WarnIfFiltersActive_Tooltip}" />
-
                                 <CheckBox x:Name="ShowOverviewOnImportCheckBox"
                                           Content="{x:Static resources:Strings.Settings_ShowOverviewOnImport}"
                                           Margin="0,5"

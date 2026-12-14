@@ -10,12 +10,14 @@ public class CodeElementContextCommand : ICodeElementContextCommand
     private readonly Func<CodeElement, bool>? _canEnable;
     private readonly CodeElementType? _type;
 
-    public CodeElementContextCommand(string label, CodeElementType type, Action<CodeElement> action, ImageSource? icon = null)
+    public CodeElementContextCommand(string label, CodeElementType type, Action<CodeElement> action, ImageSource? icon = null,
+        string? inputGestureText = null)
     {
         _type = type;
         _action = action;
         Label = label;
         Icon = icon;
+        InputGestureText = inputGestureText;
     }
 
     /// <summary>
@@ -24,7 +26,8 @@ public class CodeElementContextCommand : ICodeElementContextCommand
     ///     <paramref name="canEnable" /> keeps the command visible but grays it out when false.
     /// </summary>
     public CodeElementContextCommand(string label, Action<CodeElement> action,
-        Func<CodeElement, bool>? canExecute = null, ImageSource? icon = null, Func<CodeElement, bool>? canEnable = null)
+        Func<CodeElement, bool>? canExecute = null, ImageSource? icon = null, Func<CodeElement, bool>? canEnable = null,
+        string? inputGestureText = null)
     {
         _type = null;
         _action = action;
@@ -32,11 +35,14 @@ public class CodeElementContextCommand : ICodeElementContextCommand
         _canEnable = canEnable;
         Label = label;
         Icon = icon;
+        InputGestureText = inputGestureText;
     }
 
     public bool IsVisible { get; set; } = true;
     public string Label { get; }
     public ImageSource? Icon { get; }
+    public string? InputGestureText { get; }
+    public string? ToolTip { get; init; }
     public bool IsDoubleClickable { get; set; }
 
     public bool CanHandle(CodeElement element)

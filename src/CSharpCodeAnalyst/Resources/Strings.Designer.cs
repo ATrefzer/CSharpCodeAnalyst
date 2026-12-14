@@ -2685,7 +2685,16 @@ namespace CSharpCodeAnalyst.Resources {
                 return ResourceManager.GetString("FindIncomingCalls", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Adds the direct callers (one step). Unlike the strict &quot;Calls&quot; filter, it also finds callers that reach this member through a lambda, delegate or method group (e.g. a command) and leaves out event subscriptions (ev += Handler)..
+        /// </summary>
+        public static string FindIncomingCalls_Tooltip {
+            get {
+                return ResourceManager.GetString("FindIncomingCalls_Tooltip", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Find _inheritance tree.
         /// </summary>
@@ -2794,7 +2803,16 @@ namespace CSharpCodeAnalyst.Resources {
                 return ResourceManager.GetString("FollowIncomingCalls", resourceCulture);
             }
         }
-        
+
+        /// <summary>
+        ///   Looks up a localized string similar to Follows the callers transitively up to the entry points, also through interfaces, base declarations and events. Heuristic: the result can contain callers that never reach this member at runtime..
+        /// </summary>
+        public static string FollowIncomingCalls_Tooltip {
+            get {
+                return ResourceManager.GetString("FollowIncomingCalls_Tooltip", resourceCulture);
+            }
+        }
+
         /// <summary>
         ///   Looks up a localized string similar to Full Path.
         /// </summary>
@@ -3933,15 +3951,6 @@ namespace CSharpCodeAnalyst.Resources {
         public static string Menu_ShowFileContribution {
             get {
                 return ResourceManager.GetString("Menu_ShowFileContribution", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Hide filters are active!.
-        /// </summary>
-        public static string Message_FiltersAreActive {
-            get {
-                return ResourceManager.GetString("Message_FiltersAreActive", resourceCulture);
             }
         }
         
@@ -5361,24 +5370,6 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to _Warn if hide filters are active.
-        /// </summary>
-        public static string Settings_WarnIfFiltersActive {
-            get {
-                return ResourceManager.GetString("Settings_WarnIfFiltersActive", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Show a warning if hide filters are active when performing graph operations.
-        /// </summary>
-        public static string Settings_WarnIfFiltersActive_Tooltip {
-            get {
-                return ResourceManager.GetString("Settings_WarnIfFiltersActive_Tooltip", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to Snapshot.
         /// </summary>
         public static string Snapshot {
@@ -5764,6 +5755,42 @@ namespace CSharpCodeAnalyst.Resources {
         public static string WebView_TabHeader {
             get {
                 return ResourceManager.GetString("WebView_TabHeader", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to In_coming.
+        /// </summary>
+        public static string IncomingRelationships_Menu {
+            get {
+                return ResourceManager.GetString("IncomingRelationships_Menu", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Out_going.
+        /// </summary>
+        public static string OutgoingRelationships_Menu {
+            get {
+                return ResourceManager.GetString("OutgoingRelationships_Menu", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to _All.
+        /// </summary>
+        public static string AllDirectRelationships {
+            get {
+                return ResourceManager.GetString("AllDirectRelationships", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to All (_deep).
+        /// </summary>
+        public static string AllDeepRelationships {
+            get {
+                return ResourceManager.GetString("AllDeepRelationships", resourceCulture);
             }
         }
     }

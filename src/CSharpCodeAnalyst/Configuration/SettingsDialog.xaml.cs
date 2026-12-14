@@ -31,7 +31,6 @@ public partial class SettingsDialog
         // Internal format to new line separated.
         ProjectExcludeFilterTextBox.Text = AppSettings.DefaultProjectExcludeFilter.Replace(";", Environment.NewLine);
         IncludeExternalCodeCheckBox.IsChecked = AppSettings.IncludeExternalCode;
-        WarnIfFiltersActiveCheckBox.IsChecked = AppSettings.WarnIfFiltersActive;
         ShowOverviewOnImportCheckBox.IsChecked = AppSettings.ShowOverviewOnImport;
 
         SelectComboBoxItemByTag(PreferredEditorComboBox, UserPreferences.PreferredEditor?.ToString() ?? "Auto");
@@ -59,7 +58,6 @@ public partial class SettingsDialog
     {
         AppSettings.AutomaticallyFillGapsInHierarchy = AutoFillGapsInHierarchyCheckBox.IsChecked ?? true;
         AppSettings.IncludeExternalCode = IncludeExternalCodeCheckBox.IsChecked ?? true;
-        AppSettings.WarnIfFiltersActive = WarnIfFiltersActiveCheckBox.IsChecked ?? true;
         AppSettings.ShowOverviewOnImport = ShowOverviewOnImportCheckBox.IsChecked ?? true;
 
         if (int.TryParse(WarningLimitTextBox.Text, out var warningLimit) && warningLimit > 0)

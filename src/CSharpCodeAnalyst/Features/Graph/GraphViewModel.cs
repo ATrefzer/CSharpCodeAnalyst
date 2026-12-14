@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Media;
 using CSharpCodeAnalyst.AnalyzerSdk.Contracts;
 using CSharpCodeAnalyst.AnalyzerSdk.Messages;
 using CSharpCodeAnalyst.AnalyzerSdk.Wpf;
@@ -38,6 +39,10 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
     private readonly AppSettings _settings;
     private readonly GraphViewState _state;
     private readonly LinkedList<GraphSession> _undoStack;
+    private readonly ImageSource? _findSpecializationsIcon;
+    private readonly ImageSource? _findAbstractionsIcon;
+    private readonly ImageSource? _followIncomingCallsIcon;
+    private readonly ImageSource? _incomingCallsIcon;
 
     private HighlightOption _selectedHighlightOption;
     private LayoutOption _selectedLayoutOption;
@@ -101,9 +106,44 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         var removeWithChildren = IconLoader.LoadIcon("Resources/remove_with_children_16.png");
         var findInTree = IconLoader.LoadIcon("Resources/find_in_tree_16.png");
         var addParent = IconLoader.LoadIcon("Resources/add_parent_16.png");
+        var findInheritanceTree = IconLoader.LoadIcon("Resources/find_inheritance_tree_16.png");
+        var incomingRelationships = IconLoader.LoadIcon("Resources/incoming_relationships_16.png");
+        var outgoingRelationships = IconLoader.LoadIcon("Resources/outgoing_relationships_16.png");
+        var exploreNeighbors = IconLoader.LoadIcon("Resources/explore_neighbors_16.png");
+        var copyIcon = IconLoader.LoadIcon("Resources/copy_full_path_16.png");
+
+        _findSpecializationsIcon = IconLoader.LoadIcon("Resources/find_specializations_16.png");
+        _findAbstractionsIcon = IconLoader.LoadIcon("Resources/find_abstractions_16.png");
+        _followIncomingCallsIcon = IconLoader.LoadIcon("Resources/follow_incoming_calls_16.png");
+        _incomingCallsIcon = IconLoader.LoadIcon("Resources/incoming_calls_16.png");
+
+        // Block 1: Flag
         _state.AddCommand(new CodeElementContextCommand(Strings.ToggleFlag, ToggleNodeFlag, icon: flag));
-        _state.AddCommand(new CodeElementContextCommand(Strings.RemoveWithoutChildren, RemoveWithoutChildren, icon: removeWithoutChildren));
-        _state.AddCommand(new CodeElementContextCommand(Strings.RemoveWithChildren, RemoveWithChildren, icon: removeWithChildren));
+
+        // Block 2: Relationship exploration (additive)
+        _state.AddCommand(new SeparatorCommand());
+        _state.AddCommand(new CodeElementContextCommand(Strings.ExploreNeighbors,
+            ExploreNeighbors, icon: exploreNeighbors));
+        _state.AddCommand(new CodeElementSubMenuCommand(Strings.IncomingRelationships_Menu,
+            BuildIncomingMenuCommands, icon: incomingRelationships));
+        _state.AddCommand(new CodeElementSubMenuCommand(Strings.OutgoingRelationships_Menu,
+            BuildOutgoingMenuCommands, icon: outgoingRelationships));
+
+        HashSet<CodeElementType> inheritanceTypes =
+            [CodeElementType.Class, CodeElementType.Interface, CodeElementType.Struct, CodeElementType.Record];
+        foreach (var elementType in inheritanceTypes)
+        {
+            _state.AddCommand(new CodeElementContextCommand(Strings.FindInheritanceTree, elementType,
+                FindInheritanceTree, findInheritanceTree));
+        }
+
+        // Block 3: Focus (reductive)
+        _state.AddCommand(new SeparatorCommand());
+        _state.AddCommand(new CodeElementContextCommand(Strings.FocusOnIncomingDeep, FocusOnIncomingDeep));
+        _state.AddCommand(new CodeElementContextCommand(Strings.FocusOnOutgoingDeep, FocusOnOutgoingDeep));
+
+        // Block 4: Canvas structure (add & remove)
+        _state.AddCommand(new SeparatorCommand());
         _state.AddCommand(new CodeElementContextCommand(Strings.AddParent, OnAddParent, icon: addParent));
 
         // Add direct children: offered on any type (class, struct, record, interface, enum, ...).
@@ -111,95 +151,16 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         // selected ones onto the canvas without dragging them individually from the tree.
         _state.AddCommand(new CodeElementContextCommand(Strings.AddDirectChildren, OnAddDirectChildren,
             e => e.IsType()));
+        _state.AddCommand(new CodeElementContextCommand(Strings.RemoveWithoutChildren, RemoveWithoutChildren, icon: removeWithoutChildren));
+        _state.AddCommand(new CodeElementContextCommand(Strings.RemoveWithChildren, RemoveWithChildren, icon: removeWithChildren));
 
+        // Block 5: Code inspection & navigation
         _state.AddCommand(new SeparatorCommand());
-
-
-        // Methods and properties
-        var findSpecializations = IconLoader.LoadIcon("Resources/find_specializations_16.png");
-        var findAbstractions = IconLoader.LoadIcon("Resources/find_abstractions_16.png");
-        var incomingCalls = IconLoader.LoadIcon("Resources/incoming_calls_16.png");
-        var followIncomingCalls = IconLoader.LoadIcon("Resources/follow_incoming_calls_16.png");
-        var outgoingCalls = IconLoader.LoadIcon("Resources/outgoing_calls_16.png");
-        // Property accessors (get_/set_) are method-like: they carry the same calls and
-        // abstraction edges, so they get the same context menu entries as methods/properties.
-        HashSet<CodeElementType> elementTypes = [CodeElementType.Method, CodeElementType.Property, CodeElementType.PropertyAccessor];
-        foreach (var elementType in elementTypes)
-        {
-            _state.AddCommand(new CodeElementContextCommand(Strings.FindOutgoingCalls, elementType,
-                FindOutgoingCalls, outgoingCalls));
-            _state.AddCommand(new CodeElementContextCommand(Strings.FindIncomingCalls, elementType,
-                FindIncomingCalls, incomingCalls));
-            _state.AddCommand(new CodeElementContextCommand(Strings.FollowIncomingCalls, elementType,
-                FollowIncomingCallsRecursive, followIncomingCalls));
-            _state.AddCommand(new CodeElementContextCommand(Strings.FindSpecializations, elementType,
-                FindSpecializations, findSpecializations));
-            _state.AddCommand(new CodeElementContextCommand(Strings.FindAbstractions, elementType,
-                FindAbstractions, findAbstractions));
-        }
-
-        // Classes, structs and interfaces
-        var findInheritanceTree = IconLoader.LoadIcon("Resources/find_inheritance_tree_16.png");
-        elementTypes = [CodeElementType.Class, CodeElementType.Interface, CodeElementType.Struct];
-        foreach (var elementType in elementTypes)
-        {
-            _state.AddCommand(new CodeElementContextCommand(Strings.FindInheritanceTree, elementType,
-                FindInheritanceTree, findInheritanceTree));
-            _state.AddCommand(new CodeElementContextCommand(Strings.FindSpecializations, elementType,
-                FindSpecializations, findSpecializations));
-            _state.AddCommand(new CodeElementContextCommand(Strings.FindAbstractions, elementType,
-                FindAbstractions, findAbstractions));
-        }
-
-        // Events
-        _state.AddCommand(new CodeElementContextCommand(Strings.FindSpecializations, CodeElementType.Event,
-            FindSpecializations, findSpecializations));
-        _state.AddCommand(new CodeElementContextCommand(Strings.FindAbstractions, CodeElementType.Event,
-            FindAbstractions, findAbstractions));
-        _state.AddCommand(new CodeElementContextCommand(Strings.FollowIncomingCalls, CodeElementType.Event,
-            FollowIncomingCallsRecursive, followIncomingCalls));
-
-
-        // Everyone gets the in/out relationships
-        _state.AddCommand(new SeparatorCommand());
-        var incomingRelationships = IconLoader.LoadIcon("Resources/incoming_relationships_16.png");
-        var outgoingRelationships = IconLoader.LoadIcon("Resources/outgoing_relationships_16.png");
-        var exploreNeighbors = IconLoader.LoadIcon("Resources/explore_neighbors_16.png");
-
-        _state.AddCommand(new CodeElementContextCommand(Strings.ExploreNeighbors,
-            ExploreNeighbors, icon: exploreNeighbors));
-        _state.AddCommand(new CodeElementContextCommand(Strings.AllIncomingRelationships,
-            FindAllIncomingRelationships, icon: incomingRelationships));
-        _state.AddCommand(new CodeElementContextCommand(Strings.AllOutgoingRelationships,
-            FindAllOutgoingRelationships, icon: outgoingRelationships));
-
-        _state.AddCommand(new CodeElementContextCommand(Strings.AllIncomingRelationshipsDeep,
-            FindAllIncomingRelationshipsDeep));
-        _state.AddCommand(new CodeElementContextCommand(Strings.AllOutgoingRelationshipsDeep,
-            FindAllOutgoingRelationshipsDeep));
-
-        _state.AddCommand(new CodeElementContextCommand(Strings.FocusOnIncomingDeep, FocusOnIncomingDeep));
-        _state.AddCommand(new CodeElementContextCommand(Strings.FocusOnOutgoingDeep, FocusOnOutgoingDeep));
-
-
-        /*
-            Partition belongs to the tree view because it refers to all code elements inside the class.
-            Included the ones not in the canvas. Therefore, it more logical to show the partition context menu in the tree.
-
-        _viewer.AddContextMenuCommand(new CodeElementContextCommand(Strings.Partition, CodeElementType.Class,
-            PartitionClass));
-        */
-
-        _state.AddCommand(new SeparatorCommand());
-        _state.AddCommand(new CodeElementContextCommand(Strings.FindInTree, FindInTreeRequest, icon: findInTree));
-
         // Preview & jump to code: preview works for any element with at least one source location,
         // jump to code requires exactly one source location.
         _state.AddCommand(new CodeElementContextCommand(Strings.PreviewCode, PreviewCode, canEnable: CanPreviewCode));
         _state.AddCommand(new CodeElementContextCommand(Strings.JumpToCode, JumpToCode, canEnable: CanJumpToCode));
-
-        var copyIcon = IconLoader.LoadIcon("Resources/copy_full_path_16.png");
-
+        _state.AddCommand(new CodeElementContextCommand(Strings.FindInTree, FindInTreeRequest, icon: findInTree));
         _state.AddCommand(new CodeElementContextCommand(Strings.CopyFullPathToClipboard,
             OnCopyToClipboard, icon: copyIcon));
 
@@ -825,6 +786,152 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         _state.LoadSession(elements, state.Relationships, state.PresentationState, resetLayout: false);
     }
 
+    private IReadOnlyList<ICodeElementContextCommand> BuildIncomingMenuCommands(CodeElement element)
+    {
+        var hideFilter = _state.HideFilter;
+        var summary = _explorer.SummarizeIncomingRelationships(
+            _state.CodeGraph,
+            element.Id,
+            e => !hideFilter.ShouldHideElement(e),
+            r => !hideFilter.ShouldHideRelationship(r));
+
+        var items = new List<ICodeElementContextCommand>
+        {
+            new CodeElementContextCommand(
+                $"{Strings.AllDirectRelationships} ({summary.MissingNeighbors})",
+                FindAllIncomingRelationships,
+                canEnable: _ => summary.MissingNeighbors > 0,
+                inputGestureText: "↓"),
+            new CodeElementContextCommand(
+                Strings.AllDeepRelationships,
+                FindAllIncomingRelationshipsDeep,
+                inputGestureText: "PgDn")
+        };
+
+        if (summary.ByType.Count > 0)
+        {
+            items.Add(new SeparatorCommand());
+            foreach (var entry in summary.ByType)
+            {
+                var relType = entry.Type;
+                var missing = entry.MissingNeighbors;
+                items.Add(new CodeElementContextCommand(
+                    $"{relType} ({missing})",
+                    e => FindIncomingRelationshipsByType(e, relType),
+                    canEnable: _ => missing > 0));
+            }
+        }
+
+        // Semantic searches. Unlike the strict per-type filters above, they interpret the graph
+        // (deferred uses, abstractions, events). The menu factory drops a separator that ends
+        // up with nothing after it.
+        items.Add(new SeparatorCommand());
+
+        if (SupportsFindIncomingCalls(element))
+        {
+            items.Add(new CodeElementContextCommand(
+                Strings.FindIncomingCalls,
+                FindIncomingCalls,
+                icon: _incomingCallsIcon)
+            {
+                ToolTip = Strings.FindIncomingCalls_Tooltip
+            });
+        }
+
+        if (IsCallable(element))
+        {
+            items.Add(new CodeElementContextCommand(
+                Strings.FollowIncomingCalls,
+                FollowIncomingCallsRecursive,
+                icon: _followIncomingCallsIcon)
+            {
+                ToolTip = Strings.FollowIncomingCalls_Tooltip
+            });
+        }
+
+        if (SupportsSpecializationsAndAbstractions(element))
+        {
+            items.Add(new CodeElementContextCommand(
+                Strings.FindSpecializations,
+                FindSpecializations,
+                icon: _findSpecializationsIcon));
+        }
+
+        return items;
+    }
+
+    private IReadOnlyList<ICodeElementContextCommand> BuildOutgoingMenuCommands(CodeElement element)
+    {
+        var hideFilter = _state.HideFilter;
+        var summary = _explorer.SummarizeOutgoingRelationships(
+            _state.CodeGraph,
+            element.Id,
+            e => !hideFilter.ShouldHideElement(e),
+            r => !hideFilter.ShouldHideRelationship(r));
+
+        var items = new List<ICodeElementContextCommand>
+        {
+            new CodeElementContextCommand(
+                $"{Strings.AllDirectRelationships} ({summary.MissingNeighbors})",
+                FindAllOutgoingRelationships,
+                canEnable: _ => summary.MissingNeighbors > 0,
+                inputGestureText: "↑"),
+            new CodeElementContextCommand(
+                Strings.AllDeepRelationships,
+                FindAllOutgoingRelationshipsDeep,
+                inputGestureText: "PgUp")
+        };
+
+        if (summary.ByType.Count > 0)
+        {
+            items.Add(new SeparatorCommand());
+            foreach (var entry in summary.ByType)
+            {
+                var relType = entry.Type;
+                var missing = entry.MissingNeighbors;
+                items.Add(new CodeElementContextCommand(
+                    $"{relType} ({missing})",
+                    e => FindOutgoingRelationshipsByType(e, relType),
+                    canEnable: _ => missing > 0));
+            }
+        }
+
+        if (SupportsSpecializationsAndAbstractions(element))
+        {
+            items.Add(new SeparatorCommand());
+            items.Add(new CodeElementContextCommand(
+                Strings.FindAbstractions,
+                FindAbstractions,
+                icon: _findAbstractionsIcon));
+        }
+
+        return items;
+    }
+
+    private void FindIncomingRelationshipsByType(CodeElement element, RelationshipType type)
+    {
+        var allowed = new HashSet<RelationshipType> { type };
+        var result = _explorer.ExploreWithAccessors(element.Id, id => _explorer.FindIncomingRelationships(id, allowed));
+        if (result.Relationships.Count == 0)
+        {
+            return;
+        }
+
+        AddToGraph(result.Elements, result.Relationships, focusId: element.Id);
+    }
+
+    private void FindOutgoingRelationshipsByType(CodeElement element, RelationshipType type)
+    {
+        var allowed = new HashSet<RelationshipType> { type };
+        var result = _explorer.ExploreWithAccessors(element.Id, id => _explorer.FindOutgoingRelationships(id, allowed));
+        if (result.Relationships.Count == 0)
+        {
+            return;
+        }
+
+        AddToGraph(result.Elements, result.Relationships, focusId: element.Id);
+    }
+
     private void FindAllOutgoingRelationships(CodeElement element)
     {
         var result = _explorer.ExploreWithAccessors(element.Id, _explorer.FindOutgoingRelationships);
@@ -1046,15 +1153,25 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         _state.Clear();
     }
 
+    /// <summary>
+    ///     Direct callers in one step. Unlike the strict "Calls" type filter it also includes callers
+    ///     that reach the member through a lambda, delegate or method group, and leaves out event
+    ///     subscriptions (see <see cref="ICodeGraphExplorer.FindIncomingCalls" />).
+    /// </summary>
     private void FindIncomingCalls(CodeElement method)
     {
-        if (!IsCallable(method))
+        if (!SupportsFindIncomingCalls(method))
         {
             return;
         }
 
-        var callee = _explorer.ExploreWithAccessors(method.Id, _explorer.FindIncomingCalls);
-        AddToGraph(callee.Elements, callee.Relationships, focusId: method.Id);
+        var callers = _explorer.ExploreWithAccessors(method.Id, _explorer.FindIncomingCalls);
+        if (callers.Relationships.Count == 0)
+        {
+            return;
+        }
+
+        AddToGraph(callers.Elements, callers.Relationships, focusId: method.Id);
     }
 
     internal void FindIncomingCallsRecursive(CodeElement method)
@@ -1092,20 +1209,31 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         AddToGraph(relationships.Elements, relationships.Relationships, focusId: type.Id);
     }
 
-    private void FindOutgoingCalls(CodeElement? method)
-    {
-        if (method is null || !IsCallable(method))
-        {
-            return;
-        }
-
-        var callers = _explorer.ExploreWithAccessors(method.Id, _explorer.FindOutgoingCalls);
-        AddToGraph(callers.Elements, callers.Relationships, focusId: method.Id);
-    }
-
     private static bool IsCallable(CodeElement? method)
     {
         return method is { ElementType: CodeElementType.Method or CodeElementType.Property or CodeElementType.PropertyAccessor or CodeElementType.Event };
+    }
+
+    /// <summary>
+    ///     Events are left out: they are not called but invoked, and the deferred-use rules of
+    ///     <see cref="ICodeGraphExplorer.FindIncomingCalls" /> apply to methods and properties only.
+    /// </summary>
+    private static bool SupportsFindIncomingCalls(CodeElement element)
+    {
+        return element.ElementType is CodeElementType.Method or CodeElementType.Property or CodeElementType.PropertyAccessor;
+    }
+
+    private static bool SupportsSpecializationsAndAbstractions(CodeElement element)
+    {
+        return element.ElementType is
+            CodeElementType.Class or
+            CodeElementType.Interface or
+            CodeElementType.Struct or
+            CodeElementType.Record or
+            CodeElementType.Method or
+            CodeElementType.Property or
+            CodeElementType.PropertyAccessor or
+            CodeElementType.Event;
     }
 
 
@@ -1139,7 +1267,6 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         }
 
         _state.LoadSession(graph, presentationState);
-        WarnIfFiltersActive();
     }
 
 
@@ -1162,21 +1289,6 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
 
         var elements = _explorer.GetElements(session.CodeElementIds);
         _state.LoadSession(elements, session.Relationships, session.PresentationState);
-
-        WarnIfFiltersActive();
-    }
-
-    private void WarnIfFiltersActive()
-    {
-        if (_settings.WarnIfFiltersActive)
-        {
-            var hideFilter = _state.HideFilter;
-            if (hideFilter.IsActive())
-            {
-                // var hiddenCount = hideFilter.HiddenElementTypes.Count + hideFilter.HiddenRelationshipTypes.Count;
-                ToastManager.ShowWarning(Strings.Message_FiltersAreActive, 4000);
-            }
-        }
     }
 
     internal void HandleRemoveSelectedRequest(RemoveSelectedElementsRequest request)

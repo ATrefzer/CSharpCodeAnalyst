@@ -24,8 +24,6 @@ public class AppSettings
 
     public bool IncludeExternalCode { get; set; }
 
-    public bool WarnIfFiltersActive { get; set; } = true;
-
     /// <summary>
     ///     When a solution is imported, fill the canvas with the whole graph collapsed to give an
     ///     immediate overview instead of an empty canvas.
@@ -67,7 +65,6 @@ public class AppSettings
             DefaultProjectExcludeFilter = this.DefaultProjectExcludeFilter,
             AutomaticallyFillGapsInHierarchy = this.AutomaticallyFillGapsInHierarchy,
             IncludeExternalCode = this.IncludeExternalCode,
-            WarnIfFiltersActive = this.WarnIfFiltersActive,
             ShowOverviewOnImport = this.ShowOverviewOnImport,
             McpServerPort = this.McpServerPort
         };
