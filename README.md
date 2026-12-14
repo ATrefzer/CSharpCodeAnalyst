@@ -27,14 +27,12 @@ This desktop app helps you explore, understand, and manage large C# codebases, e
 - **Deep Code Analysis** – Analyze your entire Visual Studio solution to map out a complete, precise code graph of your dependencies.
 - **Circular Dependency Detection** – Instantly pinpoint component cycles and mutual dependencies that break your clean layering and architectural boundaries.
 - **Architectural Guardrails** – Define custom dependency rules and metric thresholds to actively validate and enforce a clean codebase.
+- **Code Exploration** – Explore your codebase via a **Code Graph**, **Feature Map**, or **Dependency Structure Matrix (DSM)**. Build focused, clutter-free graphs incrementally, inspect a class's dependency radius across the solution with the Feature Map, or use the DSM for a compact architectural overview.
 - **AI Refactoring Advisor** – Get intelligent refactoring suggestions to break complex cycles, powered by a Large Language Model (LLM).
-- **Incremental Graph Exploration** – Build the exact graph you need to understand a codebase or solve a task. Map out dependencies step by step on demand (e.g., "show all incoming relationships"), and easily filter out unrelated code elements to keep the graph free of visual clutter.
 - **Sandbox Code Refactoring** – Experiment with structural changes and simulate cycle-breaking strategies safely, without touching your actual source code.
 - **Dead Code Detection** – Find the types and members nothing references any more, with the cases that only look unused flagged instead of hidden.
 - **Multi-Format Exports** – Share your architecture by exporting diagrams to PlantUML, DGML, PNG, SVG, and more.
 - **Git History Hotspots** – Uncover hidden technical debt by running hotspot or change-coupling analyses directly on your Git repository history.
-- **Dependency Structure Matrix (DSM)** – View the whole system's dependencies in one compact grid.
-- **Feature Map** – Pick a class and see at a glance which parts of the codebase it touches, or what depends on it.
 
 ## Requirements
 
@@ -145,6 +143,29 @@ Additionally, in the Code Explorer:
 
 ---
 
+## Validate architectural rules
+
+Codebases tend to decay over time if no one monitors the boundaries. With **Architectural Rules**, you can define strict guardrails in a simple text file and automatically verify them in the UI or in your CI pipeline.
+
+For example, you can enforce clean layering or isolate specific components:
+
+```text
+// Prevent the UI layer from bypassing the business layer
+DENY MyApp.UI.** -> MyApp.Data.**
+
+// Ensure domain logic has zero outgoing dependencies
+ISOLATE MyApp.Domain.**
+```
+Click **Rules** in the ribbon to configure and test your rules interactively, or run them headless on **Windows, Linux, or macOS** using `CSharpCodeAnalyst.Cli` (with optional SARIF 2.1.0 output for GitHub code scanning) to catch architectural drift on every pull request.
+
+![](Documentation/Images/rule-configuration.png)
+
+- [Architectural Rules](Documentation/architectural-rules.md) – supported rule types, wildcards, and metric thresholds
+- [Command-line arguments](Documentation/command-line-arguments.md) – cross-platform `CSharpCodeAnalyst.Cli` runner & SARIF output
+- [GitHub Actions CI example](samples/ci-pipeline/README.md) – ready-to-use workflow sample
+
+---
+
 ## Explore your codebase
 
 C# Code Analyst gives you three ways to look at your code, depending on what you want to find out:
@@ -232,29 +253,6 @@ A lightweight, line-oriented format for both exporting and importing graphs (**F
 - **Build and analyze your own graphs:** Because almost every field is optional, you can easily write or generate a plain-text graph yourself — even for domains outside software development (such as process dependencies, or knowledge networks). Load it into the app to run cycle detection, DSM, metrics, or rule checks on it.
 
 See [plain-text-graph-format.md](Documentation/plain-text-graph-format.md) for the syntax and a minimal example.
-
----
-
-## Validate architectural rules
-
-Codebases tend to decay over time if no one monitors the boundaries. With **Architectural Rules**, you can define strict guardrails in a simple text file and automatically verify them in the UI or in your CI pipeline.
-
-For example, you can enforce clean layering or isolate specific components:
-
-```text
-// Prevent the UI layer from bypassing the business layer
-DENY MyApp.UI.** -> MyApp.Data.**
-
-// Ensure domain logic has zero outgoing dependencies
-ISOLATE MyApp.Domain.**
-```
-Click **Rules** in the ribbon to configure and test your rules interactively, or run them headless on **Windows, Linux, or macOS** using `CSharpCodeAnalyst.Cli` (with optional SARIF 2.1.0 output for GitHub code scanning) to catch architectural drift on every pull request.
-
-![](Documentation/Images/rule-configuration.png)
-
-- [Architectural Rules](Documentation/architectural-rules.md) – supported rule types, wildcards, and metric thresholds
-- [Command-line arguments](Documentation/command-line-arguments.md) – cross-platform `CSharpCodeAnalyst.Cli` runner & SARIF output
-- [GitHub Actions CI example](samples/ci-pipeline/README.md) – ready-to-use workflow sample
 
 ---
 
