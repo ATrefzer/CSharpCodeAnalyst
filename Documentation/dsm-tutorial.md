@@ -210,9 +210,26 @@ A practical cleanup rule follows: **prioritize by damage divided by weight.** A 
 
 ### 3.5 "Is this class in the wrong namespace?"
 
-Expand two neighbouring namespaces and scan along their diagonal blocks. If a class sits inside namespace A's block, has **no** entries within that block (neither in its row nor in its column), and several entries in namespace B's block, it probably lives in the wrong namespace.
+A class that belongs to a namespace usually has something to do with its neighbours there. Look for one that does not. In this example, `PriceFormatter` lives in `Orders`, next to `OrderService` and `Order`. The lines mark the two expanded namespaces, `x` marks a dependency (column uses row):
 
-In a Solution Explorer tree, misplaced classes sit quietly for years. In a DSM, an empty stretch inside the home block paired with a cluster outside it stands out immediately.
+```
+                              1  2 | 3  4  5
+  Reporting  1 ReportPrinter  .    |
+             2 Report         x  . |
+                             ------+---------
+  Orders     3 OrderService        | .
+             4 Order             x | x  .
+             5 PriceFormatter x  x |       .
+```
+
+Check `PriceFormatter` (number 5) in two steps:
+
+1. **Inside its own block:** start at the diagonal cell (5, 5) and stay within the `Orders` square. Look **left** along row 5 (columns 3 and 4): empty, so no neighbour uses it. Look **up** along column 5 (rows 3 and 4): empty, so it uses no neighbour.
+2. **Outside its own block:** keep looking left along row 5. Columns 1 and 2 have entries, and both users live in `Reporting`.
+
+So `PriceFormatter` has nothing to do with `Orders` and probably belongs in `Reporting`.
+
+Treat this as a hint, not a verdict. An interface or data type that a module deliberately offers to others can look exactly the same.
 
 ### 3.6 "Can I extract this module into its own project or package?"
 
