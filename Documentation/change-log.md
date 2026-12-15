@@ -1,5 +1,23 @@
 # What's New
 
+# Version v1.0.148
+
+## Code Explorer
+
+### Typed Incoming / Outgoing Submenus & Missing Edges
+- **Dynamic Incoming / Outgoing submenus:** Reorganized the node context menu into clear blocks with dynamic **Incoming** and **Outgoing** submenus showing *All direct (`N`)*, *All deep*, the relationship types actually present on the node (e.g. `Calls (k)`, `Creates (k)`, `Uses (k)`, `Handles (k)`), and semantic searches (*Find Incoming Calls*, *Follow Incoming Calls*, *Find Specializations*, *Find Abstractions*). Also enabled inheritance, specialization, and abstraction commands for `record` types.
+- **Unified edge-based counting (*Missing Edges*):** Renamed **Missing Neighbors** to **Missing Edges** (ribbon toggle KeyTip `ME`, legend, and project settings) and unified badge counts and context-menu counts onto a single edge-based definition `(source, target, type)` on the node itself:
+  - Badge counts now match *All direct (`N`)* and the sum of the per-type entries in the context menu.
+  - External code and `Handles` edges are counted consistently; display-only hide filters no longer affect counts.
+  - Direct operations (*All direct*, per-type filters, *Explore Neighbors*, and the `↓` / `↑` keyboard shortcuts) act strictly on the selected node itself, while semantic and deep searches keep property-accessor expansion.
+- **Less noise when hide filters are active:** Removed the obsolete hide-filter toast notification and its setting (active filters are shown in the status bar).
+
+### Mermaid Class Diagram Export
+- **Copy Mermaid class diagram:** Added a Mermaid export alongside PlantUML in the **Code Explorer → Export** menu. Copies raw Mermaid `classDiagram` syntax to the clipboard with hierarchical nested `namespace` blocks (requires **Mermaid >= 11.15.0**), collision-free identifiers with display labels, Mermaid tilde generics (`~T~`), inline stereotypes (`<<interface>>`, `<<struct>>`, `<<enumeration>>`, `<<record>>`, `<<delegate>>`), and the same UML arrow semantics as PlantUML (`--|>`, `..|>`, `-->`, `..>`).
+
+## Documentation
+- Rewrote the DSM tutorial (`Documentation/dsm-tutorial.md`) and restructured `README.md`.
+
 # Version v1.0.147
 
 ## Repository Cleanup
