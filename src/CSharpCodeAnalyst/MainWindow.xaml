@@ -534,11 +534,11 @@
                         -->
 
                         <RibbonToggleButton Grid.Row="1" Grid.Column="0" HorizontalAlignment="Left"
-                                            Label="{x:Static resources:Strings.MissingNeighbors_Label}"
+                                            Label="{x:Static resources:Strings.MissingEdges_Label}"
                                             SmallImageSource="/Resources/explore_neighbors_16.png"
-                                            IsChecked="{Binding GraphViewModel.ShowMissingNeighbors, Mode=TwoWay}" KeyTip="MN">
+                                            IsChecked="{Binding GraphViewModel.ShowMissingEdges, Mode=TwoWay}" KeyTip="ME">
                             <RibbonToggleButton.ToolTip>
-                                <ToolTip Content="{x:Static resources:Strings.MissingNeighbors_Tooltip}" />
+                                <ToolTip Content="{x:Static resources:Strings.MissingEdges_Tooltip}" />
                             </RibbonToggleButton.ToolTip>
                         </RibbonToggleButton>
 

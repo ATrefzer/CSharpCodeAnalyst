@@ -40,11 +40,11 @@ internal static class WebGraphBuilder
     }
 
     /// <summary>
-    ///     Computes the missing-neighbor counts for the currently visible nodes of <paramref name="graph" />
+    ///     Computes the missing-edge counts for the currently visible nodes of <paramref name="graph" />
     ///     against the full model held by <paramref name="explorer" />. Used when toggling badges on live
     ///     without triggering a full re-render / re-layout.
     /// </summary>
-    public static Dictionary<string, MissingNeighborCount> ComputeMissingNeighbors(
+    public static Dictionary<string, MissingEdgeCount> ComputeMissingEdges(
         CodeGraph.Graph.CodeGraph graph, Func<string, bool> isCollapsed, bool showFlat,
         GraphHideFilter hideFilter, ICodeGraphExplorer explorer)
     {
@@ -52,18 +52,14 @@ internal static class WebGraphBuilder
             ? graph.Nodes.Values.Where(e => !hideFilter.ShouldHideElement(e)).Select(e => e.Id).ToHashSet()
             : ComputeVisibleSet(graph, isCollapsed, hideFilter);
 
-        return CountMissingForVisible(graph, visibleIds, hideFilter, explorer);
+        return CountMissingForVisible(graph, visibleIds, explorer);
     }
 
-    private static Dictionary<string, MissingNeighborCount> CountMissingForVisible(
-        CodeGraph.Graph.CodeGraph graph, IEnumerable<string> visibleIds, GraphHideFilter hideFilter,
-        ICodeGraphExplorer explorer)
+    private static Dictionary<string, MissingEdgeCount> CountMissingForVisible(
+        CodeGraph.Graph.CodeGraph graph, IEnumerable<string> visibleIds, ICodeGraphExplorer explorer)
     {
-        return explorer.CountMissingNeighbors(
-            graph,
-            visibleIds,
-            element => !hideFilter.ShouldHideElement(element),
-            relationship => !hideFilter.ShouldHideRelationship(relationship));
+        // The hide filter only controls what is drawn; edges that exist count as missing either way.
+        return explorer.CountMissingEdges(graph, visibleIds);
     }
 
     /// <summary>
@@ -84,12 +80,12 @@ internal static class WebGraphBuilder
             .ToList();
 
         var missingNeighbors = explorer is not null
-            ? CountMissingForVisible(graph, visibleElements.Select(e => e.Id), hideFilter, explorer)
+            ? CountMissingForVisible(graph, visibleElements.Select(e => e.Id), explorer)
             : null;
 
         foreach (var element in visibleElements)
         {
-            var counts = default(MissingNeighborCount);
+            var counts = default(MissingEdgeCount);
             missingNeighbors?.TryGetValue(element.Id, out counts);
 
             dto.Nodes.Add(new WebNodeDto
@@ -197,7 +193,7 @@ internal static class WebGraphBuilder
         //    and prune hidden subtrees.
         var visible = ComputeVisibleSet(graph, isCollapsed, hideFilter);
         var missingNeighbors = explorer is not null
-            ? CountMissingForVisible(graph, visible, hideFilter, explorer)
+            ? CountMissingForVisible(graph, visible, explorer)
             : null;
 
         var dto = new WebGraphDto();
@@ -211,7 +207,7 @@ internal static class WebGraphBuilder
                 ? element.Parent.Id
                 : null;
 
-            var counts = default(MissingNeighborCount);
+            var counts = default(MissingEdgeCount);
             missingNeighbors?.TryGetValue(element.Id, out counts);
 
             dto.Nodes.Add(new WebNodeDto

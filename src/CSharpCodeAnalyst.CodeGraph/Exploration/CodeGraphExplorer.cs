@@ -23,145 +23,81 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         _incomingByTarget = null;
     }
 
-    public Dictionary<string, MissingNeighborCount> CountMissingNeighbors(
+    /// <summary>
+    ///     For each node in <paramref name="targetNodeIds" /> counts the relationships of the full graph
+    ///     (incoming and outgoing separately) that are not yet on <paramref name="canvasGraph" />.
+    ///     The unit is the edge, identified by (source, target, type). This is the same count the
+    ///     Incoming / Outgoing context menu shows, see <see cref="SummarizeIncomingRelationships" />.
+    ///     Only the node itself is looked at (property accessors are separate nodes). External code is
+    ///     treated like any other. Entries where both counts are zero are omitted.
+    /// </summary>
+    public Dictionary<string, MissingEdgeCount> CountMissingEdges(
         Graph.CodeGraph canvasGraph,
-        IEnumerable<string> targetNodeIds,
-        Func<CodeElement, bool>? isElementVisible = null,
-        Func<Relationship, bool>? isRelationshipVisible = null)
+        IEnumerable<string> targetNodeIds)
     {
         ArgumentNullException.ThrowIfNull(canvasGraph);
         ArgumentNullException.ThrowIfNull(targetNodeIds);
 
-        var result = new Dictionary<string, MissingNeighborCount>();
+        var result = new Dictionary<string, MissingEdgeCount>();
         if (_codeGraph is null)
         {
             return result;
         }
 
-        Dictionary<string, List<Relationship>>? incomingIndex = null;
-        var missingIn = new HashSet<string>();
-        var missingOut = new HashSet<string>();
-
         foreach (var id in targetNodeIds)
         {
-            if (!_codeGraph.Nodes.TryGetValue(id, out var element) || !SupportsMissingNeighborIndicator(element))
+            if (!_codeGraph.Nodes.ContainsKey(id))
             {
                 continue;
             }
 
-            incomingIndex ??= EnsureIncomingIndex();
-            missingIn.Clear();
-            missingOut.Clear();
-
-            foreach (var rel in element.Relationships)
+            var missingIn = GetExplorableRelationships(id, incoming: true).Count(r => !IsOnCanvas(canvasGraph, r));
+            var missingOut = GetExplorableRelationships(id, incoming: false).Count(r => !IsOnCanvas(canvasGraph, r));
+            if (missingIn > 0 || missingOut > 0)
             {
-                if (!IsCountedDependency(rel, isRelationshipVisible))
-                {
-                    continue;
-                }
-
-                if (missingOut.Contains(rel.TargetId) || !IsEligibleNeighbor(rel.TargetId, id, isElementVisible))
-                {
-                    continue;
-                }
-
-                if (!HasVisibleCanvasConnection(canvasGraph, id, rel.TargetId, isRelationshipVisible))
-                {
-                    missingOut.Add(rel.TargetId);
-                }
-            }
-
-            if (incomingIndex.TryGetValue(id, out var incoming))
-            {
-                foreach (var rel in incoming)
-                {
-                    if (!IsCountedDependency(rel, isRelationshipVisible))
-                    {
-                        continue;
-                    }
-
-                    if (missingIn.Contains(rel.SourceId) || !IsEligibleNeighbor(rel.SourceId, id, isElementVisible))
-                    {
-                        continue;
-                    }
-
-                    if (!HasVisibleCanvasConnection(canvasGraph, rel.SourceId, id, isRelationshipVisible))
-                    {
-                        missingIn.Add(rel.SourceId);
-                    }
-                }
-            }
-
-            if (missingIn.Count > 0 || missingOut.Count > 0)
-            {
-                result[id] = new MissingNeighborCount(missingIn.Count, missingOut.Count);
+                result[id] = new MissingEdgeCount(missingIn, missingOut);
             }
         }
 
         return result;
     }
 
-    private static bool SupportsMissingNeighborIndicator(CodeElement element)
+    /// <summary>
+    ///     The single definition of "what can be explored from a node": the node's own direct
+    ///     relationships in one direction, without hierarchy / bundle edges and self loops, whose other
+    ///     end exists in the full graph. Hide filters are deliberately not applied: they only affect
+    ///     drawing, the edges exist and can be added.
+    /// </summary>
+    private IEnumerable<Relationship> GetExplorableRelationships(string id, bool incoming)
     {
-        if (element.IsExternal)
+        if (_codeGraph is null || !_codeGraph.Nodes.TryGetValue(id, out var element))
         {
-            return false;
+            yield break;
         }
 
-        // Exclude coarse containers (Assembly, Namespace) and untyped fallback elements.
-        return element.ElementType is not (CodeElementType.Assembly or CodeElementType.Namespace or CodeElementType.Other);
-    }
-
-    private static bool IsCountedDependency(Relationship relationship, Func<Relationship, bool>? isRelationshipVisible)
-    {
-        return relationship.Type.IsDependency() &&
-               (isRelationshipVisible is null || isRelationshipVisible(relationship));
-    }
-
-    private bool IsEligibleNeighbor(
-        string neighborId,
-        string selfId,
-        Func<CodeElement, bool>? isElementVisible)
-    {
-        if (neighborId == selfId)
+        IEnumerable<Relationship> relationships = incoming ? GetIncomingRelationships(id) : element.Relationships;
+        foreach (var rel in relationships)
         {
-            return false;
-        }
-
-        if (_codeGraph is null || !_codeGraph.Nodes.TryGetValue(neighborId, out var neighbor))
-        {
-            return false;
-        }
-
-        if (neighbor.IsExternal)
-        {
-            return false;
-        }
-
-        return isElementVisible is null || isElementVisible(neighbor);
-    }
-
-    private static bool HasVisibleCanvasConnection(
-        Graph.CodeGraph canvasGraph,
-        string sourceId,
-        string targetId,
-        Func<Relationship, bool>? isRelationshipVisible)
-    {
-        if (!canvasGraph.Nodes.ContainsKey(targetId) ||
-            !canvasGraph.Nodes.TryGetValue(sourceId, out var canvasSource))
-        {
-            return false;
-        }
-
-        foreach (var rel in canvasSource.Relationships)
-        {
-            if (rel.TargetId == targetId && IsCountedDependency(rel, isRelationshipVisible))
+            if (!rel.Type.IsExplorable() || rel.SourceId == rel.TargetId)
             {
-                return true;
+                continue;
+            }
+
+            var neighborId = incoming ? rel.SourceId : rel.TargetId;
+            if (_codeGraph.Nodes.ContainsKey(neighborId))
+            {
+                yield return rel;
             }
         }
+    }
 
-        return false;
+    // Relationship equality is (source, target, type), so this asks for exactly that edge.
+    private static bool IsOnCanvas(Graph.CodeGraph canvasGraph, Relationship relationship)
+    {
+        // Both ends must be on the canvas; guards against inconsistent (e.g. deserialized) graphs.
+        return canvasGraph.Nodes.ContainsKey(relationship.TargetId) &&
+               canvasGraph.Nodes.TryGetValue(relationship.SourceId, out var canvasSource) &&
+               canvasSource.Relationships.Contains(relationship);
     }
 
     private Dictionary<string, List<Relationship>> EnsureIncomingIndex()
@@ -1088,144 +1024,31 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         return new SearchResult(sources, relationships);
     }
 
-    public DirectionalRelationshipSummary SummarizeIncomingRelationships(
-        Graph.CodeGraph canvasGraph,
-        string id,
-        Func<CodeElement, bool>? isElementVisible = null,
-        Func<Relationship, bool>? isRelationshipVisible = null)
+    public DirectionalRelationshipSummary SummarizeIncomingRelationships(Graph.CodeGraph canvasGraph, string id)
     {
-        return SummarizeDirectionalRelationships(canvasGraph, id, incoming: true, isElementVisible, isRelationshipVisible);
+        return SummarizeDirectionalRelationships(canvasGraph, id, incoming: true);
     }
 
-    public DirectionalRelationshipSummary SummarizeOutgoingRelationships(
-        Graph.CodeGraph canvasGraph,
-        string id,
-        Func<CodeElement, bool>? isElementVisible = null,
-        Func<Relationship, bool>? isRelationshipVisible = null)
+    public DirectionalRelationshipSummary SummarizeOutgoingRelationships(Graph.CodeGraph canvasGraph, string id)
     {
-        return SummarizeDirectionalRelationships(canvasGraph, id, incoming: false, isElementVisible, isRelationshipVisible);
+        return SummarizeDirectionalRelationships(canvasGraph, id, incoming: false);
     }
 
     private DirectionalRelationshipSummary SummarizeDirectionalRelationships(
         Graph.CodeGraph canvasGraph,
         string id,
-        bool incoming,
-        Func<CodeElement, bool>? isElementVisible,
-        Func<Relationship, bool>? isRelationshipVisible)
+        bool incoming)
     {
         ArgumentNullException.ThrowIfNull(canvasGraph);
         ArgumentNullException.ThrowIfNull(id);
 
-        if (_codeGraph is null || !_codeGraph.Nodes.ContainsKey(id))
-        {
-            return new DirectionalRelationshipSummary(0, 0, []);
-        }
-
-        var selfIds = GetWithPropertyAccessors(id).ToHashSet();
-        var allTotal = new HashSet<string>();
-        var allMissing = new HashSet<string>();
-        var totalByType = new Dictionary<RelationshipType, HashSet<string>>();
-        var missingByType = new Dictionary<RelationshipType, HashSet<string>>();
-
-        foreach (var selfId in selfIds)
-        {
-            IEnumerable<Relationship> relationships;
-            if (incoming)
-            {
-                relationships = GetIncomingRelationships(selfId);
-            }
-            else if (_codeGraph.Nodes.TryGetValue(selfId, out var selfNode))
-            {
-                relationships = selfNode.Relationships;
-            }
-            else
-            {
-                continue;
-            }
-
-            foreach (var rel in relationships)
-            {
-                if (rel.Type is RelationshipType.Containment or RelationshipType.Bundled)
-                {
-                    continue;
-                }
-
-                if (isRelationshipVisible is not null && !isRelationshipVisible(rel))
-                {
-                    continue;
-                }
-
-                var neighborId = incoming ? rel.SourceId : rel.TargetId;
-                if (selfIds.Contains(neighborId))
-                {
-                    continue;
-                }
-
-                if (!_codeGraph.Nodes.TryGetValue(neighborId, out var neighbor))
-                {
-                    continue;
-                }
-
-                if (isElementVisible is not null && !isElementVisible(neighbor))
-                {
-                    continue;
-                }
-
-                allTotal.Add(neighborId);
-                if (!totalByType.TryGetValue(rel.Type, out var typeTotal))
-                {
-                    typeTotal = [];
-                    totalByType[rel.Type] = typeTotal;
-                }
-
-                typeTotal.Add(neighborId);
-
-                if (!HasCanvasRelationshipOfType(canvasGraph, rel.SourceId, rel.TargetId, rel.Type))
-                {
-                    allMissing.Add(neighborId);
-                    if (!missingByType.TryGetValue(rel.Type, out var typeMissing))
-                    {
-                        typeMissing = [];
-                        missingByType[rel.Type] = typeMissing;
-                    }
-
-                    typeMissing.Add(neighborId);
-                }
-            }
-        }
-
-        var byType = totalByType
-            .OrderBy(kv => (int)kv.Key)
-            .Select(kv => new RelationshipTypeCount(
-                kv.Key,
-                kv.Value.Count,
-                missingByType.TryGetValue(kv.Key, out var missing) ? missing.Count : 0))
+        var byType = GetExplorableRelationships(id, incoming)
+            .GroupBy(r => r.Type)
+            .OrderBy(g => (int)g.Key)
+            .Select(g => new RelationshipTypeCount(g.Key, g.Count(), g.Count(r => !IsOnCanvas(canvasGraph, r))))
             .ToList();
 
-        return new DirectionalRelationshipSummary(allTotal.Count, allMissing.Count, byType);
-    }
-
-    private static bool HasCanvasRelationshipOfType(
-        Graph.CodeGraph canvasGraph,
-        string sourceId,
-        string targetId,
-        RelationshipType type)
-    {
-        if (!canvasGraph.Nodes.ContainsKey(targetId) ||
-            !canvasGraph.Nodes.TryGetValue(sourceId, out var canvasSource))
-        {
-            return false;
-        }
-
-        foreach (var rel in canvasSource.Relationships)
-        {
-            if (rel.TargetId == targetId && rel.Type == type)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return new DirectionalRelationshipSummary(byType.Sum(t => t.Total), byType.Sum(t => t.Missing), byType);
     }
 
     public IReadOnlyList<string> GetWithPropertyAccessors(string id)
@@ -1516,16 +1339,16 @@ public class CodeGraphExplorer : ICodeGraphExplorer
     }
 }
 
-public readonly record struct MissingNeighborCount(int Incoming, int Outgoing);
+public readonly record struct MissingEdgeCount(int Incoming, int Outgoing);
 
 public readonly record struct RelationshipTypeCount(
     RelationshipType Type,
-    int TotalNeighbors,
-    int MissingNeighbors);
+    int Total,
+    int Missing);
 
 public sealed record DirectionalRelationshipSummary(
-    int TotalNeighbors,
-    int MissingNeighbors,
+    int Total,
+    int Missing,
     IReadOnlyList<RelationshipTypeCount> ByType);
 
 public sealed class SearchResult

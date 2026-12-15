@@ -9,7 +9,7 @@ public class ProjectSettings
 {
     public bool ShowFlatGraph { get; set; }
     public bool ShowDataFlow { get; set; }
-    public bool ShowMissingNeighbors { get; set; }
+    public bool ShowMissingEdges { get; set; }
 
     /// <summary>
     ///     Serialized exclusion filter expression for this project

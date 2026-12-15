@@ -3724,38 +3724,38 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Missing Neighbors (optional badges).
+        ///   Looks up a localized string similar to Missing Edges (optional badges).
         /// </summary>
-        public static string Legend_MissingNeighbors_Header {
+        public static string Legend_MissingEdges_Header {
             get {
-                return ResourceManager.GetString("Legend_MissingNeighbors_Header", resourceCulture);
+                return ResourceManager.GetString("Legend_MissingEdges_Header", resourceCulture);
             }
         }
         
         /// <summary>
         ///   Looks up a localized string similar to Incoming dependencies not yet on the canvas (top-left).
         /// </summary>
-        public static string Legend_MissingNeighbors_Incoming {
+        public static string Legend_MissingEdges_Incoming {
             get {
-                return ResourceManager.GetString("Legend_MissingNeighbors_Incoming", resourceCulture);
+                return ResourceManager.GetString("Legend_MissingEdges_Incoming", resourceCulture);
             }
         }
         
         /// <summary>
         ///   Looks up a localized string similar to Direct internal dependencies only (excludes external code, Handles, assemblies and namespaces; respects hide filters)..
         /// </summary>
-        public static string Legend_MissingNeighbors_Note {
+        public static string Legend_MissingEdges_Note {
             get {
-                return ResourceManager.GetString("Legend_MissingNeighbors_Note", resourceCulture);
+                return ResourceManager.GetString("Legend_MissingEdges_Note", resourceCulture);
             }
         }
         
         /// <summary>
         ///   Looks up a localized string similar to Outgoing dependencies not yet on the canvas (top-right).
         /// </summary>
-        public static string Legend_MissingNeighbors_Outgoing {
+        public static string Legend_MissingEdges_Outgoing {
             get {
-                return ResourceManager.GetString("Legend_MissingNeighbors_Outgoing", resourceCulture);
+                return ResourceManager.GetString("Legend_MissingEdges_Outgoing", resourceCulture);
             }
         }
         
@@ -3991,20 +3991,20 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Missing Neighbors.
+        ///   Looks up a localized string similar to Missing Edges.
         /// </summary>
-        public static string MissingNeighbors_Label {
+        public static string MissingEdges_Label {
             get {
-                return ResourceManager.GetString("MissingNeighbors_Label", resourceCulture);
+                return ResourceManager.GetString("MissingEdges_Label", resourceCulture);
             }
         }
         
         /// <summary>
         ///   Looks up a localized string similar to Shows badges on types and members indicating incoming (left) and outgoing (right) dependencies not yet on the canvas.
         /// </summary>
-        public static string MissingNeighbors_Tooltip {
+        public static string MissingEdges_Tooltip {
             get {
-                return ResourceManager.GetString("MissingNeighbors_Tooltip", resourceCulture);
+                return ResourceManager.GetString("MissingEdges_Tooltip", resourceCulture);
             }
         }
         

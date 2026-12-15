@@ -1494,23 +1494,23 @@ Do you want to overwrite it?</value>
   <data name="StatusBar_McpStopped" xml:space="preserve">
     <value>MCP: Off</value>
   </data>
-  <data name="MissingNeighbors_Label" xml:space="preserve">
-    <value>Missing Neighbors</value>
+  <data name="MissingEdges_Label" xml:space="preserve">
+    <value>Missing Edges</value>
   </data>
-  <data name="MissingNeighbors_Tooltip" xml:space="preserve">
-    <value>Shows badges on types and members indicating incoming (left) and outgoing (right) dependencies not yet on the canvas</value>
+  <data name="MissingEdges_Tooltip" xml:space="preserve">
+    <value>Shows badges on types and members indicating incoming (left) and outgoing (right) relationships not yet on the canvas</value>
   </data>
-  <data name="Legend_MissingNeighbors_Header" xml:space="preserve">
-    <value>Missing Neighbors (optional badges)</value>
+  <data name="Legend_MissingEdges_Header" xml:space="preserve">
+    <value>Missing Edges (optional badges)</value>
   </data>
-  <data name="Legend_MissingNeighbors_Incoming" xml:space="preserve">
-    <value>Incoming dependencies not yet on the canvas (top-left)</value>
+  <data name="Legend_MissingEdges_Incoming" xml:space="preserve">
+    <value>Incoming relationships not yet on the canvas (top-left)</value>
   </data>
-  <data name="Legend_MissingNeighbors_Outgoing" xml:space="preserve">
-    <value>Outgoing dependencies not yet on the canvas (top-right)</value>
+  <data name="Legend_MissingEdges_Outgoing" xml:space="preserve">
+    <value>Outgoing relationships not yet on the canvas (top-right)</value>
   </data>
-  <data name="Legend_MissingNeighbors_Note" xml:space="preserve">
-    <value>Direct internal dependencies only (excludes external code, Handles, assemblies and namespaces; respects hide filters).</value>
+  <data name="Legend_MissingEdges_Note" xml:space="preserve">
+    <value>Counts direct edges of the node itself that are not yet on the canvas, including external code and Handles. Hide filters do not change the count.</value>
   </data>
   <data name="Analyzer_ArchitecturalRules_Label" xml:space="preserve">
     <value>Architectural rules</value>

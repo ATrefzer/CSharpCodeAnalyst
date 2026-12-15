@@ -20,4 +20,21 @@ public static class RelationshipTypeExtensions
         return type is not (RelationshipType.Containment or RelationshipType.Bundled
             or RelationshipType.Handles);
     }
+
+    /// <summary>
+    ///     Relationship types a user can add to the canvas while exploring a node (context menu
+    ///     Incoming / Outgoing, missing-edge badges). Unlike <see cref="IsDependency" /> this includes
+    ///     <see cref="RelationshipType.Handles" />: it is a real edge in the model that the menu offers.
+    ///     Containment is the hierarchy and Bundled is a UI artifact; neither is explorable.
+    /// </summary>
+    public static bool IsExplorable(this RelationshipType type)
+    {
+        return type is not (RelationshipType.Containment or RelationshipType.Bundled);
+    }
+
+    /// <summary>
+    ///     All types for which <see cref="IsExplorable" /> is true.
+    /// </summary>
+    public static readonly IReadOnlySet<RelationshipType> ExplorableTypes =
+        Enum.GetValues<RelationshipType>().Where(t => t.IsExplorable()).ToHashSet();
 }

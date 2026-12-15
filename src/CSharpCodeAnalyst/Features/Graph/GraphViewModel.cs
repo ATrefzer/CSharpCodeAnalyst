@@ -253,7 +253,7 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         }
     }
 
-    public bool ShowMissingNeighbors
+    public bool ShowMissingEdges
     {
         get;
         set
@@ -264,8 +264,8 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
             }
 
             field = value;
-            _state.SetShowMissingNeighbors(value);
-            OnPropertyChanged(nameof(ShowMissingNeighbors));
+            _state.SetShowMissingEdges(value);
+            OnPropertyChanged(nameof(ShowMissingEdges));
         }
     }
 
@@ -788,19 +788,14 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
 
     private IReadOnlyList<ICodeElementContextCommand> BuildIncomingMenuCommands(CodeElement element)
     {
-        var hideFilter = _state.HideFilter;
-        var summary = _explorer.SummarizeIncomingRelationships(
-            _state.CodeGraph,
-            element.Id,
-            e => !hideFilter.ShouldHideElement(e),
-            r => !hideFilter.ShouldHideRelationship(r));
+        var summary = _explorer.SummarizeIncomingRelationships(_state.CodeGraph, element.Id);
 
         var items = new List<ICodeElementContextCommand>
         {
             new CodeElementContextCommand(
-                $"{Strings.AllDirectRelationships} ({summary.MissingNeighbors})",
+                $"{Strings.AllDirectRelationships} ({summary.Missing})",
                 FindAllIncomingRelationships,
-                canEnable: _ => summary.MissingNeighbors > 0,
+                canEnable: _ => summary.Missing > 0,
                 inputGestureText: "↓"),
             new CodeElementContextCommand(
                 Strings.AllDeepRelationships,
@@ -814,7 +809,7 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
             foreach (var entry in summary.ByType)
             {
                 var relType = entry.Type;
-                var missing = entry.MissingNeighbors;
+                var missing = entry.Missing;
                 items.Add(new CodeElementContextCommand(
                     $"{relType} ({missing})",
                     e => FindIncomingRelationshipsByType(e, relType),
@@ -862,19 +857,14 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
 
     private IReadOnlyList<ICodeElementContextCommand> BuildOutgoingMenuCommands(CodeElement element)
     {
-        var hideFilter = _state.HideFilter;
-        var summary = _explorer.SummarizeOutgoingRelationships(
-            _state.CodeGraph,
-            element.Id,
-            e => !hideFilter.ShouldHideElement(e),
-            r => !hideFilter.ShouldHideRelationship(r));
+        var summary = _explorer.SummarizeOutgoingRelationships(_state.CodeGraph, element.Id);
 
         var items = new List<ICodeElementContextCommand>
         {
             new CodeElementContextCommand(
-                $"{Strings.AllDirectRelationships} ({summary.MissingNeighbors})",
+                $"{Strings.AllDirectRelationships} ({summary.Missing})",
                 FindAllOutgoingRelationships,
-                canEnable: _ => summary.MissingNeighbors > 0,
+                canEnable: _ => summary.Missing > 0,
                 inputGestureText: "↑"),
             new CodeElementContextCommand(
                 Strings.AllDeepRelationships,
@@ -888,7 +878,7 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
             foreach (var entry in summary.ByType)
             {
                 var relType = entry.Type;
-                var missing = entry.MissingNeighbors;
+                var missing = entry.Missing;
                 items.Add(new CodeElementContextCommand(
                     $"{relType} ({missing})",
                     e => FindOutgoingRelationshipsByType(e, relType),
@@ -911,7 +901,7 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
     private void FindIncomingRelationshipsByType(CodeElement element, RelationshipType type)
     {
         var allowed = new HashSet<RelationshipType> { type };
-        var result = _explorer.ExploreWithAccessors(element.Id, id => _explorer.FindIncomingRelationships(id, allowed));
+        var result = _explorer.FindIncomingRelationships(element.Id, allowed);
         if (result.Relationships.Count == 0)
         {
             return;
@@ -923,7 +913,7 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
     private void FindOutgoingRelationshipsByType(CodeElement element, RelationshipType type)
     {
         var allowed = new HashSet<RelationshipType> { type };
-        var result = _explorer.ExploreWithAccessors(element.Id, id => _explorer.FindOutgoingRelationships(id, allowed));
+        var result = _explorer.FindOutgoingRelationships(element.Id, allowed);
         if (result.Relationships.Count == 0)
         {
             return;
@@ -932,9 +922,10 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         AddToGraph(result.Elements, result.Relationships, focusId: element.Id);
     }
 
+    // "All direct" acts on the clicked node only, with the same relationship types the menu counts.
     private void FindAllOutgoingRelationships(CodeElement element)
     {
-        var result = _explorer.ExploreWithAccessors(element.Id, _explorer.FindOutgoingRelationships);
+        var result = _explorer.FindOutgoingRelationships(element.Id, RelationshipTypeExtensions.ExplorableTypes);
         AddToGraph(result.Elements, result.Relationships, focusId: element.Id);
     }
 
@@ -942,12 +933,12 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
     ///     Adds the direct neighbors (both incoming and outgoing relationships) of the element in a
     ///     single step and collapsed. Only newly added elements are collapsed - neighbors already on
     ///     the canvas keep their state (see <see cref="GraphViewState.AddToGraph" />). When invoked on
-    ///     a property, its accessors are pulled in via <see cref="ICodeGraphExplorer.ExploreWithAccessors" />.
+    ///     a property, only the property itself is explored (same scope as "All direct" in the menu).
     /// </summary>
     private void ExploreNeighbors(CodeElement element)
     {
-        var incoming = _explorer.ExploreWithAccessors(element.Id, _explorer.FindIncomingRelationships);
-        var outgoing = _explorer.ExploreWithAccessors(element.Id, _explorer.FindOutgoingRelationships);
+        var incoming = _explorer.FindIncomingRelationships(element.Id, RelationshipTypeExtensions.ExplorableTypes);
+        var outgoing = _explorer.FindOutgoingRelationships(element.Id, RelationshipTypeExtensions.ExplorableTypes);
 
         var elements = incoming.Elements.Union(outgoing.Elements);
         var relationships = incoming.Relationships.Union(outgoing.Relationships);
@@ -957,7 +948,7 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
 
     private void FindAllIncomingRelationships(CodeElement element)
     {
-        var result = _explorer.ExploreWithAccessors(element.Id, _explorer.FindIncomingRelationships);
+        var result = _explorer.FindIncomingRelationships(element.Id, RelationshipTypeExtensions.ExplorableTypes);
         AddToGraph(result.Elements, result.Relationships, focusId: element.Id);
     }
 
@@ -1107,8 +1098,9 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
     /// <summary>
     ///     Expands every selected element by following relationships in the requested
     ///     direction (the keyboard shortcuts in the web graph). All selected elements are
-    ///     processed together so the whole expansion is a single undo step; properties also
-    ///     pull in their accessors via <see cref="ICodeGraphExplorer.ExploreWithAccessors" />.
+    ///     processed together so the whole expansion is a single undo step; deep directions
+    ///     also include property accessors via <see cref="ICodeGraphExplorer.ExploreWithAccessors" />,
+    ///     while direct directions act on each selected node itself.
     /// </summary>
     internal void HandleExploreSelectedRequest(ExploreSelectedRequest request)
     {
@@ -1118,10 +1110,12 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
             return;
         }
 
+        // The direct directions (arrow keys) behave exactly like "All direct" in the context menu:
+        // the node itself only, same relationship types as the menu counts.
         Func<string, SearchResult> explore = request.Direction switch
         {
-            ExploreDirection.OutgoingRelationships => _explorer.FindOutgoingRelationships,
-            ExploreDirection.IncomingRelationships => _explorer.FindIncomingRelationships,
+            ExploreDirection.OutgoingRelationships => id => _explorer.FindOutgoingRelationships(id, RelationshipTypeExtensions.ExplorableTypes),
+            ExploreDirection.IncomingRelationships => id => _explorer.FindIncomingRelationships(id, RelationshipTypeExtensions.ExplorableTypes),
             ExploreDirection.OutgoingRelationshipsDeep => _explorer.FindOutgoingRelationshipsDeep,
             ExploreDirection.IncomingRelationshipsDeep => _explorer.FindIncomingRelationshipsDeep,
             _ => _ => new SearchResult([], [])
@@ -1131,7 +1125,8 @@ internal sealed class GraphViewModel : INotifyPropertyChanged
         var relationships = new HashSet<Relationship>();
         foreach (var id in selectedIds)
         {
-            var result = _explorer.ExploreWithAccessors(id, explore);
+            var isDirect = request.Direction is ExploreDirection.OutgoingRelationships or ExploreDirection.IncomingRelationships;
+            var result = isDirect ? explore(id) : _explorer.ExploreWithAccessors(id, explore);
             elements.UnionWith(result.Elements);
             relationships.UnionWith(result.Relationships);
         }

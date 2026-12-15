@@ -109,7 +109,7 @@ public partial class WebGraphControl : UserControl
         _state.DecorationsChanged += OnDecorationsChanged;
 
         // Missing-neighbor badges toggle live without a re-layout.
-        _state.MissingNeighborsVisibilityChanged += OnMissingNeighborsVisibilityChanged;
+        _state.MissingEdgesVisibilityChanged += OnMissingEdgesVisibilityChanged;
 
         // The ribbon's Layout split button drives render-only operations. The model is
         // unchanged, so these come over the bus rather than through GraphViewState.Changed.
@@ -299,16 +299,16 @@ public partial class WebGraphControl : UserControl
         _ = WebView.CoreWebView2?.ExecuteScriptAsync($"setDecorations({payload});");
     }
 
-    private void OnMissingNeighborsVisibilityChanged(bool show)
+    private void OnMissingEdgesVisibilityChanged(bool show)
     {
-        Dispatcher.Invoke(() => PushMissingNeighbors(show));
+        Dispatcher.Invoke(() => PushMissingEdges(show));
     }
 
     /// <summary>
     ///     Toggles missing-neighbor badges on the existing nodes without triggering a re-layout.
     ///     When disabled, sends an empty map directly without touching the reverse index.
     /// </summary>
-    private void PushMissingNeighbors(bool show)
+    private void PushMissingEdges(bool show)
     {
         if (!_isWebReady || _state is null)
         {
@@ -317,15 +317,15 @@ public partial class WebGraphControl : UserControl
 
         if (!show || _explorer is null)
         {
-            _ = WebView.CoreWebView2?.ExecuteScriptAsync("setMissingNeighbors({});");
+            _ = WebView.CoreWebView2?.ExecuteScriptAsync("setMissingEdges({});");
             return;
         }
 
-        var counts = WebGraphBuilder.ComputeMissingNeighbors(
+        var counts = WebGraphBuilder.ComputeMissingEdges(
             _state.CodeGraph, _state.IsCollapsed, _state.ShowFlat, _state.HideFilter, _explorer);
         var payload = JsonSerializer.Serialize(
             counts.ToDictionary(kv => kv.Key, kv => new { incoming = kv.Value.Incoming, outgoing = kv.Value.Outgoing }));
-        _ = WebView.CoreWebView2?.ExecuteScriptAsync($"setMissingNeighbors({payload});");
+        _ = WebView.CoreWebView2?.ExecuteScriptAsync($"setMissingEdges({payload});");
     }
 
     /// <summary>
@@ -799,7 +799,7 @@ public partial class WebGraphControl : UserControl
         var data = WebGraphBuilder.Build(
             _state.CodeGraph, _state.IsCollapsed, _state.ShowFlat, _state.ShowInformationFlow,
             _state.HideFilter, _state.PresentationState,
-            _state.ShowMissingNeighbors ? _explorer : null);
+            _state.ShowMissingEdges ? _explorer : null);
 
         // Large-graph guard (restored from the old MSAGL GraphViewer): if too many nodes
         // would be drawn, ask first. On "No" we draw nothing and leave the model untouched,

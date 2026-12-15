@@ -894,7 +894,7 @@ window.setDecorations = function (dec) {
 
 // Update missing-neighbor badges on the EXISTING elements (no re-layout). Passing an
 // empty object clears all badges when the user toggles the option off.
-window.setMissingNeighbors = function (counts) {
+window.setMissingEdges = function (counts) {
     const map = counts || {};
     cy.batch(() => {
         cy.nodes().forEach(n => {

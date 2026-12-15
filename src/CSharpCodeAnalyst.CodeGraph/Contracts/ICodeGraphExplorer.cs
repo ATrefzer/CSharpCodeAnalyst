@@ -83,28 +83,17 @@ public interface ICodeGraphExplorer
     SearchResult FindIncomingRelationships(string id, IReadOnlySet<RelationshipType> allowedTypes);
 
     /// <summary>
-    ///     Summarizes direct incoming relationships of <paramref name="id" /> (including its
-    ///     <see cref="CodeElementType.PropertyAccessor" /> children when <paramref name="id" /> is a property)
-    ///     grouped by <see cref="RelationshipType" />, counting both total distinct neighbors and distinct
-    ///     neighbors still missing that relationship on <paramref name="canvasGraph" />.
+    ///     Direct incoming relationships of <paramref name="id" /> (the node itself, not its accessors),
+    ///     grouped by <see cref="RelationshipType" />: how many exist in the full graph and how many of
+    ///     them (source, target, type) are not yet on <paramref name="canvasGraph" />.
+    ///     Hide filters are not applied; they only affect drawing.
     /// </summary>
-    DirectionalRelationshipSummary SummarizeIncomingRelationships(
-        Graph.CodeGraph canvasGraph,
-        string id,
-        Func<CodeElement, bool>? isElementVisible = null,
-        Func<Relationship, bool>? isRelationshipVisible = null);
+    DirectionalRelationshipSummary SummarizeIncomingRelationships(Graph.CodeGraph canvasGraph, string id);
 
     /// <summary>
-    ///     Summarizes direct outgoing relationships of <paramref name="id" /> (including its
-    ///     <see cref="CodeElementType.PropertyAccessor" /> children when <paramref name="id" /> is a property)
-    ///     grouped by <see cref="RelationshipType" />, counting both total distinct neighbors and distinct
-    ///     neighbors still missing that relationship on <paramref name="canvasGraph" />.
+    ///     Outgoing counterpart of <see cref="SummarizeIncomingRelationships" />.
     /// </summary>
-    DirectionalRelationshipSummary SummarizeOutgoingRelationships(
-        Graph.CodeGraph canvasGraph,
-        string id,
-        Func<CodeElement, bool>? isElementVisible = null,
-        Func<Relationship, bool>? isRelationshipVisible = null);
+    DirectionalRelationshipSummary SummarizeOutgoingRelationships(Graph.CodeGraph canvasGraph, string id);
 
     void LoadCodeGraph(CodeGraph.Graph.CodeGraph graph);
 
@@ -115,19 +104,15 @@ public interface ICodeGraphExplorer
     void InvalidateIndex();
 
     /// <summary>
-    ///     Counts direct dependency neighbors (incoming and outgoing separately) in the full graph
-    ///     that have no visible dependency edge connecting them on <paramref name="canvasGraph" />,
-    ///     for each eligible node in <paramref name="targetNodeIds" />. This covers both neighbors
-    ///     not yet on the canvas and neighbors already on the canvas whose connecting edge has not
-    ///     been added yet. Only real dependencies
-    ///     (<see cref="RelationshipTypeExtensions.IsDependency" />) to non-external, visible neighbors
-    ///     are counted. Entries where both counts are zero are omitted.
+    ///     Counts, per node in <paramref name="targetNodeIds" />, the incoming and outgoing relationships
+    ///     of the full graph that are not yet on <paramref name="canvasGraph" /> (edge granularity).
+    ///     The totals equal the sum over <see cref="SummarizeIncomingRelationships" /> /
+    ///     <see cref="SummarizeOutgoingRelationships" />. Entries where both counts are zero are omitted.
     /// </summary>
-    Dictionary<string, MissingNeighborCount> CountMissingNeighbors(
+    Dictionary<string, MissingEdgeCount> CountMissingEdges(
         Graph.CodeGraph canvasGraph,
-        IEnumerable<string> targetNodeIds,
-        Func<CodeElement, bool>? isElementVisible = null,
-        Func<Relationship, bool>? isRelationshipVisible = null);
+        IEnumerable<string> targetNodeIds);
+
     List<CodeElement> GetElements(List<string> ids);
     SearchResult FindParents(List<string> ids);
 

@@ -120,7 +120,7 @@
 
         <!-- Missing-neighbor badges (colors and arrows mirror app.js badgeSpec) -->
         <TextBlock Grid.Row="14" Grid.ColumnSpan="2"
-                   Text="{x:Static resources:Strings.Legend_MissingNeighbors_Header}"
+                   Text="{x:Static resources:Strings.Legend_MissingEdges_Header}"
                    FontWeight="Bold" FontSize="13" Margin="0,0,0,6" />
 
         <Border Grid.Row="15" Grid.Column="0"
@@ -130,7 +130,7 @@
             <TextBlock Text="&#x2192;3" Foreground="#2E7D32" FontWeight="SemiBold" FontSize="11" />
         </Border>
         <TextBlock Grid.Row="15" Grid.Column="1"
-                   Text="{x:Static resources:Strings.Legend_MissingNeighbors_Incoming}"
+                   Text="{x:Static resources:Strings.Legend_MissingEdges_Incoming}"
                    TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" Margin="0,0,0,6" />
 
         <Border Grid.Row="16" Grid.Column="0"
@@ -140,11 +140,11 @@
             <TextBlock Text="4&#x2192;" Foreground="#1565C0" FontWeight="SemiBold" FontSize="11" />
         </Border>
         <TextBlock Grid.Row="16" Grid.Column="1"
-                   Text="{x:Static resources:Strings.Legend_MissingNeighbors_Outgoing}"
+                   Text="{x:Static resources:Strings.Legend_MissingEdges_Outgoing}"
                    TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" Margin="0,0,0,6" />
 
         <TextBlock Grid.Row="17" Grid.ColumnSpan="2"
-                   Text="{x:Static resources:Strings.Legend_MissingNeighbors_Note}"
+                   Text="{x:Static resources:Strings.Legend_MissingEdges_Note}"
                    TextWrapping="Wrap" Foreground="#666666" FontSize="11" Margin="0,2,0,0" />
 
     </Grid>

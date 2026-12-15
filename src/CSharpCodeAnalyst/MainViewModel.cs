@@ -1323,7 +1323,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         {
             GraphViewModel.ShowFlatGraph = false;
             GraphViewModel.ShowDataFlow = false;
-            GraphViewModel.ShowMissingNeighbors = false;
+            GraphViewModel.ShowMissingEdges = false;
         }
 
         _projectExclusionFilters.Initialize(_applicationSettings.DefaultProjectExcludeFilter);
@@ -1335,7 +1335,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         {
             GraphViewModel.ShowFlatGraph = settings.ShowFlatGraph;
             GraphViewModel.ShowDataFlow = settings.ShowDataFlow;
-            GraphViewModel.ShowMissingNeighbors = settings.ShowMissingNeighbors;
+            GraphViewModel.ShowMissingEdges = settings.ShowMissingEdges;
         }
 
         _projectExclusionFilters.Initialize(settings.ExclusionFilter);
@@ -1478,7 +1478,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         projectData.SetGallery(_gallery ?? new Gallery());
         projectData.Settings.ShowFlatGraph = _graphViewModel!.ShowFlatGraph;
         projectData.Settings.ShowDataFlow = _graphViewModel.ShowDataFlow;
-        projectData.Settings.ShowMissingNeighbors = _graphViewModel.ShowMissingNeighbors;
+        projectData.Settings.ShowMissingEdges = _graphViewModel.ShowMissingEdges;
         projectData.Settings.ExclusionFilter = _projectExclusionFilters.ToString();
         projectData.AnalyzerData = _analyzerManager.CollectAnalyzerData();
         var rulesData = _architecturalRulesViewModel.GetPersistentData();
