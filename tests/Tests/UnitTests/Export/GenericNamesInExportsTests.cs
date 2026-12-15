@@ -107,6 +107,36 @@ public class GenericNamesInExportsTests
     }
 
     [Test]
+    public void Mermaid_GivesTheGenericAndNonGenericTypeDistinctIdentifiers()
+    {
+        var mermaid = new MermaidExport().Export(_graph);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(mermaid, Contains.Substring("class MyAsm_Store_Cache[\"Cache\"]"));
+            Assert.That(mermaid, Contains.Substring("class MyAsm_Store_Cache_T_[\"Cache~T~\"]"));
+        });
+    }
+
+    [Test]
+    public void Mermaid_WritesTheTypeParametersWithTildes_NotRawAngleBrackets()
+    {
+        // Mermaid's classDiagram uses tilde delimiters (~T~) for generics so its HTML/SVG label parser
+        // never treats type parameters as HTML tags.
+        var mermaid = new MermaidExport().Export(_graph);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(mermaid, Contains.Substring("class MyAsm_Store_Cache_T_[\"Cache~T~\"]"));
+            Assert.That(mermaid, Contains.Substring("class MyAsm_Store_Map_TKey_TValue_[\"Map~TKey,TValue~\"] {"));
+            Assert.That(mermaid, Contains.Substring("Add~TResult~()"));
+            Assert.That(mermaid, Contains.Substring("MyAsm_Store_Cache --|> MyAsm_Store_Cache_T_"));
+            Assert.That(mermaid, Contains.Substring("MyAsm_Store_Map_TKey_TValue_ ..> MyAsm_Store_Cache_T_"));
+            Assert.That(mermaid, Does.Not.Contain("<"), "raw angle brackets break Mermaid HTML/SVG label parsing");
+        });
+    }
+
+    [Test]
     public void Dgml_EscapesTheAngleBracketsAndKeepsTheLabel()
     {
         var file = Path.Combine(TestContext.CurrentContext.WorkDirectory, $"generic-names-{Guid.NewGuid():N}.dgml");

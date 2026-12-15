@@ -1553,6 +1553,33 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Copy Mermaid class diagram.
+        /// </summary>
+        public static string ExportMermaid_Label {
+            get {
+                return ResourceManager.GetString("ExportMermaid_Label", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Mermaid class diagram syntax has been copied to clipboard..
+        /// </summary>
+        public static string ExportMermaid_Success {
+            get {
+                return ResourceManager.GetString("ExportMermaid_Success", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Copy the Code Explorer (expanded) graph as Mermaid class diagram syntax to the clipboard (requires Mermaid &gt;= 11.15.0 for nested namespaces)..
+        /// </summary>
+        public static string ExportMermaid_Tooltip {
+            get {
+                return ResourceManager.GetString("ExportMermaid_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Export plain text ....
         /// </summary>
         public static string ExportPlainText_Label {

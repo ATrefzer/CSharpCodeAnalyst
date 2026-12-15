@@ -464,6 +464,11 @@
                                         ToolTip="{x:Static resources:Strings.ExportPlantUml_Tooltip}"
                                         Command="{Binding ExportToPlantUmlCommand}" />
 
+                        <RibbonMenuItem Header="{x:Static resources:Strings.ExportMermaid_Label}"
+                                        ImageSource="/Resources/document-xml_32.png"
+                                        ToolTip="{x:Static resources:Strings.ExportMermaid_Tooltip}"
+                                        Command="{Binding ExportToMermaidCommand}" />
+
                         <RibbonMenuItem Header="{x:Static resources:Strings.Copy_BitmapClipboard_Label}"
                                         ImageSource="/Resources/png-file_32.png"
                                         ToolTip="{x:Static resources:Strings.Copy_BitmapClipboard_Tooltip}"

@@ -31,7 +31,7 @@ This desktop app helps you explore, understand, and manage large C# codebases, e
 - **AI Refactoring Advisor** – Get intelligent refactoring suggestions to break complex cycles, powered by a Large Language Model (LLM).
 - **Sandbox Code Refactoring** – Experiment with structural changes and simulate cycle-breaking strategies safely, without touching your actual source code.
 - **Dead Code Detection** – Find the types and members nothing references any more, with the cases that only look unused flagged instead of hidden.
-- **Multi-Format Exports** – Share your architecture by exporting diagrams to PlantUML, DGML, PNG, SVG, and more.
+- **Multi-Format Exports** – Share your architecture by exporting diagrams to PlantUML, Mermaid, DGML, PNG, SVG, and more.
 - **Git History Hotspots** – Uncover hidden technical debt by running hotspot or change-coupling analyses directly on your Git repository history.
 
 ## Requirements
@@ -65,7 +65,7 @@ This builds a complete in-memory graph **model** of your solution including asse
 - [Find and break dependency cycles](#find-and-break-dependency-cycles) – detect strongly connected components and get AI suggestions to untangle them.
 - [Validate architectural rules](#validate-architectural-rules) —  define custom rules (like DENY or ISOLATE) and automatically check them in the app or your CI pipeline.
 - [Explore your codebase interactively](#explore-your-codebase) – inspect dependencies as a graph, a Feature Map, or a full-system matrix (DSM).
-- [Export your graph](#export-your-graph) — generate PlantUML, DGML, or PNG/SVG diagrams for your documentation.
+- [Export your graph](#export-your-graph) — generate PlantUML, Mermaid, DGML, or PNG/SVG diagrams for your documentation.
 - [Ask an AI assistant about your code](#ask-an-ai-assistant-about-your-code) – start a local MCP server and let Claude Code or another assistant query the loaded graph.
 
 Besides the dependency graph tools, you can also analyze GIT history with the **History Tool**.
@@ -232,16 +232,17 @@ You can export your code graph (canvas) in various formats:
 - **DSI** if you want to import the graph into a dependency structure matrix tool
 - **Plain text**
 - **PlantUML**
+- **Mermaid**
 
-### PlantUML
+### PlantUML & Mermaid
 
-When documenting code, a UML class diagram is often more useful than a colored code graph. You can create a UML class diagram from the code elements in your graph. All code elements are included in the diagram, even if they're collapsed or not visible.
+When documenting code, a UML class diagram is often more useful than a colored code graph. You can create a UML class diagram from the code elements in your graph in either **PlantUML** or **Mermaid** (`classDiagram`) syntax. All code elements are included in the diagram, even if they're collapsed or not visible.
 
-Select "Copy to PlantUML class diagram" from the Export menu.
+Select "Copy PlantUML class diagram" or "Copy Mermaid class diagram" from the Export menu.
 
 ![](Documentation/Images/export-uml-class-diagram.png)
 
-The PlantUML syntax is copied to the clipboard. You can use any online editor to render it.
+The diagram syntax is copied to the clipboard as raw PlantUML or Mermaid text so you can paste it into any editor or Markdown document. Note that nested namespaces in Mermaid class diagrams require **Mermaid >= 11.15.0**.
 
 ![](Documentation/Images/example-uml.png)
 

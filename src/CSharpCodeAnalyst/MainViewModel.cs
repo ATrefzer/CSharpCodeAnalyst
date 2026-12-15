@@ -177,6 +177,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         OpenSettingsDialogCommand = new WpfCommand(OnOpenSettingsDialog);
         ExportToDgmlCommand = new WpfCommand(OnExportToDgml);
         ExportToPlantUmlCommand = new WpfCommand(OnExportToPlantUml);
+        ExportToMermaidCommand = new WpfCommand(OnExportToMermaid);
         ExportToSvgCommand = new WpfCommand(OnExportToSvg);
         ExportToPngCommand = new WpfCommand(OnExportToPng);
         ExportToDsiCommand = new WpfCommand(OnExportToDsi);
@@ -313,6 +314,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     public ICommand StopRenderingCommand { get; }
     public ICommand ExportToDgmlCommand { get; }
     public ICommand ExportToPlantUmlCommand { get; }
+    public ICommand ExportToMermaidCommand { get; }
     public ICommand ExportToSvgCommand { get; set; }
     public ICommand FindCyclesCommand { get; }
     public ICommand ShowArchitecturalRulesCommand { get; }
@@ -1260,6 +1262,11 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     private void OnExportToPlantUml()
     {
         _exporter.ToPlantUml(_graphViewModel?.ExportGraph());
+    }
+
+    private void OnExportToMermaid()
+    {
+        _exporter.ToMermaid(_graphViewModel?.ExportGraph());
     }
 
     private void OnExportToDgml()

@@ -134,6 +134,27 @@ public class Exporter
         }
     }
 
+    public void ToMermaid(CodeGraph.Graph.CodeGraph? exportGraph)
+    {
+        if (exportGraph is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var exporter = new MermaidExport();
+            var mermaid = exporter.Export(exportGraph);
+
+            Clipboard.SetText(mermaid);
+            _ui.ShowSuccess(Strings.ExportMermaid_Success);
+        }
+        catch (Exception ex)
+        {
+            ShowError(ex);
+        }
+    }
+
     public void ToDsi(CodeGraph.Graph.CodeGraph? codeGraph)
     {
         if (codeGraph is null)
