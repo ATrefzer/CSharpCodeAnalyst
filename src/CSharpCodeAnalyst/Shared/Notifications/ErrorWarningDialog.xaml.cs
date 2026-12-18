@@ -1,26 +1,35 @@
-﻿using System.Windows;
+﻿using System.Runtime.InteropServices;
+using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using CSharpCodeAnalyst.Resources;
 
 namespace CSharpCodeAnalyst.Shared.Notifications;
 
 public partial class ErrorWarningDialog
 {
-    private ErrorWarningDialog(List<string> errors, List<string> warnings)
+    internal ErrorWarningDialog(List<string> errors, List<string> warnings)
     {
         InitializeComponent();
-        
-        ErrorList.ItemsSource = errors;
-        WarningList.ItemsSource = warnings;
 
-        // Hide tabs
         if (errors.Count == 0)
         {
             Tabs.Items.Remove(ErrorTab);
+        }
+        else
+        {
+            ErrorTab.Header = $"{Strings.ErrorsAndWarnings_Errors} ({errors.Count:N0})";
+            ErrorList.ItemsSource = WrapMessages(errors);
         }
 
         if (warnings.Count == 0)
         {
             Tabs.Items.Remove(WarningTab);
+        }
+        else
+        {
+            WarningTab.Header = $"{Strings.ErrorsAndWarnings_Warnings} ({warnings.Count:N0})";
+            WarningList.ItemsSource = WrapMessages(warnings);
         }
 
         if (Tabs.Items.Count > 0)
@@ -33,6 +42,37 @@ public partial class ErrorWarningDialog
     {
         DialogResult = true;
         Close();
+    }
+
+    private void DiagnosticList_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control &&
+            sender is ListBox { SelectedItem: DiagnosticItem item })
+        {
+            try
+            {
+                Clipboard.SetText(item.Message);
+            }
+            catch (ExternalException)
+            {
+                // Ignore transient clipboard lock held by another process.
+            }
+
+            e.Handled = true;
+        }
+    }
+
+    private static DiagnosticItem[] WrapMessages(List<string> messages)
+    {
+        // Give every row reference identity so duplicate diagnostic strings do not collide in
+        // Selector / ItemContainerGenerator during selection or container recycling.
+        var items = new DiagnosticItem[messages.Count];
+        for (var i = 0; i < messages.Count; i++)
+        {
+            items[i] = new DiagnosticItem(messages[i]);
+        }
+
+        return items;
     }
 
     public static void Show(List<string>? errors, List<string>? warnings, Window? owner = null)
@@ -60,5 +100,10 @@ public partial class ErrorWarningDialog
         }
 
         dialog.ShowDialog();
+    }
+
+    internal sealed class DiagnosticItem(string message)
+    {
+        public string Message => message;
     }
 }

@@ -10,6 +10,65 @@
         SizeToContent="Manual"
         WindowStyle="SingleBorderWindow">
 
+    <Window.Resources>
+        <Style x:Key="DiagnosticListBoxItemStyle" TargetType="ListBoxItem">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="SelectionFrame"
+                                Background="Transparent"
+                                BorderBrush="Transparent"
+                                BorderThickness="1"
+                                CornerRadius="5"
+                                Padding="0">
+                            <ContentPresenter />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="SelectionFrame" Property="BorderBrush" Value="#0d6efd" />
+                                <Setter TargetName="SelectionFrame" Property="Background" Value="#140d6efd" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!--
+            Virtualized list so tens of thousands of diagnostics open, resize, and scroll in O(1)
+            instead of realizing every item's visual tree up front. Do not wrap in a ScrollViewer
+            or set CanContentScroll="False", as either silently disables UI virtualization.
+        -->
+        <Style x:Key="DiagnosticListBoxStyle" TargetType="ListBox">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="SelectionMode" Value="Single" />
+            <Setter Property="IsTextSearchEnabled" Value="False" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+            <Setter Property="VirtualizingPanel.ScrollUnit" Value="Item" />
+            <Setter Property="VirtualizingPanel.CacheLength" Value="1,1" />
+            <Setter Property="VirtualizingPanel.CacheLengthUnit" Value="Page" />
+            <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource DiagnosticListBoxItemStyle}" />
+            <Setter Property="ItemsPanel">
+                <Setter.Value>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel />
+                    </ItemsPanelTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
 
     <Border Padding="10" Background="#fafafa">
         <DockPanel>
@@ -21,33 +80,33 @@
             <!-- Content -->
             <TabControl x:Name="Tabs" Margin="0,0,0,10">
                 <TabItem x:Name="ErrorTab" Header="{x:Static resources:Strings.ErrorsAndWarnings_Errors}">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl x:Name="ErrorList">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border BorderBrush="#f5c2c7" BorderThickness="1" CornerRadius="4" Margin="2"
-                                            Background="#f8d7da" Padding="5">
-                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                    <ListBox x:Name="ErrorList"
+                             Style="{StaticResource DiagnosticListBoxStyle}"
+                             PreviewKeyDown="DiagnosticList_PreviewKeyDown">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="#f5c2c7" BorderThickness="1" CornerRadius="4" Margin="2"
+                                        Background="#f8d7da" Padding="5">
+                                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </TabItem>
 
                 <TabItem x:Name="WarningTab" Header="{x:Static resources:Strings.ErrorsAndWarnings_Warnings}">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
-                        <ItemsControl x:Name="WarningList">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border BorderBrush="#ffe69c" BorderThickness="1" CornerRadius="4" Margin="2"
-                                            Background="#fff3cd" Padding="5">
-                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
+                    <ListBox x:Name="WarningList"
+                             Style="{StaticResource DiagnosticListBoxStyle}"
+                             PreviewKeyDown="DiagnosticList_PreviewKeyDown">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border BorderBrush="#ffe69c" BorderThickness="1" CornerRadius="4" Margin="2"
+                                        Background="#fff3cd" Padding="5">
+                                    <TextBlock Text="{Binding Message}" TextWrapping="Wrap" />
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </TabItem>
             </TabControl>
         </DockPanel>
