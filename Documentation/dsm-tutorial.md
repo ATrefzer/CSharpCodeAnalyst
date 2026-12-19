@@ -6,9 +6,9 @@
 
 ## Why Use a Matrix When You Already Have a Graph?
 
-A node-and-edge graph is intuitive at 15 elements and unreadable at 500. Edges cross, automatic layouts rearrange existing nodes whenever the graph changes (destroying your mental map), and it is hard to tell whether you are looking at the whole system or just a dense corner of it.
+A node-and-edge graph is intuitive at 15 elements and unreadable at 500. Edges cross and automatic layouts rearrange existing nodes whenever the graph changes (destroying your mental map).
 
-A Dependency Structure Matrix (DSM) trades intuitive arrows for scalability. Every element gets one row and one column. There are no crossing lines, the layout is deterministic, and a codebase of a thousand types fits on a single screen.
+A Dependency Structure Matrix (DSM) trades intuitive arrows for scalability. Every element gets one row and one column. There are no crossing lines, the layout is deterministic, and hundreds of types stay readable as a single picture.
 
 That makes the DSM and the **Code Graph Explorer** complementary rather than competing views:
 
@@ -27,6 +27,15 @@ All examples here follow one convention:
 
 A quick mnemonic: read **from the top down, then left**. Column calls row.
 
+```
+          1  2  3
+1 UI      .
+2 Service x  .
+3 Storage    x  .
+```
+
+In this small matrix (`.` marks the diagonal, `x` marks a dependency): `UI` (column 1) uses `Service` (row 2), and `Service` (column 2) uses `Storage` (row 3).
+
 Two reading directions follow directly:
 
 * **Across a row:** *"Who uses me?"* (fan-in, afferent coupling). A full row means many parts of the system rely on this element.
@@ -44,7 +53,7 @@ With the reading rule in mind, expand `AnalyzerSdk` and scan down column `1 CSha
 
 ![](Images/public-interface.png)
 
-In the Code Graph Explorer, answering the same question takes two steps: add both assemblies, click **"Complete relationships (deep)"** on the graph toolbar (which pulls in relationships in both directions between the two assemblies), then run **"Focus on outgoing (deep)"** on `CSharpCodeAnalyst` to remove the reverse direction and keep only what the application uses:
+In the Code Graph Explorer, answering the same question takes two steps: add both assemblies, click **"Complete relationships (deep)"** on the graph toolbar (which pulls in relationships in both directions between the two assemblies), then run **"Focus on outgoing (deep)"** on `CSharpCodeAnalyst` to remove the reverse direction and keep only what the application uses. Below, `AnalyzerSdk` is still collapsed to its namespaces (expanding to individual types quickly crowds the graph):
 
 ![](Images/public-interface-graph.png)
 
@@ -52,13 +61,13 @@ Both views tell the same story. The numbers differ, because the graph counts ind
 
 ---
 
-## 2. The First Look: Squinting at the Shape
+## 2. The First Look: Seeing the Big Picture
 
 Before reading individual cells, zoom out and look at the matrix as a picture. The overall shape tells you more than any single number.
 
 **The lower-left triangle.** In this convention, tools sort consumers toward the top and foundations toward the bottom. In a cycle-free, layered system, every entry lands in the **lower-left triangle**: elements higher up use elements further down. Dependencies flow downhill like water.
 
-In the screenshot at the top of this page, every single number sits below the diagonal. At the assembly level, the system is cycle-free. You can also see two largely separate subsystems (`CSharpCodeAnalyst.*` in rows 1–536 and `DsmSuite.*` in rows 540–826) that meet only in column 1, where the application wires the viewer in.
+In the screenshot at the top of this page, every single number sits below the diagonal. At the assembly level, the system is cycle-free. You can also see two largely separate subsystems (`CSharpCodeAnalyst.*`, labeled 1–536, and `DsmSuite.*`, labeled 540–826): the rectangle where their rows and columns cross is completely empty except for column 1, where the application wires the viewer in.
 
 **The block diagonal.** The second healthy pattern: dense squares along the diagonal (lots of interaction *within* a module) surrounded by empty space (little interaction *between* modules). That is the visual definition of high cohesion and loose coupling. You see this once you expand namespaces: inside `DsmViewer.ViewModel` things may be busy, while the area between `ViewModel` and `CodeParser` stays empty.
 
@@ -74,7 +83,7 @@ So use the DSM to verify **whether** layering holds (nothing above the diagonal)
 
 ![](Images/layer-graph.png)
 
-*Note on shading:* expanding a module draws a shaded square along the diagonal (one shade per nesting level). That shading shows module size and nesting depth, **not** coupling. Dependencies are the numbers (or dark cells when zoomed out); cycle cells are marked orange. See Appendix A for details.
+*Note on shading:* expanding a module draws a shaded square along the diagonal (one shade per nesting level). That shading shows module size and nesting depth, **not** coupling. Dependencies are the numbers (or dark cells when zoomed out); mutual dependencies (direct two-cycles) are marked orange. See Appendix A for details.
 
 ---
 
@@ -91,7 +100,7 @@ Expand the tree (or zoom out on the full matrix) and look at row and column dens
 * **The orchestrator (empty row, full column).** Uses everything, used by no one, for example `CSharpCodeAnalyst` (column 1: 14, 9, 89, 153, …). **Read this second** to see how the pieces are wired together. At the application root, this shape is expected. In the middle of domain logic, an orchestrator "service" often holds logic that belongs in the modules it calls.
 * **The interface package (a few targeted cells in its row, almost empty column).** `AnalyzerSdk` fits this pattern: it is used by `CSharpCodeAnalyst` (89) and `Analyzers` (87). High numbers are healthy here because they sit exactly where the architecture intends them.
 * **The god class (full row AND full column, a cross).** Used by many *and* uses many. Horizontal and vertical entries cross on the diagonal. This is a **change amplifier**: the full column gives it many reasons to change, and the full row radiates every change upward to many callers. Rarely visible at the assembly level; look for it at the class level behind names like `Manager`, `Context`, `Engine`, or `Helper`.
-* **The island (empty row, empty column).** Used by nobody, uses nothing. Usually dead code, a plugin loaded via reflection (static analysis cannot see it), or an entry point the parser missed.
+* **The island (empty row, empty column).** Used by nobody, uses nothing *within the solution*. Usually dead code, a standalone data type, or a type that only talks to external/framework libraries (which are omitted from the matrix). By contrast, a plugin loaded via reflection or a missed entry point typically shows an **empty row** but a **populated column**: nothing calls it statically, yet it still calls into the rest of the codebase.
 
 ### 3.2 "What is this module's *real* public interface?"
 
@@ -121,68 +130,71 @@ If A uses B and B uses A, both cell (row A, column B) and cell (row B, column A)
 
 ![](Images/simple-dependency.png)
 
-#### Longer cycles: the square
+#### Longer cycles: entries above the diagonal and the square
 
-A cycle over three or more elements (`A → B → C → A`) has no mirrored pair and therefore no orange cell. In the order `A`, `B`, `C` it looks like this (● marks a dependency, column uses row):
-
-| | A | B | C |
-|---|:-:|:-:|:-:|
-| **A** | ＼ | | ● |
-| **B** | ● | ＼ | |
-| **C** | | ● | ＼ |
-
-Two entries run downhill, below the diagonal (`A` uses `B`, `B` uses `C`). One has to climb back up (`C` uses `A`), and it sits **above** the diagonal. That cell is your starting point.
-
-Now draw the horizontal and the vertical line from that cell to the diagonal. **The cycle lies entirely within the square you get.** To see why, read the sorted elements as a list from top to bottom. A cell below the diagonal is a step **down** that list (an element uses one listed further down). A cell above the diagonal is a step **up**.
-
-Take five elements and a single cell above the diagonal, "`D` uses `B`":
+A cycle over three or more elements (`A` uses `B`, `B` uses `C`, `C` uses `A`) has no mirrored pair and therefore no orange cell. Instead, at least one dependency is forced **above the diagonal** (`x` marks a dependency, column uses row):
 
 ```
-A
-B  <--+
-C     |   the only step up: D uses B
-D  ---+
-E
+     1  2  3
+1 A  .     x
+2 B  x  .
+3 C     x  .
 ```
 
-For this to be a cycle, `B` has to lead back to `D`, and apart from the one step up there are only steps down:
+Two entries run downhill, below the diagonal (`A` uses `B`, `B` uses `C`). One has to climb back up (`C` uses `A`), landing at `(1, 3)` above the diagonal. That cell is your starting point.
 
-* `B` can reach `D` directly, or by way of `C` (`B` uses `C`, `C` uses `D`).
-* `A` cannot take part. It is above `B`, and no step down leads there.
-* `E` cannot take part either. Once you are at `E` you are below `D`, and no step leads back up to it.
-
-So only `B`, `C` and `D` can be involved, and those are exactly the rows and columns the square covers. It is the **search area** for the cycle.
-
-#### Several cells above the diagonal: merge the squares
-
-With two steps up, a cycle can use one to get out of the other one's square. Add a second one to the example, "`E` uses `C`":
+To find which elements can be part of that cycle, **draw a square from that cell back to the diagonal** (left to the diagonal, and down to the diagonal). Take five elements where the only entry above the diagonal is "`D` uses `B`" at `(2, 4)`:
 
 ```
-A
-B  <--+
-C  <--|--+
-D  ---+  |   D uses B   (square B to D)
-E  ------+   E uses C   (square C to E)
-F
+     1  2  3  4  5
+1 A  .
+2 B     .-----x     <- D uses B (only step up)
+3 C     |  .  |
+4 D     +-----.     <- square covers B, C, D
+5 E              .
 ```
 
-Now this cycle is possible: `D` → `B` → `E` → `C` → `D`. It goes up to `B`, down to `E`, up to `C` and down to `D` again. On the way it visits `E`, which lies outside the square `B` to `D`. So one square per cell is no longer enough. The rule is:
+Think of the sorted rows as a list from top to bottom. Any cell below the diagonal is a step **down** the list; any cell above it is a step **up**. With `D → B` as the only step up, the return path from `B` back to `D` can only step down:
+
+* `B` can reach `D` directly, or through `C` (`B → C → D`).
+* `A` cannot take part: it sits above `B`, and no step down leads there.
+* `E` cannot take part either: once below `D`, no step up leads back.
+
+So only `B`, `C`, and `D` can be involved — exactly the rows and columns inside the square.
+
+#### Several cells above the diagonal: merge overlapping squares
+
+With two steps up, a cycle can use the second one to leave the first square and come back. Add "`E` uses `C`" at `(3, 5)`:
+
+```
+     1  2  3  4  5  6
+1 A  .
+2 B     .-----x        <- D uses B  (square B..D)
+3 C     |  .--+--x     <- E uses C  (square C..E)
+4 D     +--|--.  |
+5 E        +-----.
+6 F                 .
+```
+
+Now the cycle `D → B → E → C → D` is possible (up to `B`, down to `E`, up to `C`, down to `D`). It visits `E`, which lies outside `B..D`. The rule is therefore:
 
 1. Draw the square for every cell above the diagonal.
-2. If two squares share an element, merge them into a larger one.
-3. Repeat until nothing merges anymore.
+2. Whenever two squares share an element, merge them into one larger square.
+3. Repeat until no squares overlap.
 
-Here the two squares share `C` and `D` and merge into one from `B` to `E`.
+Here `B..D` and `C..E` share `C` and `D`, so they merge into one square from `B` to `E`. A cycle can never leave a merged square: to step outside and return, it has to cross the square's edge once downward and once upward. Whichever direction it leaves in, one of those two crossings is an **upward step** — a cell above the diagonal whose square reaches across the edge and would already have been merged in. `A` and `F` stay out.
 
-A cycle cannot leave a merged square. To get out and come back, it has to cross the edge of the square once downwards and once upwards. The way up needs a cell above the diagonal, and the square of that cell reaches across the edge. It therefore shares an element with the merged square and is already part of it. In the example, `A` and `F` stay out: no step up reaches them.
+#### What you can (and cannot) read from a cell above the diagonal
 
-#### What the square proves, and what it does not
+What a cell above the diagonal guarantees depends on whether you are looking within one level of the tree or across expanded containers:
 
-* A cell **above** the diagonal is **guaranteed** to be on a cycle. In an acyclic graph, sorting would have pushed it below.
-* A filled cell **below** the diagonal inside the square is only a **candidate** for a return path.
-* An element inside the square is likewise a candidate, not a proven member. The square is a *hull*: an unrelated bystander may be sorted into the middle of it.
+* **Within one hierarchy level (siblings under the same parent — e.g. collapsed assemblies, or classes inside a single namespace):** C# Code Analyst sorts each sibling group by its cycle clusters and keeps every cluster together as one contiguous block. Here you have three exact guarantees:
+  1. Every cell **above** the diagonal lies on a cycle at this level (never a sorting artifact).
+  2. The merged square is the **exact cycle cluster** — every element inside it participates, with no unrelated bystanders mixed in.
+  3. Every filled cell inside that square (above *or* below the diagonal) belongs to some cycle in the cluster.
+* **Across expanded containers (elements from different expanded namespaces or assemblies):** sorting never moves a class out of its namespace. If two cyclic namespaces are both expanded, a call from a class in the lower namespace up to a class in the upper one lands **above the diagonal**, even when the individual classes themselves have no cycle (`A1 → B1`, `B2 → A2`). In this view, the cell proves a cycle **between the enclosing containers**, not necessarily between those two classes, and unrelated sibling classes inside those containers can sit inside the square (as in the mirrored-pair screenshot above, where unaffected classes inside the upper block sit between the two orange cells).
 
-**C# Code Analyst** removes that last uncertainty. It keeps the members of each cycle cluster together as one contiguous block, so the merged square closes up to exactly the cluster: every element in it participates, and every filled cell inside it lies on some cycle. Keep the bystander caveat in mind when you read matrices from other tools.
+*(When reading matrices from other tools that do not keep cycle clusters contiguous, unrelated bystanders can appear inside the square even on a single level.)*
 
 #### An example, and where to cut
 
@@ -192,7 +204,7 @@ Look at `DsmSuite.DsmViewer.Application.Actions`, sorted as `Snapshot`, `Filteri
 
 ![](Images/graph.png)
 
-Four cells sit above the diagonal. Each gives a small square (orange frames), all four touch `Management`, so they merge into one 5×5 square (red frame) from `Snapshot` to `Relation`. `Base` stays outside: four of the others use it, but it uses none of them.
+Four cells sit above the diagonal. Two of their squares (`Snapshot–Management` and `Management–Relation`, shown as the two orange frames) already enclose the two smaller 2×2 squares (`Filtering–Management` and `Management–Element`). Both orange frames share `Management`, so they merge into one 5×5 square (red frame) from `Snapshot` to `Relation`. Because all six rows are siblings under `Actions`, that red frame is the exact cycle cluster. `Base` stays outside: four of the others use it, but it uses none of them.
 
 Each of the four cells also has an orange mirror cell below the diagonal. In words: `Management` and each of the other four (`Snapshot`, `Filtering`, `Element`, `Relation`) use each other.
 
@@ -224,8 +236,8 @@ A class that belongs to a namespace usually has something to do with its neighbo
 
 Check `PriceFormatter` (number 5) in two steps:
 
-1. **Inside its own block:** start at the diagonal cell (5, 5) and stay within the `Orders` square. Look **left** along row 5 (columns 3 and 4): empty, so no neighbour uses it. Look **up** along column 5 (rows 3 and 4): empty, so it uses no neighbour.
-2. **Outside its own block:** keep looking left along row 5. Columns 1 and 2 have entries, and both users live in `Reporting`.
+1. **Inside its own block:** start at the diagonal cell (5, 5) and stay within the `Orders` square. Look **left** along row 5 (columns 3 and 4): empty, so no neighbour uses it. Look **up** along column 5 (rows 3 and 4): empty, so it uses no neighbour. *(For a class sitting in the middle of its block, check both directions along its row and column inside the block.)*
+2. **Outside its own block:** keep scanning along row 5 and column 5 outside `Orders`. Columns 1 and 2 have entries in row 5, and both users live in `Reporting`.
 
 So `PriceFormatter` has nothing to do with `Orders` and probably belongs in `Reporting`.
 
@@ -251,7 +263,7 @@ You can trace the blast radius directly in the matrix. Suppose you plan a breaki
 
 In a lower-triangular system, the wave travels strictly upward and stops at the application root. Inside a cycle cluster, it reaches every member no matter which one you touch.
 
-> **C# Code Analyst** computes the average transitive closure across all types as **Propagation Cost** in its system metrics. The absolute percentage is hard to judge on its own, but its **trend across releases** is useful: if it climbs steadily, the codebase is felting up even when individual commits look tidy.
+> **C# Code Analyst** computes the average transitive closure across all types as **Propagation Cost** in its system metrics. The absolute percentage is hard to judge on its own, but its **trend across releases** is useful: if it climbs steadily, the codebase is becoming entangled even when individual commits look tidy.
 
 A side note on **unit testing**: at the class level, scan for the fullest columns (highest fan-out). Those are usually the classes with the most dependencies to set up or mock, and good candidates when you want to improve testability by splitting responsibilities.
 
@@ -263,7 +275,7 @@ A side note on **unit testing**: at the class level, scan for the fullest column
 |---|---|---|
 | Everything below the diagonal, compact blocks | Cleanly layered, cohesive modules | 2 |
 | Scattered dots on both sides | No enforced boundaries | 2 |
-| Entry above the diagonal | Cycle | 3.3 |
+| Entry above the diagonal | Cycle (at this level, or between enclosing containers) | 3.3 |
 | Orange mirrored pair | Direct two-cycle (`A ↔ B`) | 3.3 |
 | Full row, empty column | Core foundation, or a `Util` dumping ground | 3.1 |
 | Cross on the diagonal | God class, change amplifier | 3.1 |
@@ -309,7 +321,7 @@ The analyzers talk only to the SDK contract and the graph model, not to the host
 
 </details>
 
-**4. Look at the fully expanded, zoomed-out matrix below. How do you read the overall picture, and where would you look first in a refactoring review?**
+**4. Look at the fully expanded, zoomed-out matrix of the `CSharpCodeAnalyst` assemblies below. How do you read the overall picture, and where would you look first in a refactoring review?**
 
 ![](Images/zoomed.png)
 
@@ -321,7 +333,7 @@ The overall architecture is cleanly layered: almost everything lies below the di
 Two places deserve a closer look:
 
 1. **The oversized top-left block ("Large Module"):** the top-level application, by far the largest block. Its columns reach down across the whole system (it wires everything together), while its rows are empty towards the outside. Internally it still breaks into sub-blocks, so it is worth checking whether parts belong in dedicated feature assemblies.
-2. **The tiny orange markers in the lower-right blocks:** internal cycles inside `DsmSuite` assemblies, such as the `Actions` cluster from section 3.3. Zooming in there gives concrete, bounded refactoring targets.
+2. **The tiny orange markers inside the `CodeGraph` block (sixth block along the diagonal):** internal mutual dependencies inside an otherwise clean foundation assembly. Zooming in there gives concrete, bounded refactoring targets.
 
 </details>
 
@@ -334,14 +346,14 @@ What is in the matrix on the **DSM** tab, what its colours mean, and how to oper
 ### What is in the matrix
 
 * **One row per type.** Methods, fields, and properties are not shown; their dependencies count towards the containing type. Types from outside the solution are left out.
-* **Namespaces that hold nothing but a single other namespace are merged into one row**, so a row can read `CSharpCodeAnalyst.CodeGraph` instead of forcing two expands that each reveal one line. A row label is always the namespace path relative to its parent.
-* **Rows and columns are sorted automatically** so dependencies fall below the diagonal, and every cycle cluster is kept as one contiguous block. Section 3.3 relies on that.
+* **Namespaces that hold nothing but a single other namespace are merged into one row**, so a row can read `CSharpCodeAnalyst.CodeGraph` instead of forcing two expands that each reveal one line. A row label is always the namespace path relative to its parent (which is why an assembly and its merged root namespace can show the same label side by side, as `CSharpCodeAnalyst.AnalyzerSdk` does in chapter 1).
+* **Rows and columns are sorted automatically within each parent** so dependencies fall below the diagonal, and every cycle cluster on that level is kept as one contiguous block. Section 3.3 relies on that.
 
 Every dependency appears **once**: read from a column at the top to a row on the left.
 
 ### Order numbers and column headers
 
-Every row carries a number, repeated in its column header to cross-reference column and row. The numbering follows the tree as it currently stands, so **it changes whenever you expand or collapse something**. Do not use it as a permanent ID.
+Every row carries a number, repeated in its column header so you can match columns back to rows. Treat it as a visual lookup number for the current matrix rather than a permanent ID.
 
 Column headers show the element name next to the number, which makes the header strip tall. **Compact headers** on the **DSM Tools → DSM** ribbon tab reduces them to the number alone, reclaiming vertical space when you only care about the shape.
 
@@ -372,13 +384,13 @@ The number is the **dependency weight**: how many distinct type-to-type dependen
 
 ### Zoomed out
 
-Below roughly a third of full size, numbers are too small to read and are dropped:
+Once you zoom out far enough that numbers are no longer readable, they are dropped and populated cells are shown as solid fills instead:
 
 | Appearance | Meaning |
 |---|---|
 | Light | Empty cell |
 | **Near-black fill** | **Populated cell** |
-| **Warm orange** | **Cycle** |
+| **Warm orange** | **Mutual dependency (direct two-cycle)** |
 
 Diagonal block shading stays, so module structure and dependencies remain readable together. Hovering a cell still shows the exact names and weight.
 
