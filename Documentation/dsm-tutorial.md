@@ -43,7 +43,7 @@ Two reading directions follow directly:
 
 **If you keep mixing up rows and columns:** click any **row header** in C# Code Analyst. A coloured bar appears on the right edge of every related row header. **Green** means *"uses my selection"*, **blue** means *"used by my selection"*, **orange** means *"both"*. You do not need to memorize the convention to start exploring.
 
-*Note on external literature:* roughly half of DSM tools and books use the mirrored convention (row uses column). If a matrix elsewhere appears backwards, check its convention first.
+*Note on external literature:* Some of DSM tools and books use the mirrored convention (row uses column). If a matrix elsewhere appears backwards, check its convention first.
 
 ### Applying the rule: one question, matrix and graph
 
@@ -59,6 +59,8 @@ In the Code Graph Explorer, answering the same question takes two steps: add bot
 
 Both views tell the same story. The numbers differ, because the graph counts individual relationships while a DSM cell counts type-to-type dependencies. The matrix is faster for *"what touches what across the system?"*; the graph is better for *"how does A reach B through C?"*.
 
+**Tip:** to inspect the coupling between just two modules without reading the whole tree, **right-click the cell** where they meet and choose **Show relation matrix**. The view narrows to those two subtrees. **Full matrix** on the **DSM Tools → DSM** ribbon tab brings you back.
+
 ---
 
 ## 2. The First Look: Seeing the Big Picture
@@ -67,9 +69,9 @@ Before reading individual cells, zoom out and look at the matrix as a picture. T
 
 **The lower-left triangle.** In this convention, tools sort consumers toward the top and foundations toward the bottom. In a cycle-free, layered system, every entry lands in the **lower-left triangle**: elements higher up use elements further down. Dependencies flow downhill like water.
 
-In the screenshot at the top of this page, every single number sits below the diagonal. At the assembly level, the system is cycle-free. You can also see two largely separate subsystems (`CSharpCodeAnalyst.*`, labeled 1–536, and `DsmSuite.*`, labeled 540–826): the rectangle where their rows and columns cross is completely empty except for column 1, where the application wires the viewer in.
+In the screenshot at the top of this document, every single number sits below the diagonal. At the assembly level, the system is cycle-free. You can also see two largely separate subsystems (`CSharpCodeAnalyst.*`, labeled 1–536, and `DsmSuite.*`, labeled 540–826): the rectangle where their rows and columns cross is completely empty except for column 1, where the application wires the viewer in.
 
-**The block diagonal.** The second healthy pattern: dense squares along the diagonal (lots of interaction *within* a module) surrounded by empty space (little interaction *between* modules). That is the visual definition of high cohesion and loose coupling. You see this once you expand namespaces: inside `DsmViewer.ViewModel` things may be busy, while the area between `ViewModel` and `CodeParser` stays empty.
+**The block diagonal.** The second healthy pattern: dense squares along the diagonal (lots of interaction *within* a module) surrounded by empty space (little interaction *between* modules). **That is the visual definition of high cohesion and loose coupling.** You see this once you expand namespaces: inside `DsmViewer.ViewModel` things may be busy, while the area between `ViewModel` and `CodeParser` stays empty.
 
 **The starry sky.** The unhealthy counterpart: entries scattered across the whole matrix, on both sides of the diagonal, with no recognizable blocks. Every part talks to every other part. Such a system has no architecture, only code. Fine-grained analysis does not help much here; the first step is establishing basic boundaries at all.
 
@@ -104,19 +106,15 @@ Expand the tree (or zoom out on the full matrix) and look at row and column dens
 
 ### 3.2 "What is this module's *real* public interface?"
 
-`public` modifiers define what *can* be called from outside; the DSM shows what actually *is* called:
+`public` modifiers define what *can* be called from outside; the DSM shows what actually *is* called.
 
-1. Expand a namespace (e.g. `CSharpCodeAnalyst.AnalyzerSdk` or `CodeParser`) to see its classes.
-2. Ignore everything inside its own diagonal block. That is internal traffic.
-3. Scan the rows of that module in columns **outside** the block. Every row with an entry is part of the module's **de facto interface**.
+In chapter 1, we scanned a single column (`1 CSharpCodeAnalyst`) to see what one consumer uses from `AnalyzerSdk`. To see a module's **de facto interface** across the entire system, widen that view from one column to **all columns outside the module's own diagonal block** (everything inside the block is internal traffic). In the screenshot from chapter 1, that means looking across both `1 CSharpCodeAnalyst` and `245 CSharpCodeAnalyst.Analyzers` — plus any other external column, on either side of the diagonal. Every row with an entry outside the block is part of the real interface.
 
-Three checks follow immediately:
+Once you see which rows are touched from outside, three checks tell you how well the module is encapsulated:
 
 * **De facto vs. intended:** if 15 of 20 classes are used from outside, the namespace boundary is mostly decoration. The smaller the share of externally touched rows, the tighter the encapsulation.
-* **Concrete vs. abstract:** are callers binding to interfaces and data types (like `IAnalyzer`, `IExpression`), or reaching past them into concrete implementation classes? In the screenshot of chapter 1, external callers touch `SearchExpressionFactory` and `IExpression`, while the concrete search implementations (`FullNameSearch`, `NameSearch`, `PascalCaseSearch`) stay blank, cleanly hidden behind the factory.
+* **Concrete vs. abstract:** are callers binding to interfaces and data types (like `IAnalyzer`, `IExpression`), or reaching past them into concrete implementation classes? In the chapter 1 screenshot, both `CSharpCodeAnalyst` and `Analyzers` touch `SearchExpressionFactory` and `IExpression`, while the concrete search implementations (`FullNameSearch`, `NameSearch`, `PascalCaseSearch`) stay blank — cleanly hidden behind the factory.
 * **Breadth vs. depth:** five consumers using one facade class is healthy; five consumers each reaching into a different internal class means the module is leaking from five wounds.
-
-**Tip:** to inspect the coupling between just two modules without reading the whole tree, **right-click the cell** where they meet and choose **Show relation matrix**. The view narrows to those two subtrees. **Full matrix** on the **DSM Tools → DSM** ribbon tab brings you back.
 
 ### 3.3 "Where are the cycles, and where do I cut them?"
 
@@ -130,41 +128,44 @@ If A uses B and B uses A, both cell (row A, column B) and cell (row B, column A)
 
 ![](Images/simple-dependency.png)
 
+> **In practice:** nobody merges squares in their head to untangle cycles. In C# Code Analyst, the real workflow is the built-in cycle detector (**Cycles** in the ribbon → **Cycle Groups** → *Show in Code Explorer*), which finds every cycle cluster automatically and draws it as a graph. The DSM simply shows you at a glance *that* cycles exist and roughly where they sit. Still, reading the mechanism below once is worthwhile — it explains what entries above the diagonal actually guarantee, and keeps you from misreading them across expanded namespaces.
+
 #### Longer cycles: entries above the diagonal and the square
 
-A cycle over three or more elements (`A` uses `B`, `B` uses `C`, `C` uses `A`) has no mirrored pair and therefore no orange cell. Instead, at least one dependency is forced **above the diagonal** (`x` marks a dependency, column uses row):
-
-```
-     1  2  3
-1 A  .     x
-2 B  x  .
-3 C     x  .
-```
-
-Two entries run downhill, below the diagonal (`A` uses `B`, `B` uses `C`). One has to climb back up (`C` uses `A`), landing at `(1, 3)` above the diagonal. That cell is your starting point.
-
-To find which elements can be part of that cycle, **draw a square from that cell back to the diagonal** (left to the diagonal, and down to the diagonal). Take five elements where the only entry above the diagonal is "`D` uses `B`" at `(2, 4)`:
+A cycle over three or more elements has no mirrored pair and therefore no orange cell. Instead, at least one dependency is forced **above the diagonal**. Take a chain `A → B → C → D → E` where `D` also uses `B`, closing a three-element cycle `B → C → D → B` (`x` marks a dependency, column uses row):
 
 ```
      1  2  3  4  5
 1 A  .
-2 B     .-----x     <- D uses B (only step up)
-3 C     |  .  |
-4 D     +-----.     <- square covers B, C, D
-5 E              .
+2 B  x  .     x     <- D uses B (climbs back up)
+3 C     x  .
+4 D        x  .
+5 E           x  .
 ```
 
-Think of the sorted rows as a list from top to bottom. Any cell below the diagonal is a step **down** the list; any cell above it is a step **up**. With `D → B` as the only step up, the return path from `B` back to `D` can only step down:
+`A → B`, `B → C`, `C → D`, and `D → E` all run downhill, below the diagonal. Only `D → B` has to climb back up, landing at `(2, 4)` above the diagonal. That cell is your starting point.
 
-* `B` can reach `D` directly, or through `C` (`B → C → D`).
-* `A` cannot take part: it sits above `B`, and no step down leads there.
-* `E` cannot take part either: once below `D`, no step up leads back.
+On a real matrix with dozens of rows, you do not want to trace every dependency by hand to find the cycle. To narrow the search space immediately, **draw a square from `(2, 4)` back to the diagonal** (left to the diagonal, and down to the diagonal):
 
-So only `B`, `C`, and `D` can be involved — exactly the rows and columns inside the square.
+```
+     1  2  3  4  5
+1 A  .
+2 B  x  .-----x     <- D uses B (only step up)
+3 C     x  .  |
+4 D     +--x--.     <- square covers B, C, D
+5 E           x  .
+```
+
+Everything outside that square (`A` and `E`) can be ignored, no matter how many dependencies sit below the diagonal. **Why?** Think of the sorted rows as a list from top to bottom: cells below the diagonal only step **down**, and cells above it step **up**. A cycle is a round trip, so every step down has to be balanced by a step up. When `D → B` is the only step up:
+
+* Anything **above `B`** (like `A`) is unreachable on the way back up — even though `A` calls `B`, no path ever climbs back to `A`.
+* Anything **below `D`** (like `E`) is a dead end — even though `D` calls `E`, once below `D` no step leads back up.
+
+So any cycle using `D → B` is trapped between `B` and `D` — exactly the elements inside the square.
 
 #### Several cells above the diagonal: merge overlapping squares
 
-With two steps up, a cycle can use the second one to leave the first square and come back. Add "`E` uses `C`" at `(3, 5)`:
+With two steps up, a cycle can use the second one to leave the first square and come back. Extend the matrix with `F` and add a second upward step, "`E` uses `C`" at `(3, 5)` (entries below the diagonal omitted for clarity):
 
 ```
      1  2  3  4  5  6
@@ -182,19 +183,16 @@ Now the cycle `D → B → E → C → D` is possible (up to `B`, down to `E`, u
 2. Whenever two squares share an element, merge them into one larger square.
 3. Repeat until no squares overlap.
 
-Here `B..D` and `C..E` share `C` and `D`, so they merge into one square from `B` to `E`. A cycle can never leave a merged square: to step outside and return, it has to cross the square's edge once downward and once upward. Whichever direction it leaves in, one of those two crossings is an **upward step** — a cell above the diagonal whose square reaches across the edge and would already have been merged in. `A` and `F` stay out.
+Here `B..D` and `C..E` share `C` and `D`, so they merge into one square from `B` to `E`, leaving `A` and `F` outside. No cycle can escape a merged square: any detour outside and back needs a cell above the diagonal that crosses the border — and its square would already have been merged in.
 
-#### What you can (and cannot) read from a cell above the diagonal
+#### What a cell above the diagonal guarantees
 
-What a cell above the diagonal guarantees depends on whether you are looking within one level of the tree or across expanded containers:
+That depends on whether the elements share the same parent in the tree:
 
-* **Within one hierarchy level (siblings under the same parent — e.g. collapsed assemblies, or classes inside a single namespace):** C# Code Analyst sorts each sibling group by its cycle clusters and keeps every cluster together as one contiguous block. Here you have three exact guarantees:
-  1. Every cell **above** the diagonal lies on a cycle at this level (never a sorting artifact).
-  2. The merged square is the **exact cycle cluster** — every element inside it participates, with no unrelated bystanders mixed in.
-  3. Every filled cell inside that square (above *or* below the diagonal) belongs to some cycle in the cluster.
-* **Across expanded containers (elements from different expanded namespaces or assemblies):** sorting never moves a class out of its namespace. If two cyclic namespaces are both expanded, a call from a class in the lower namespace up to a class in the upper one lands **above the diagonal**, even when the individual classes themselves have no cycle (`A1 → B1`, `B2 → A2`). In this view, the cell proves a cycle **between the enclosing containers**, not necessarily between those two classes, and unrelated sibling classes inside those containers can sit inside the square (as in the mirrored-pair screenshot above, where unaffected classes inside the upper block sit between the two orange cells).
+* **Siblings under the same parent** (e.g. collapsed assemblies, or classes inside a single namespace): C# Code Analyst sorts each sibling group by its cycle clusters and keeps every cluster together as one contiguous block. As a result, every cell above the diagonal is a real cycle (never a sorting artifact), and the merged square is the **exact cycle cluster** — every element and every filled cell inside it participates, with no unrelated bystanders mixed in.
+* **Elements in different expanded containers** (e.g. classes from two expanded namespaces or assemblies): sorting never moves a class out of its namespace. A cell above the diagonal then proves a cycle **between the enclosing containers**, not necessarily between those two classes (`A1 → B1`, `B2 → A2`), and unrelated sibling classes can sit inside the square.
 
-*(When reading matrices from other tools that do not keep cycle clusters contiguous, unrelated bystanders can appear inside the square even on a single level.)*
+*(Note: this exactness is a property of C# Code Analyst's cycle-based sorting. In matrices sorted alphabetically or by simpler heuristics, entries above the diagonal can be sorting artifacts and bystanders can appear inside a square.)*
 
 #### An example, and where to cut
 
