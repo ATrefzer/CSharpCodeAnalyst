@@ -1503,3 +1503,92 @@ claim that every environment can load those projects successfully.
 See [parser-architecture.md](parser-architecture.md#coverage-boundary-and-regression-checks) for commands
 and scope. The graph remains a source-dependency model, not a complete runtime call graph; an
 unreferenced element is a candidate for investigation, not proof of dead code.
+
+## Inherited base members satisfying an unrelated derived interface
+
+**Introduced by:** [`b9a6d52`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/b9a6d5205e377b206386e5274276766b321f6cad).
+**Implementation:** `DeclarationAnalyzer.FindImplementationsForInterfaceMember` / `TypeImplementsInterface`;
+related cycle-filter fix in `RelationshipClassifier.IsRelationshipRelevantForCycle`.
+
+### Example and Roslyn shape
+
+~~~csharp
+// Base library (no reference to the UI assembly below):
+public interface IViewModelBase : INotifyPropertyChanged { }
+public class ViewModelBase : IViewModelBase
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
+// Application assembly:
+public interface IVMRibbonViewTab
+{
+    event PropertyChangedEventHandler? PropertyChanged;
+}
+public class VMRibbonViewTab : ViewModelBase, IVMRibbonViewTab { }
+~~~
+
+C# interface mapping allows `VMRibbonViewTab` to satisfy `IVMRibbonViewTab.PropertyChanged` with the
+inherited public event `ViewModelBase.PropertyChanged`, even though `ViewModelBase` neither implements
+nor knows about `IVMRibbonViewTab`. The same applies to inherited methods and properties (for example,
+`ValidationViewModelBase.HasErrors` from `INotifyDataErrorInfo` satisfying a redeclared `HasErrors`
+property on an application-layer interface).
+
+This is a symbol-resolution issue rather than a syntax distinction:
+
+~~~text
+interface member:        IVMRibbonViewTab.PropertyChanged
+implementing type:       VMRibbonViewTab (IVMRibbonViewTab ∈ VMRibbonViewTab.AllInterfaces)
+Roslyn lookup:           VMRibbonViewTab.FindImplementationForInterfaceMember(constructedMember)
+  └─ returns symbol:     ViewModelBase.PropertyChanged
+     └─ ContainingType:  ViewModelBase (IVMRibbonViewTab ∉ ViewModelBase.AllInterfaces)
+~~~
+
+### Previous failure and graph decision
+
+Phase 2 iterates every interface member (`AnalyzeEventRelationships`, `AnalyzeMethodRelationships`,
+`AnalyzeAccessorAbstractions` for split property accessors) and emitted `implementingElement
+Implements interfaceMember` for whatever symbol `FindImplementationForInterfaceMember` returned. In
+the example above, that created `ViewModelBase.PropertyChanged Implements IVMRibbonViewTab.PropertyChanged`.
+Once lifted to types or assemblies, the graph showed a false reverse dependency — and even a
+cross-assembly cycle — from the base library down into the application layer, which also misled
+subtype queries (`BuiltInCodeGraphQueries`), the Feature Map and collapsed graph edges.
+
+`FindImplementationsForInterfaceMember` now keeps a resolved `implementation` only when its declaring
+type actually implements the target interface — either directly (`implementation.ContainingType` is
+`implementingType`) or through `implementation.ContainingType.AllInterfaces` matched by
+`OriginalDefinition.Key()`.
+
+- **Unrelated base member (`Derived : Base, IContract`):** no `Base.Member Implements IContract.Member`
+  edge is emitted. The real compile-time relationships remain `Derived Inherits Base` and
+  `Derived Implements IContract`.
+- **Legitimate base implementation (`Base : IContract`, `Derived : Base`, including generic
+  `Base<T> : IContract<T>`):** `Base.AllInterfaces` contains `IContract`, so
+  `Base.Member Implements IContract.Member` is preserved.
+- **Member declared on the derived type (`Derived : Base, IContract` with its own member):**
+  `ContainingType` is `Derived`, so `Derived.Member Implements IContract.Member` is emitted.
+
+As a companion consistency fix, `RelationshipClassifier.IsRelationshipRelevantForCycle` now also
+excludes `Event Implements Event` and `Event Overrides Event` edges, matching `Method`, `Property` and
+`PropertyAccessor`.
+
+### Boundaries
+
+This choice preserves compile-time dependency direction at the cost of runtime-dispatch completeness
+for this pattern: calling `IContract.Member` on a `Derived` instance still dispatches to `Base.Member`
+at runtime, so `DeadCodeAnalysis` liveness propagation and `CodeGraphExplorer.FollowIncomingCalls` do
+not bridge from `IContract.Member` into an unrelated `Base.Member`. `RecordExternalInterfaceImplementations`
+is intentionally unchanged: it writes external-contract hints to `ExternalContractStore` rather than
+adding graph edges, so it cannot fabricate reverse dependencies.
+
+### Regression coverage
+
+- [InheritedInterfaceMemberImplementsParseTests](../../tests/Tests/UnitTests/Parser/InheritedInterfaceMemberImplementsParseTests.cs)
+  verifies suppression of false `Base.* -> IContract.*` edges for events, methods, split property
+  accessors and generic base classes while keeping legitimate base implementations and derived-owned
+  members.
+- [GenericMemberResolutionParseTests](../../tests/Tests/UnitTests/Parser/GenericMemberResolutionParseTests.cs)
+  was updated so `Base<T>` genuinely implements `IContract<T>` (the fixture previously relied on an
+  unrelated `Base<T>` to trigger constructed-member normalization).
+- [CycleFinderTests](../../tests/Tests/UnitTests/Cycles/CycleFinderTests.cs)
+  (`EventImplementsAndOverrides_AreNotRelevantForCycle`) pins the cycle-classifier exclusion for events.
