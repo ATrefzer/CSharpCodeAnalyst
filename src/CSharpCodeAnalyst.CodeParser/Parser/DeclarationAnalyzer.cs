@@ -628,13 +628,28 @@ internal class DeclarationAnalyzer
             }
 
             var implementation = implementingType.FindImplementationForInterfaceMember(constructedMember);
-            if (implementation is not null)
+            if (implementation is not null &&
+                (SymbolEqualityComparer.Default.Equals(implementation.ContainingType, implementingType) ||
+                 TypeImplementsInterface(implementation.ContainingType, interfaceKey)))
             {
                 results.Add(implementation);
             }
         }
 
         return results;
+    }
+
+    /// <summary>
+    ///     A derived type (<c>class Derived : Base, IContract</c>) can satisfy <c>IContract.Member</c>
+    ///     through an inherited public member of <c>Base</c> even though <c>Base</c> does not implement
+    ///     <c>IContract</c> and has no dependency on it. Roslyn's
+    ///     <see cref="INamedTypeSymbol.FindImplementationForInterfaceMember" /> returns <c>Base.Member</c>
+    ///     in that case. Emitting <c>Base.Member -Implements-&gt; IContract.Member</c> would fabricate a
+    ///     reverse dependency (and even cross-assembly cycles) from <c>Base</c> to <c>IContract</c>.
+    /// </summary>
+    private static bool TypeImplementsInterface(INamedTypeSymbol? type, string interfaceKey)
+    {
+        return type is not null && type.AllInterfaces.Any(i => i.OriginalDefinition.Key() == interfaceKey);
     }
 
     /// <summary>

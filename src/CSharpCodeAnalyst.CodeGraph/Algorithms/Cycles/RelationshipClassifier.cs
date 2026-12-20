@@ -34,6 +34,10 @@ public static class RelationshipClassifier
                                                        && relationship.Type == RelationshipType.Implements:
             case CodeElementType.PropertyAccessor when target.ElementType is CodeElementType.PropertyAccessor
                                                        && relationship.Type == RelationshipType.Overrides:
+            case CodeElementType.Event when target.ElementType is CodeElementType.Event
+                                            && relationship.Type == RelationshipType.Implements:
+            case CodeElementType.Event when target.ElementType is CodeElementType.Event
+                                            && relationship.Type == RelationshipType.Overrides:
                 return false;
             default:
                 return true;

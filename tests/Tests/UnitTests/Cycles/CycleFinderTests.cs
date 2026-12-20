@@ -352,6 +352,27 @@ public class CycleFinderTests
         Assert.That(scc.CodeGraph.Nodes.ContainsKey("C"));
     }
 
+    [Test]
+    public void EventImplementsAndOverrides_AreNotRelevantForCycle()
+    {
+        var graph = new CodeGraph();
+        var ifaceEvent = new CodeElement("IEv", CodeElementType.Event, "Changed", "IContract.Changed", null);
+        var baseEvent = new CodeElement("BEv", CodeElementType.Event, "Changed", "Base.Changed", null);
+        var derivedEvent = new CodeElement("DEv", CodeElementType.Event, "Changed", "Derived.Changed", null);
+        graph.Nodes[ifaceEvent.Id] = ifaceEvent;
+        graph.Nodes[baseEvent.Id] = baseEvent;
+        graph.Nodes[derivedEvent.Id] = derivedEvent;
+
+        var implementsRel = new Relationship(baseEvent.Id, ifaceEvent.Id, RelationshipType.Implements);
+        var overridesRel = new Relationship(derivedEvent.Id, baseEvent.Id, RelationshipType.Overrides);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(RelationshipClassifier.IsRelationshipRelevantForCycle(graph, implementsRel), Is.False);
+            Assert.That(RelationshipClassifier.IsRelationshipRelevantForCycle(graph, overridesRel), Is.False);
+        });
+    }
+
     private static CodeGraph CreateCodeGraphForShouldFindScc()
     {
         var codeStructure = new CodeGraph();

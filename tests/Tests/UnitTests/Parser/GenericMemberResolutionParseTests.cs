@@ -9,20 +9,20 @@ public class GenericMemberResolutionParseTests : InMemoryParseTestBase
         using System;
         namespace Demo;
         class Token { }
-        interface IContract
+        interface IContract<T>
         {
-            int Value { get; set; }
-            void Run(int value);
-            event Action<int> Changed;
+            T Value { get; set; }
+            void Run(T value);
+            event Action<T> Changed;
         }
-        class Base<T>
+        class Base<T> : IContract<T>
         {
             public T Value { get; set; }
             public T this[int index] { get => Value; set => Value = value; }
             public void Run(T value) { }
             public event Action<T> Changed;
         }
-        class Derived : Base<int>, IContract { }
+        class Derived : Base<int> { }
         class Subscriber<T>
         {
             public void Handle(T value) { }
@@ -57,7 +57,7 @@ public class GenericMemberResolutionParseTests : InMemoryParseTestBase
     [TestCase("Changed")]
     public void InheritedGenericImplementation_ResolvesToBaseMember(string member)
     {
-        Assert.That(RelsOf(RelationshipType.Implements), Does.Contain($"Base<T>.{member} -> IContract.{member}"));
+        Assert.That(RelsOf(RelationshipType.Implements), Does.Contain($"Base<T>.{member} -> IContract<T>.{member}"));
     }
 
     [Test]
