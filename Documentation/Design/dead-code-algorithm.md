@@ -51,44 +51,80 @@ Bevor irgendetwas markiert wird, landet jede Beziehung im Graphen in genau einem
 
 ### Wie „lebt“ berechnet wird (`MarkReferenced`)
 
-Stell dir den Code als Hierarchiebaum vor. Wenn Element `Quelle` auf Element `Ziel` verweist, wird alles markiert, was diese Kante **von außen betritt**:
+Das Ergebnis dieses Schritts ist ein einziges `HashSet<string>` namens **`referenced`** – die Menge aller Element-IDs, die mindestens einmal **von außen benutzt** wurden. Am Ende lautet die Frage *„Lebt dieses Element?“* schlicht: **Steht seine ID in `referenced`?**
+
+Jedes Code-Element hängt im `CodeGraph` über `.Parent` in verschachtelten **Containern**:
 
 ```text
-Beispiel 1: B.Run() ruft A.Calculate() auf
-
-1. Vorfahrenkette der Quelle sammeln:  B.Run -> B -> MyApp -> Assembly
-2. Vom Ziel nach oben laufen und markieren, bis man die Quellkette trifft:
-      A.Calculate   -> MARKIEREN
-      A             -> MARKIEREN
-      MyApp         -> steckt schon in der Quellkette -> STOPP!
+Assembly (MyApp.dll)
+ └── Namespace (MyApp)
+      ├── Klasse Program
+      │    └── Methode Main()
+      ├── Klasse Billing
+      │    └── Methode Calculate()
+      └── Klasse DeadHelper
+           ├── Methode Foo()
+           └── Methode Bar()
 ```
 
-Ergebnis: `A.Calculate` und `A` leben. Der gemeinsame Namespace `MyApp` wird nicht markiert.
+Schau dir zwei Aufrufe im selben Namespace `MyApp` an:
 
-Und jetzt schau, was passiert, wenn eine tote Klasse nur mit sich selbst spricht:
+```mermaid
+flowchart LR
+    subgraph NS["Namespace MyApp"]
+        subgraph Prog["class Program"]
+            Main["Main()"]
+        end
+        subgraph Bill["class Billing"]
+            Calc["Calculate()"]
+        end
+        subgraph Dead["class DeadHelper"]
+            Foo["Foo()"]
+            Bar["Bar()"]
+        end
+    end
 
-```csharp
-class DeadHelper
-{
-    public void Foo() => Bar();
-    private void Bar() { }
-}
+    Main -- "Calls (von aussen in Billing!)" --> Calc
+    Foo -- "Calls (bleibt innerhalb DeadHelper)" --> Bar
 ```
+
+Wenn eine Verweiskante von einer **Quelle** zu einem **Ziel** zeigt, will der Algorithmus genau die Container markieren, in die diese Kante **von außen** eintritt. Das rechnet `MarkReferenced` in zwei einfachen Schritten über `.Parent` aus:
+
+1. **Alle Container der Quelle sammeln (`sourceChain`):**
+   Man läuft von der Quelle über `.Parent` bis zur Assembly nach oben. Das sind alle Container, in denen die Quelle liegt:
+   - Bei `Program.Main()`: `{ Main, Program, MyApp, MyApp.dll }`
+   - Bei `DeadHelper.Foo()`: `{ Foo, DeadHelper, MyApp, MyApp.dll }`
+
+2. **Vom Ziel über `.Parent` nach oben laufen und markieren – bis man einen gemeinsamen Container trifft:**
+   Auf jeder Stufe prüft der Code schlicht: **`sourceChain.Contains(current.Id)`** *(also: liegt dieser Container schon in `sourceChain` – d. h. sitzt die Quelle auch schon darin?)*.
+   - **Nein** → der Aufruf kam von außen herein → `referenced.Add(current.Id)` und weiter zu `current.Parent`.
+   - **Ja** → gemeinsamer Container erreicht → **Stopp!**
 
 ```text
-Beispiel 2: DeadHelper.Foo() ruft DeadHelper.Bar() auf
+Beispiel 1: Program.Main() -> Billing.Calculate()
+  Schritt 1 (Quelle):  sourceChain = { Main, Program, MyApp, MyApp.dll }
 
-1. Vorfahrenkette der Quelle:  DeadHelper.Foo -> DeadHelper -> MyApp -> Assembly
-2. Vom Ziel nach oben:
-      DeadHelper.Bar -> MARKIEREN (wurde von außen in Bar betreten)
-      DeadHelper     -> steckt schon in der Quellkette -> STOPP!
+  Schritt 2 (vom Ziel nach oben):
+    Calculate  -> in sourceChain?  Nein -> referenced.Add(Calculate) ✅
+    Billing    -> in sourceChain?  Nein -> referenced.Add(Billing)   ✅
+    MyApp      -> in sourceChain?  JA!  -> STOPP!                    ❌
+
+Beispiel 2: DeadHelper.Foo() -> DeadHelper.Bar()
+  Schritt 1 (Quelle):  sourceChain = { Foo, DeadHelper, MyApp, MyApp.dll }
+
+  Schritt 2 (vom Ziel nach oben):
+    Bar        -> in sourceChain?  Nein -> referenced.Add(Bar)       ✅
+    DeadHelper -> in sourceChain?  JA!  -> STOPP!                    ❌
 ```
 
-Ergebnis: `DeadHelper` selbst wird **nicht** markiert! Und durch das Roll-up (Abschnitt 5) wird am Ende genau `DeadHelper` als tot gemeldet – und `DeadHelper.Bar` verschwindet mit darin.
+**Was genau dabei herauskommt:**
+- **`Billing` steht in `referenced`** → die Klasse lebt, obwohl nur `Billing.Calculate()` aufgerufen wurde und niemand `Billing` direkt als Typ genannt hat.
+- **`DeadHelper` steht *nicht* in `referenced`** → die Klasse ist tot! Dass `DeadHelper.Bar` trotzdem in `referenced` steht, stört nicht: Beim Roll-up (Abschnitt 5) gewinnt immer der äußerste tote Container (`DeadHelper`), und alles darin verschwindet mit ihm.
+- **Warum stört es nicht, dass `MyApp` ❌ bekommt?** `MyApp` ist ein Namespace – Namespaces und Assemblies werden in Filter 1 (`IsCandidate`) ohnehin nie als Dead Code gemeldet. Aber derselbe Stopp am gemeinsamen Container ist entscheidend, sobald der gemeinsame Container eine **äußere Klasse** ist (z. B. `Outer.A` ruft `Outer.B` auf): Weil der Aufstieg an `Outer` stoppt, hält sich eine unbenutzte Klasse mit verschachtelten Hilfsklassen nicht selbst am Leben.
 
 **Merksatz:**
-- Eine Klasse **lebt**, sobald irgendeines ihrer Member von außen benutzt wird – auch wenn der Klassenname selbst nirgends direkt genannt wird.
-- Eine Klasse **kann sich nicht selbst am Leben halten** – interne Aufrufe zwischen Geschwister-Methoden überschreiten nie die Grenze der Klasse.
+- **Eine Klasse lebt**, sobald irgendeines ihrer Member von außen benutzt wird.
+- **Eine Klasse kann sich nicht selbst am Leben halten** – Aufrufe zwischen Geschwister-Methoden (oder verschachtelten Klassen) treffen auf die eigene Klasse als gemeinsamen Container, und der Aufstieg stoppt sofort.
 
 ---
 
@@ -279,7 +315,7 @@ Trägt ein Typ ein Serialisierungs-Attribut (`[Serializable]`, `[DataContract]`,
 ### Filter 3: Roll-up – nur der oberste tote Knoten (`HasUnreferencedAncestor`)
 Ist eine ganze Klasse tot, willst du **eine** Zeile für die Klasse – nicht 15 Zeilen für jede Methode und jedes Feld darin.
 
-> **Subtiles Detail: Ganze Vorfahrenkette prüfen, nicht nur `Parent`!**
+> **Subtiles Detail: Alle äußeren Container prüfen, nicht nur das direkte `Parent`!**
 > Schau dir diese tote Klasse an:
 > ```csharp
 > class DeadReport
@@ -289,10 +325,10 @@ Ist eine ganze Klasse tot, willst du **eine** Zeile für die Klasse – nicht 15
 > }
 > ```
 > - `DeadReport` ist tot (niemand von außen ruft sie).
-> - Innerhalb von `DeadReport` liest `Print()` den Getter `get_Title` → damit wird `get_Title` **und sein Parent `Title`** markiert!
-> - Der unbenutzte Setter `set_Title` ist unreferenziert, hat aber einen „lebendigen“ Parent (`Title`) und einen toten Großvater (`DeadReport`).
+> - Innerhalb von `DeadReport` liest `Print()` den Getter `get_Title` → der Aufruf betritt `Title` von außen, also landen `get_Title` **und sein `Parent` `Title`** in `referenced`!
+> - Der unbenutzte Setter `set_Title` fehlt in `referenced`, hat aber ein „lebendiges“ `Parent` (`Title`) und einen toten übergeordneten Container (`DeadReport`).
 >
-> Würde Roll-up nur `element.Parent` prüfen, erschiene `set_Title` als zweite, völlig unsinnige Zeile neben `DeadReport`. Durch die Prüfung der gesamten Vorfahrenkette verschwindet `set_Title` sauber in `DeadReport`.
+> Würde Roll-up nur `element.Parent` prüfen, erschiene `set_Title` als zweite, völlig unsinnige Zeile neben `DeadReport`. Weil stattdessen die gesamte `Parent`-Kette nach oben geprüft wird, verschwindet `set_Title` sauber in `DeadReport`.
 
 **Einzelne Property-Accessoren auf lebendigen Klassen:**
 Lebt eine Klasse dagegen, und eine Property wird nur geschrieben (`set_Prop`), aber nirgends gelesen (`get_Prop`), dann wird **`get_Prop` bewusst als einzelner Fund gemeldet**. Das beantwortet die praktisch sehr wertvolle Frage: *„Wird dieser Wert überhaupt jemals wieder gelesen?“*
