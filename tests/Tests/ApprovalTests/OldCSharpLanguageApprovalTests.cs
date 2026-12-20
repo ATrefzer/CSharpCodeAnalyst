@@ -268,7 +268,7 @@ public class OldCSharpLanguageApprovalTests : ApprovalTestBase
 
         var expected = new HashSet<string>
         {
-            "Old.CSharpLanguage.global.CSharpLanguage.MissingInterface.BaseStorage.Load -> Old.CSharpLanguage.global.CSharpLanguage.MissingInterface.IStorage.Load",
+            // BaseStorage does not implement IStorage itself, so BaseStorage.Load must not get an Implements edge to IStorage.Load.
             "Old.CSharpLanguage.global.CSharpLanguage.StructWithInterface.Method -> Old.CSharpLanguage.global.CSharpLanguage.IStructInterface.Method",
 
             // Regression Hierarchies
@@ -477,10 +477,9 @@ public class OldCSharpLanguageApprovalTests : ApprovalTestBase
     }
 
     [Test]
-    public void Find_Interface_Implementation_In_BaseClass()
+    public void Inherited_Member_From_BaseClass_Without_Interface_Creates_No_Implements_Edge()
     {
         var graph = GetTestAssemblyGraph();
-        // This case is not covered yet
         var iStorage = graph.Nodes.Values.Single(n => n.Name == "IStorage");
         var baseStorage = graph.Nodes.Values.Single(n => n.Name == "BaseStorage");
         var storage = graph.Nodes.Values.Single(n => n.Name == "Storage");
@@ -492,7 +491,8 @@ public class OldCSharpLanguageApprovalTests : ApprovalTestBase
         Assert.That(
             storage.Relationships.Any(d => d.TargetId == baseStorage.Id && d.Type == RelationshipType.Inherits), Is.True);
 
-        // Not detected!
-        Assert.That(load.Relationships.Any(d => d.TargetId == iLoad.Id && d.Type == RelationshipType.Implements), Is.True);
+        // BaseStorage does not implement IStorage and has no dependency on it.
+        // Emitting BaseStorage.Load -Implements-> IStorage.Load would fabricate a false reverse dependency.
+        Assert.That(load.Relationships.Any(d => d.TargetId == iLoad.Id && d.Type == RelationshipType.Implements), Is.False);
     }
 }
