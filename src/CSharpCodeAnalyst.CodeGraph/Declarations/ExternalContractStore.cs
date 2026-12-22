@@ -25,7 +25,9 @@ namespace CSharpCodeAnalyst.CodeGraph.Declarations;
 ///         <i>is</i> part of the analyzed code, but not known to the type declaring the implementation. In
 ///         <c>class Derived : Base, IRun</c> a call to <c>IRun.Run</c> can land in <c>Base.Run</c>, although
 ///         <c>Base</c> does not depend on <c>IRun</c>. An <c>Implements</c> edge would invent that
-///         dependency, so the pair is recorded here and only the dead code analysis reads it.
+///         dependency, so the pair is recorded here. It is read where the
+///         question is which code runs, not which code depends on which: the dead code analysis and the call
+///         tracing of <see cref="Exploration.CodeGraphExplorer" />.
 ///     </para>
 ///     <para>
 ///         Filled from the parallel phase 2 of the parser, hence the concurrent dictionaries.
@@ -69,17 +71,25 @@ public sealed class ExternalContractStore
 
     /// <summary>
     ///     Records that an inherited member satisfies an interface member of a derived type. Several derived
-    ///     types may lead to the same pair, and one member may satisfy several interfaces.
+    ///     types may lead to the same pair of members, and one member may satisfy several interfaces.
     /// </summary>
-    public void AddInheritedImplementation(string memberId, string contractMemberId)
+    public void AddInheritedImplementation(string memberId, string contractMemberId, string implementingTypeId)
     {
-        _inheritedImplementations.TryAdd(new InheritedImplementation(memberId, contractMemberId), 0);
+        _inheritedImplementations.TryAdd(new InheritedImplementation(memberId, contractMemberId, implementingTypeId), 0);
     }
 
     public void Clear()
     {
         _contracts.Clear();
         _inheritedImplementations.Clear();
+    }
+
+    /// <summary>An independent copy, for a reader that must not see the store change.</summary>
+    public ExternalContractStore Clone()
+    {
+        var clone = new ExternalContractStore();
+        clone.LoadFrom(_contracts, _inheritedImplementations.Keys);
+        return clone;
     }
 
     /// <summary>

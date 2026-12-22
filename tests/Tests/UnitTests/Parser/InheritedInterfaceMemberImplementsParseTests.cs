@@ -101,6 +101,26 @@ public class InheritedInterfaceMemberImplementsParseTests : InMemoryParseTestBas
                                       public class LegitGenericDerived : LegitGenericBase<int>
                                       {
                                       }
+
+                                      // Inherits the connection between UnrelatedBase and IContract, adds nothing to it.
+                                      public class FurtherDown : DerivedSatisfyingViaBase
+                                      {
+                                      }
+
+                                      // Two constructions of one interface, each brought in by a different type.
+                                      public class TwoHandlers
+                                      {
+                                          public void Handle(int item) { }
+                                          public void Handle(string item) { }
+                                      }
+
+                                      public class HandlesInt : TwoHandlers, IGenericContract<int>
+                                      {
+                                      }
+
+                                      public class HandlesBoth : HandlesInt, IGenericContract<string>
+                                      {
+                                      }
                                       """;
 
     [Test]
@@ -166,21 +186,24 @@ public class InheritedInterfaceMemberImplementsParseTests : InMemoryParseTestBas
 
     /// <summary>
     ///     The pairs without an edge are recorded beside the graph, because a call to the interface member
-    ///     still runs the inherited one. Genuine implementations have their edge and must not show up here.
+    ///     still runs the inherited one. Genuine implementations have their edge and must not show up here,
+    ///     and neither must a type that only inherits the connection (FurtherDown).
     /// </summary>
     [Test]
     public void InheritedMembers_AreRecordedBesideTheGraph()
     {
         var recorded = ExternalContracts.InheritedImplementations
-            .Select(i => $"{PathOf(Graph.Nodes[i.MemberId])} -> {PathOf(Graph.Nodes[i.ContractMemberId])}");
+            .Select(i => $"{PathOf(Graph.Nodes[i.MemberId])} -> {PathOf(Graph.Nodes[i.ContractMemberId])} by {PathOf(Graph.Nodes[i.ImplementingTypeId])}");
 
         Assert.That(recorded, Is.EquivalentTo(new[]
         {
-            "ViewModelBase.PropertyChanged -> IVMRibbonViewTab.PropertyChanged",
-            "UnrelatedBase.Execute -> IContract.Execute",
-            "UnrelatedBase.Title.get_Title -> IContract.Title.get_Title",
-            "UnrelatedBase.Title.set_Title -> IContract.Title.set_Title",
-            "UnrelatedGenericBase<T>.Handle -> IGenericContract<T>.Handle"
+            "ViewModelBase.PropertyChanged -> IVMRibbonViewTab.PropertyChanged by VMRibbonViewTab",
+            "UnrelatedBase.Execute -> IContract.Execute by DerivedSatisfyingViaBase",
+            "UnrelatedBase.Title.get_Title -> IContract.Title.get_Title by DerivedSatisfyingViaBase",
+            "UnrelatedBase.Title.set_Title -> IContract.Title.set_Title by DerivedSatisfyingViaBase",
+            "UnrelatedGenericBase<T>.Handle -> IGenericContract<T>.Handle by DerivedGenericViaBase",
+            "TwoHandlers.Handle -> IGenericContract<T>.Handle by HandlesInt",
+            "TwoHandlers.Handle -> IGenericContract<T>.Handle by HandlesBoth"
         }));
     }
 }

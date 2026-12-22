@@ -347,6 +347,33 @@ public class DeadCodeAnalysisTests
         });
     }
 
+    [TestCase(true)]
+    [TestCase(false)]
+    public void Calculate_InheritedImplementation_CountsOnlyWhileTheDerivedTypeExists(bool derivedExists)
+    {
+        // class Derived : Base, IRun - deleting Derived in the refactoring simulation leaves nobody who
+        // could turn a call to IRun.Run into one of Base.Run.
+        var contract = _graph.CreateInterface("IRun");
+        var contractMember = _graph.CreateMethod("IRun.Run", contract);
+        var baseClass = _graph.CreateClass("Base");
+        var member = _graph.CreateMethod("Base.Run", baseClass);
+        if (derivedExists)
+        {
+            _graph.CreateClass("Derived");
+        }
+
+        var user = _graph.CreateClass("User");
+        Rel(user, contractMember, RelationshipType.Calls);
+        Rel(user, baseClass, RelationshipType.Uses);
+
+        var store = new ExternalContractStore();
+        store.AddInheritedImplementation(member.Id, contractMember.Id, "Derived");
+
+        var reported = DeadCodeAnalysis.Calculate(_graph, store).Select(f => f.Element.Id);
+
+        Assert.That(reported.Contains(member.Id), Is.EqualTo(!derivedExists));
+    }
+
     [Test]
     public void Calculate_ExternalContractFromTheStore_ReportedWithTheContractName()
     {

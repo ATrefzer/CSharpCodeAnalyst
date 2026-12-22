@@ -636,13 +636,33 @@ internal class DeclarationAnalyzer
                 if (!DeclaringTypeImplementsInterface(implementingSymbol, implementingType, symbol.ContainingType))
                 {
                     // No edge, but a call to the interface member still runs this code.
-                    _externalContracts.AddInheritedImplementation(implementingElement.Id, element.Id);
+                    RecordInheritedImplementation(implementingElement, element, implementingSymbol, implementingType, symbol);
                     continue;
                 }
 
                 var locations = implementingSymbol.GetSymbolLocations();
                 _builder.AddRelationship(implementingElement, RelationshipType.Implements, element, locations, RelationshipAttribute.None);
             }
+        }
+    }
+
+    /// <summary>
+    ///     Records the type that brings an inherited member and an interface together. For
+    ///     <c>class Derived : Base, IRun</c> that is <c>Derived</c>. A type further down inherits the
+    ///     connection and adds nothing, so it is left out.
+    /// </summary>
+    private void RecordInheritedImplementation(CodeElement memberElement, CodeElement contractElement,
+        ISymbol member, INamedTypeSymbol implementingType, ISymbol contractMember)
+    {
+        if (implementingType.BaseType is { } baseType && _builder.FindInternalCodeElement(baseType) is not null &&
+            FindImplementationsForInterfaceMember(contractMember, baseType).Contains(member, SymbolEqualityComparer.Default))
+        {
+            return;
+        }
+
+        if (_builder.FindInternalCodeElement(implementingType) is { } implementingTypeElement)
+        {
+            _externalContracts.AddInheritedImplementation(memberElement.Id, contractElement.Id, implementingTypeElement.Id);
         }
     }
 

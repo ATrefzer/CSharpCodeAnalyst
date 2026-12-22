@@ -254,7 +254,7 @@ class Base { public void Run() { } }        // kennt IRun nicht
 class Derived : Base, IRun { }              // erfüllt IRun mit Base.Run
 ```
 
-Ein Aufruf von `IRun.Run` landet in `Base.Run`. Im Graphen steht dazu bewusst **keine** `Implements`-Kante, denn `Base` hängt nicht von `IRun` ab; die Kante würde eine falsche Abhängigkeit (bis hin zu Zyklen zwischen Assemblies) erfinden. Der Parser legt das Paar stattdessen neben dem Graphen ab (`ExternalContractStore.InheritedImplementations`). Für die Lebendigkeit zählt es wie jede andere Implementierung: Wird `IRun.Run` gerufen, lebt `Base.Run`; wird es nie gerufen, steht an `Base.Run` die Notiz `Implements unused contract: IRun.Run`.
+Ein Aufruf von `IRun.Run` landet in `Base.Run`. Im Graphen steht dazu bewusst **keine** `Implements`-Kante, denn `Base` hängt nicht von `IRun` ab; die Kante würde eine falsche Abhängigkeit (bis hin zu Zyklen zwischen Assemblies) erfinden. Der Parser legt das Paar stattdessen neben dem Graphen ab, zusammen mit der verbindenden Klasse `Derived` (`ExternalContractStore.InheritedImplementations`). Für die Lebendigkeit zählt es wie jede andere Implementierung: Wird `IRun.Run` gerufen, lebt `Base.Run`; wird es nie gerufen, steht an `Base.Run` die Notiz `Implements unused contract: IRun.Run`.
 
 ### Contracts von Properties
 

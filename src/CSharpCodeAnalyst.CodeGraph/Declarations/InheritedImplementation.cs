@@ -6,4 +6,8 @@ namespace CSharpCodeAnalyst.CodeGraph.Declarations;
 /// </summary>
 /// <param name="MemberId">The member declared in the base class (<c>Base.Run</c>).</param>
 /// <param name="ContractMemberId">The interface member it satisfies (<c>IRun.Run</c>).</param>
-public sealed record InheritedImplementation(string MemberId, string ContractMemberId);
+/// <param name="ImplementingTypeId">
+///     The type that brings the two together (<c>Derived</c>): it inherits the member and implements the
+///     interface. Without it nothing connects them.
+/// </param>
+public sealed record InheritedImplementation(string MemberId, string ContractMemberId, string ImplementingTypeId);

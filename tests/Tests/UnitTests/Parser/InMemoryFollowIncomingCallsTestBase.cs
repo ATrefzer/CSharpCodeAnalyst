@@ -12,11 +12,19 @@ public abstract class InMemoryFollowIncomingCallsTestBase : InMemoryParseTestBas
 {
     protected SearchResult FollowIncomingCalls(string originPath)
     {
-        var explorer = new CodeGraphExplorer();
-        explorer.LoadCodeGraph(Graph);
+        return CreateExplorer().FollowIncomingCallsHeuristically(IdOf(originPath));
+    }
 
-        var origin = Graph.Nodes.Values.Single(e => PathOf(e) == originPath);
-        return explorer.FollowIncomingCallsHeuristically(origin.Id);
+    protected CodeGraphExplorer CreateExplorer()
+    {
+        var explorer = new CodeGraphExplorer(ExternalContracts);
+        explorer.LoadCodeGraph(Graph);
+        return explorer;
+    }
+
+    protected string IdOf(string path)
+    {
+        return Graph.Nodes.Values.Single(e => PathOf(e) == path).Id;
     }
 
     protected string[] RelationshipsOf(SearchResult result)

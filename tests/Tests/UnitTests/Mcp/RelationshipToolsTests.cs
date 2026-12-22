@@ -1,5 +1,7 @@
 ﻿using CodeParserTests.Helper;
+using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Graph;
+using CSharpCodeAnalyst.Mcp.Contracts;
 using CSharpCodeAnalyst.Mcp.Tools;
 
 namespace CodeParserTests.UnitTests.Mcp;
@@ -341,6 +343,52 @@ public class RelationshipToolsTests
             Assert.That(await tools.FindIncomingRelationshipsAsync("x"), Does.Contain("No project"));
             Assert.That(await tools.FindIncomingCallsAsync("x"), Does.Contain("No project"));
             Assert.That(await tools.FindPathsBetweenAsync("x", "y"), Does.Contain("No project"));
+        });
+    }
+
+    /// <summary>
+    ///     "class Derived : Base, IRun" with Run declared in Base. There is no edge between Base.Run and
+    ///     IRun.Run, only what the parser recorded beside the graph.
+    /// </summary>
+    private (CodeElement Member, CodeElement ContractMember, CodeElement Caller) CreateInheritedImplementation()
+    {
+        var contract = _graph.CreateInterface("IRun");
+        var contractMember = _graph.CreateMethod("IRun.Run", contract);
+        var baseClass = _graph.CreateClass("RunBase");
+        var member = _graph.CreateMethod("RunBase.Run", baseClass);
+        var derived = _graph.CreateClass("Runner");
+        var caller = _graph.CreateMethod("OrderController.Start", _controller);
+        Link(derived, baseClass, RelationshipType.Inherits);
+        Link(derived, contract, RelationshipType.Implements);
+        Link(caller, contractMember, RelationshipType.Calls);
+
+        var contracts = new ExternalContractStore();
+        contracts.AddInheritedImplementation(member.Id, contractMember.Id, derived.Id);
+        _tools = new RelationshipTools(new FakeSnapshotSource(new GraphSnapshot(_graph) { ExternalContracts = contracts }));
+        return (member, contractMember, caller);
+    }
+
+    [Test]
+    public async Task IncomingCalls_OfAnInheritedImplementation_FindsTheCallerThroughTheInterface()
+    {
+        var (member, _, caller) = CreateInheritedImplementation();
+
+        Assert.That(await _tools.FindIncomingCallsAsync(member.Id), Does.Contain(caller.Id));
+    }
+
+    [Test]
+    public async Task Inheritance_OfAnInheritedImplementation_NamesTheOtherSideAndTheTypeBetween()
+    {
+        var (member, contractMember, _) = CreateInheritedImplementation();
+
+        var fromMember = await _tools.FindInheritanceAsync(member.Id);
+        var fromContract = await _tools.FindInheritanceAsync(contractMember.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fromMember, Does.Contain(contractMember.Id).And.Contain("through: ").And.Contain("Runner"));
+            Assert.That(fromContract, Does.Contain(member.Id));
+            Assert.That(fromMember, Does.Not.Contain("No inheritance relationships"));
         });
     }
 }

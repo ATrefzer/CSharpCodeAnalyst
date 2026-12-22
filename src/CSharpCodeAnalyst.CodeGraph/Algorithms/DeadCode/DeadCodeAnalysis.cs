@@ -641,13 +641,19 @@ public static class DeadCodeAnalysis
     private static void CollectInheritedImplementations(Graph.CodeGraph graph, ExternalContractStore externalContracts,
         Dictionary<string, List<CodeElement>> implementations, Dictionary<string, List<CodeElement>> contracts)
     {
-        foreach (var (memberId, contractMemberId) in externalContracts.InheritedImplementations)
+        // Several derived types can connect the same two members; one of them is enough.
+        var pairs = externalContracts.InheritedImplementations
+            .Where(inherited => graph.Nodes.ContainsKey(inherited.ImplementingTypeId))
+            .Select(inherited => (inherited.MemberId, inherited.ContractMemberId))
+            .Distinct();
+
+        foreach (var (memberId, contractMemberId) in pairs)
         {
             var member = graph.TryGetCodeElement(memberId);
             var contractMember = graph.TryGetCodeElement(contractMemberId);
             if (member is null || contractMember is null)
             {
-                // Removed by a refactoring simulation.
+                // Removed by a refactoring simulation, like a missing implementing type.
                 continue;
             }
 

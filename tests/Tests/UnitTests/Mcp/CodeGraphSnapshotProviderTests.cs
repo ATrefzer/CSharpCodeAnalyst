@@ -1,3 +1,4 @@
+using CSharpCodeAnalyst.CodeGraph.Declarations;
 using System.Windows.Threading;
 using CodeParserTests.Helper;
 using CSharpCodeAnalyst.Features.Mcp;
@@ -37,7 +38,8 @@ public class CodeGraphSnapshotProviderTests
         ready.Wait();
 
         _dispatcher = dispatcher!;
-        _provider = new CodeGraphSnapshotProvider(_dispatcher);
+        _externalContracts = new ExternalContractStore();
+        _provider = new CodeGraphSnapshotProvider(_dispatcher, _externalContracts);
     }
 
     [TearDown]
@@ -46,6 +48,7 @@ public class CodeGraphSnapshotProviderTests
         _dispatcher.InvokeShutdown();
     }
 
+    private ExternalContractStore _externalContracts = null!;
     private Dispatcher _dispatcher = null!;
     private CodeGraphSnapshotProvider _provider = null!;
     private Thread _uiThread = null!;
@@ -61,6 +64,23 @@ public class CodeGraphSnapshotProviderTests
         var snapshot = await _provider.GetSnapshotAsync();
 
         Assert.That(snapshot, Is.Null);
+    }
+
+    [Test]
+    public async Task TheSnapshot_CarriesItsOwnCopyOfTheContracts()
+    {
+        // The order of the application: the graph first, the store right after it, both on the UI thread.
+        await _dispatcher.InvokeAsync(() =>
+        {
+            _provider.SetGraph(new TestCodeGraph());
+            _externalContracts.LoadFrom(new Dictionary<string, string>(),
+                [new InheritedImplementation("Base.Run", "IRun.Run", "Derived")]);
+        });
+
+        var snapshot = await _provider.GetSnapshotAsync();
+        await _dispatcher.InvokeAsync(_externalContracts.Clear);
+
+        Assert.That(snapshot!.ExternalContracts.InheritedImplementations, Has.Count.EqualTo(1));
     }
 
     [Test]

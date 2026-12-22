@@ -1,10 +1,17 @@
 ﻿using CSharpCodeAnalyst.CodeGraph.Algorithms.Cycles;
 using CSharpCodeAnalyst.CodeGraph.Contracts;
+using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 
 namespace CSharpCodeAnalyst.CodeGraph.Exploration;
 
-public class CodeGraphExplorer : ICodeGraphExplorer
+/// <param name="externalContracts">
+///     What the parser recorded beside the graph; read on every search, so a store that is refilled after
+///     an import needs no further notice. The explorer uses the
+///     <see cref="ExternalContractStore.InheritedImplementations" /> to get from an inherited member to the
+///     interface it satisfies. Optional - without it the call tracing stops at such a member.
+/// </param>
+public class CodeGraphExplorer(ExternalContractStore? externalContracts = null) : ICodeGraphExplorer
 {
     private Graph.CodeGraph? _codeGraph;
 
@@ -680,6 +687,10 @@ public class CodeGraphExplorer : ICodeGraphExplorer
         // The start element is added for convenience, so the result is self-contained.
         var foundElements = new HashSet<CodeElement> { start };
 
+        var inheritedImplementations = externalContracts?.InheritedImplementations ?? [];
+        var inheritedByMember = inheritedImplementations.ToLookup(i => i.MemberId);
+        var inheritedByContract = inheritedImplementations.ToLookup(i => i.ContractMemberId);
+
         // An element can be reached over several paths with different contexts. The context
         // (the forbidden call sources) is path dependent: implicit, "this" and "base" calls
         // and the abstraction walk pass the current context on, while instance, static and
@@ -716,6 +727,7 @@ public class CodeGraphExplorer : ICodeGraphExplorer
                     incoming.Where(d => d.Type is RelationshipType.Implements or RelationshipType.Overrides),
                     d => d.SourceId);
                 AddToProcessingQueue(specializedEvents, context);
+                AddToProcessingQueue(CollectInherited(inheritedByContract[element.Id], i => i.MemberId), context);
 
                 // The publisher side is unrelated to
                 // the subscriber's hierarchy, so continue as if the search started at the invoker.
@@ -774,6 +786,7 @@ public class CodeGraphExplorer : ICodeGraphExplorer
                     element.Relationships.Where(d => d.Type is RelationshipType.Implements or RelationshipType.Overrides),
                     d => d.TargetId);
                 AddToProcessingQueue(abstractions, context);
+                AddToProcessingQueue(CollectInherited(inheritedByMember[element.Id], i => i.ContractMemberId), context);
 
                 // If this element handles an event, the chain continues at the event.
                 var handledEvents = Collect(handledEventEdges, d => d.TargetId);
@@ -792,6 +805,25 @@ public class CodeGraphExplorer : ICodeGraphExplorer
 
             var elements = collected.Select(d => graph.Nodes[selectId(d)]).ToHashSet();
             foundElements.UnionWith(elements);
+            return elements;
+        }
+
+        // The same step for a member that satisfies the interface of a derived type. There is no edge
+        // between the two, so the result gets the types that connect them instead.
+        HashSet<CodeElement> CollectInherited(IEnumerable<InheritedImplementation> inherited,
+            Func<InheritedImplementation, string> selectId)
+        {
+            var elements = new HashSet<CodeElement>();
+            foreach (var implementation in inherited)
+            {
+                if (FindInheritedRoute(implementation) is { } route)
+                {
+                    foundRelationships.UnionWith(route.Relationships);
+                    foundElements.UnionWith(route.Elements);
+                    elements.Add(graph.Nodes[selectId(implementation)]);
+                }
+            }
+
             return elements;
         }
 
@@ -883,6 +915,92 @@ public class CodeGraphExplorer : ICodeGraphExplorer
     }
 
     /// <summary>
+    ///     How an inherited member and the interface member it satisfies are connected. In
+    ///     "class Derived : Base, IRun" a call to IRun.Run runs Base.Run, but Base does not know IRun, so
+    ///     the graph has no edge between the two members. What it does have is
+    ///     Base &lt;- Inherits - Derived - Implements -&gt; IRun, and that is returned together with both
+    ///     members. Null when the connection no longer exists, because a refactoring simulation removed one
+    ///     of the elements or cut one of the edges.
+    /// </summary>
+    private SearchResult? FindInheritedRoute(InheritedImplementation inherited)
+    {
+        if (_codeGraph is null ||
+            !_codeGraph.Nodes.TryGetValue(inherited.MemberId, out var member) ||
+            !_codeGraph.Nodes.TryGetValue(inherited.ContractMemberId, out var contractMember) ||
+            !_codeGraph.Nodes.TryGetValue(inherited.ImplementingTypeId, out var implementingType) ||
+            FindPathToBaseType(implementingType, GetMethodContainer(member)) is not { } pathToBase ||
+            FindPathToBaseType(implementingType, GetMethodContainer(contractMember)) is not { } pathToInterface)
+        {
+            return null;
+        }
+
+        var relationships = pathToBase.Union(pathToInterface).ToList();
+        var types = relationships.SelectMany(r => new[] { _codeGraph.Nodes[r.SourceId], _codeGraph.Nodes[r.TargetId] });
+        return new SearchResult(types.Union([member, contractMember]), relationships);
+    }
+
+    /// <summary>
+    ///     The shortest chain of "Inherits" / "Implements" edges from a type up to one of its base types or
+    ///     interfaces, or null when there is none.
+    /// </summary>
+    private List<Relationship>? FindPathToBaseType(CodeElement type, CodeElement? baseType)
+    {
+        if (_codeGraph is null || baseType is null)
+        {
+            return null;
+        }
+
+        var reachedBy = new Dictionary<string, Relationship>();
+        var queue = new Queue<CodeElement>();
+        queue.Enqueue(type);
+
+        while (queue.Count > 0)
+        {
+            var current = queue.Dequeue();
+            if (current.Id == baseType.Id)
+            {
+                var path = new List<Relationship>();
+                for (var id = baseType.Id; id != type.Id; id = reachedBy[id].SourceId)
+                {
+                    path.Add(reachedBy[id]);
+                }
+
+                return path;
+            }
+
+            foreach (var relationship in current.Relationships)
+            {
+                if (relationship.Type is RelationshipType.Inherits or RelationshipType.Implements &&
+                    relationship.TargetId != type.Id &&
+                    _codeGraph.Nodes.TryGetValue(relationship.TargetId, out var target) &&
+                    reachedBy.TryAdd(target.Id, relationship))
+                {
+                    queue.Enqueue(target);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Adds the inherited implementations to the result of a search for abstractions or specializations.
+    /// </summary>
+    private SearchResult WithInherited(IEnumerable<CodeElement> elements, IEnumerable<Relationship> relationships,
+        Func<InheritedImplementation, bool> isMatch)
+    {
+        var routes = (externalContracts?.InheritedImplementations ?? [])
+            .Where(isMatch)
+            .Select(FindInheritedRoute)
+            .OfType<SearchResult>()
+            .ToList();
+
+        return new SearchResult(
+            elements.Union(routes.SelectMany(route => route.Elements)),
+            relationships.Union(routes.SelectMany(route => route.Relationships)));
+    }
+
+    /// <summary>
     ///     subclass -- inherits--> baseclass
     /// </summary>
     public SearchResult FindFullInheritanceTree(string id)
@@ -915,7 +1033,7 @@ public class CodeGraphExplorer : ICodeGraphExplorer
             .Where(d => d.Type is RelationshipType.Overrides or RelationshipType.Inherits or RelationshipType.Implements)
             .ToList();
         var specializations = relationships.Select(m => _codeGraph.Nodes[m.SourceId]).ToList();
-        return new SearchResult(specializations, relationships);
+        return WithInherited(specializations, relationships, inherited => inherited.ContractMemberId == element.Id);
     }
 
     /// <summary>
@@ -935,7 +1053,7 @@ public class CodeGraphExplorer : ICodeGraphExplorer
                 d.Type is RelationshipType.Overrides or RelationshipType.Inherits or RelationshipType.Implements &&
                 d.SourceId == element.Id).ToList();
         var abstractions = relationships.Select(m => _codeGraph.Nodes[m.TargetId]).ToList();
-        return new SearchResult(abstractions, relationships);
+        return WithInherited(abstractions, relationships, inherited => inherited.MemberId == element.Id);
     }
 
 

@@ -102,14 +102,15 @@ public partial class App
         // project load, read by the Method Complexity analyzer.
         var metricStore = new CodeGraph.Metrics.MetricStore();
 
-        // Same shape: which members implement a contract from outside the analyzed code. Read by the
-        // Dead Code analyzer, which would otherwise report every framework override as unused.
+        // Same shape: which members implement a contract the graph has no edge for. Read by the Dead Code
+        // analyzer, which would otherwise report every framework override as unused, and by the call
+        // tracing in the explorer and the MCP server.
         var externalContractStore = new CodeGraph.Declarations.ExternalContractStore();
 
         var analyzerManager = new AnalyzerManager();
         analyzerManager.LoadAnalyzers(messaging, uiNotification, metricStore, externalContractStore);
 
-        var explorer = new CodeGraphExplorer();
+        var explorer = new CodeGraphExplorer(externalContractStore);
         var mainWindow = new MainWindow();
 
         // The shared, render-agnostic model the web view observes and drives.
@@ -128,7 +129,7 @@ public partial class App
 
         // Hands the MCP server a copy of the loaded graph. Created unconditionally: it costs nothing
         // until something asks it for a snapshot, and MainViewModel notifies it either way.
-        var mcpSnapshotProvider = new CodeGraphSnapshotProvider(Dispatcher);
+        var mcpSnapshotProvider = new CodeGraphSnapshotProvider(Dispatcher, externalContractStore);
         var mcpServerService = new McpServerService(applicationSettings, mcpSnapshotProvider, uiNotification);
         _mcpServerService = mcpServerService;
 

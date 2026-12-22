@@ -64,7 +64,7 @@ public class ProjectDataTests
         // Through the real storage: it reads with other serializer options than it writes.
         var store = new ExternalContractStore();
         store.Add("C.Dispose", "IDisposable.Dispose");
-        store.AddInheritedImplementation("Base.Run", "IRun.Run");
+        store.AddInheritedImplementation("Base.Run", "IRun.Run", "Derived");
         var projectData = new ProjectData();
         projectData.SetExternalContracts(store);
 
@@ -79,7 +79,7 @@ public class ProjectDataTests
             {
                 Assert.That(loaded.Data!.GetExternalContracts(), Is.EqualTo(store.Contracts));
                 Assert.That(loaded.Data!.GetInheritedImplementations(),
-                    Is.EqualTo(new[] { new InheritedImplementation("Base.Run", "IRun.Run") }));
+                    Is.EqualTo(new[] { new InheritedImplementation("Base.Run", "IRun.Run", "Derived") }));
             });
         }
         finally

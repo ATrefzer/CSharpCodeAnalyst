@@ -1557,17 +1557,26 @@ excludes `Event Implements Event` and `Event Overrides Event` edges, matching `M
 
 ### Boundaries
 
-This choice preserves compile-time dependency direction at the cost of runtime-dispatch completeness
-for this pattern: calling `IContract.Member` on a `Derived` instance still dispatches to `Base.Member`
-at runtime, but `CodeGraphExplorer.FollowIncomingCalls` does not bridge from `IContract.Member` into an
-unrelated `Base.Member`.
+The graph keeps the compile-time dependency direction. It is therefore incomplete for the question which
+code *runs*: calling `IContract.Member` on a `Derived` instance executes `Base.Member`. In the compiled code
+the connection belongs to `Derived` as well. If `Base` sits in another assembly, the compiler generates a
+hidden method in `Derived` that forwards to `Base.Member`.
 
-The dead code analysis does. Without the edge, `Base.Member` had no incoming reference and was reported as
-dead, although a call through the interface runs it. `AddImplementationsForInterfaceMember` therefore records
-the suppressed pair beside the graph, in `ExternalContractStore.InheritedImplementations`, and
-`DeadCodeAnalysis` propagates liveness along it like along a real `Implements` edge. Nothing else reads the
-pairs, so no dependency, metric or cycle changes. A project file saved before the pairs existed has none
-until the solution is parsed again.
+`RecordInheritedImplementation` records the suppressed pair beside the graph, together with the type that
+connects the two members (`ExternalContractStore.InheritedImplementations`). A type further down
+(`class Leaf : Derived`) inherits the connection and is not recorded. Two consumers need the pairs:
+
+- **Dead code analysis:** without the pair, `Base.Member` had no incoming reference and was reported as
+  dead. Liveness is now propagated along it like along a real `Implements` edge.
+- **Call tracing in `CodeGraphExplorer`:** `FollowIncomingCallsHeuristically`, `FindAbstractions` and
+  `FindSpecializations`, and with them the MCP server. When the edge was removed in v1.0.151 the trace
+  silently stopped at `Base.Member`. It now continues at the interface member. The result contains the edges
+  that really exist, `Base <- Inherits - Derived - Implements -> IContract`, not an invented one between the
+  members. If a refactoring simulation cuts one of them, the connection is gone.
+
+Dependencies, metrics, cycles and architectural rules do not read the pairs. Path search and "Find incoming
+calls" (direct calls only) do not either. A project file saved before the pairs existed has none until the
+solution is parsed again.
 
 `RecordExternalInterfaceImplementations` is intentionally unchanged: it writes external-contract hints to `ExternalContractStore` rather than
 adding graph edges, so it cannot fabricate reverse dependencies.
@@ -1581,6 +1590,9 @@ adding graph edges, so it cannot fabricate reverse dependencies.
 - [DeadCodeContractParseTests](../../tests/Tests/UnitTests/DeadCode/DeadCodeContractParseTests.cs)
   verifies that an inherited member called through the interface is alive, and that an uncalled one is
   reported together with its interface member.
+- [FollowHeuristic_InheritedImplementationParseTests](../../tests/Tests/UnitTests/Parser/FollowHeuristic_InheritedImplementationParseTests.cs)
+  verifies that the trace reaches the callers behind the interface for methods, properties and events, and
+  pins the connecting types it shows.
 - [GenericMemberResolutionParseTests](../../tests/Tests/UnitTests/Parser/GenericMemberResolutionParseTests.cs)
   was updated so `Base<T>` genuinely implements `IContract<T>` (the fixture previously relied on an
   unrelated `Base<T>` to trigger constructed-member normalization).

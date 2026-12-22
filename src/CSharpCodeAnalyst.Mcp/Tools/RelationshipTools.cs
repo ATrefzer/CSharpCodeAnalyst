@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Globalization;
 using System.Text;
+using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Exploration;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Mcp.Contracts;
@@ -115,7 +116,7 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
             text.AppendLine(
                 "Heuristic. The list contains callers that only reach this method through an interface " +
                 "or base declaration - some of them may never reach it at runtime - and the " +
-                "declarations themselves, which are steps on the route rather than callers.");
+                "declarations and types on the way there, which are steps on the route rather than callers.");
         }
         else
         {
@@ -189,8 +190,18 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
         text.Append("Inheritance around ")
             .AppendLine(ElementFormatter.Line(element, snapshot.SourceRoot));
 
+        var inherited = snapshot.ExternalContracts.InheritedImplementations
+            .Where(i => i.MemberId == element.Id || i.ContractMemberId == element.Id)
+            .ToList();
+        AppendInheritedImplementations(text, snapshot, inherited);
+
         if (upwards.Count == 0 && downwards.Count == 0)
         {
+            if (inherited.Count > 0)
+            {
+                return text.ToString();
+            }
+
             text.AppendLine();
             text.AppendLine(
                 "No inheritance relationships. Nothing derives from it and it derives from nothing - " +
@@ -279,6 +290,32 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
         AppendPaths(text, snapshot.Graph, result, target, source, maxLength);
 
         return text.ToString();
+    }
+
+    /// <summary>
+    ///     "class Derived : Base, IRun" with Run declared in Base. No edge connects Base.Run and IRun.Run,
+    ///     because Base does not know the interface, so the hierarchy walk cannot see it - and "nothing
+    ///     implements it" would be wrong.
+    /// </summary>
+    private static void AppendInheritedImplementations(StringBuilder text, GraphSnapshot snapshot,
+        List<InheritedImplementation> inherited)
+    {
+        foreach (var implementation in inherited)
+        {
+            var member = snapshot.Graph.TryGetCodeElement(implementation.MemberId);
+            var contractMember = snapshot.Graph.TryGetCodeElement(implementation.ContractMemberId);
+            var type = snapshot.Graph.TryGetCodeElement(implementation.ImplementingTypeId);
+            if (member is null || contractMember is null || type is null)
+            {
+                continue;
+            }
+
+            text.AppendLine();
+            text.AppendLine("Implements the interface member only through a derived type, which inherits it:");
+            text.Append("  implementation: ").AppendLine(ElementFormatter.Line(member, snapshot.SourceRoot));
+            text.Append("  interface member: ").AppendLine(ElementFormatter.Line(contractMember, snapshot.SourceRoot));
+            text.Append("  through: ").AppendLine(ElementFormatter.Line(type, snapshot.SourceRoot));
+        }
     }
 
     /// <summary>
@@ -392,7 +429,7 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
     /// </summary>
     private static CodeGraphExplorer CreateExplorer(GraphSnapshot snapshot)
     {
-        var explorer = new CodeGraphExplorer();
+        var explorer = new CodeGraphExplorer(snapshot.ExternalContracts);
         explorer.LoadCodeGraph(snapshot.Graph);
         return explorer;
     }

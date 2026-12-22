@@ -1,4 +1,6 @@
-﻿namespace CSharpCodeAnalyst.Mcp.Contracts;
+﻿using CSharpCodeAnalyst.CodeGraph.Declarations;
+
+namespace CSharpCodeAnalyst.Mcp.Contracts;
 
 /// <summary>
 ///     A consistent, read only view of the code graph the application has loaded. Never the live
@@ -13,6 +15,12 @@
 /// </summary>
 public sealed record GraphSnapshot(CodeGraph.Graph.CodeGraph Graph)
 {
+    /// <summary>
+    ///     What the parser recorded beside the graph. The call tracing needs the inherited implementations.
+    ///     Empty for every import except the C# one.
+    /// </summary>
+    public ExternalContractStore ExternalContracts { get; init; } = new();
+
     /// <summary>
     ///     The directory every source file in <see cref="Graph" /> sits under, and the prefix the tools
     ///     strip from the locations they report. Null when the graph has no common root, in which case

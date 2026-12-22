@@ -1,4 +1,5 @@
 ﻿using System.Windows.Threading;
+using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Mcp.Contracts;
 
@@ -7,7 +8,12 @@ namespace CSharpCodeAnalyst.Features.Mcp;
 /// <summary>
 /// <inheritdoc/>
 /// </summary>
-public sealed class CodeGraphSnapshotProvider(Dispatcher dispatcher)
+/// <param name="externalContracts">
+///     The store shared with the application. It is refilled in the same UI operation that calls
+///     <see cref="SetGraph" />, and <see cref="Capture" /> runs on the UI thread as well, so a snapshot
+///     never combines a graph with the contracts of another one.
+/// </param>
+public sealed class CodeGraphSnapshotProvider(Dispatcher dispatcher, ExternalContractStore externalContracts)
     : ICodeGraphSnapshotSource
 {
     /// <summary>
@@ -133,6 +139,6 @@ public sealed class CodeGraphSnapshotProvider(Dispatcher dispatcher)
             return null;
         }
 
-        return new GraphSnapshot(_liveGraph.Clone());
+        return new GraphSnapshot(_liveGraph.Clone()) { ExternalContracts = externalContracts.Clone() };
     }
 }

@@ -28,6 +28,11 @@
 
 > The last point needs a new import. A project file saved with an older version does not contain the information.
 
+## Call Tracing
+- **Follow incoming calls through inherited members:** In `class Derived : Base, IRun`, a call to `IRun.Run` runs `Base.Run`. Since version 1.0.151 "Follow incoming calls (Heuristic)" stopped at `Base.Run` and did not show the callers behind the interface. It finds them again, and shows the classes that connect `Base` and `IRun`. The same applies to "Find abstractions", "Find specializations" and the MCP tools `find_incoming_calls` and `find_inheritance`. The false dependency from `Base` to `IRun` does not come back.
+
+> This needs a new import as well.
+
 ## Tree View
 - **Exclude terms in the search:** A leading `-` now excludes a term in the Tree View as well, for example `search -tests`. Such a search used to find nothing. The exclusion checks the element's own name. To exclude everything below a namespace, use the Advanced Search, which checks the full name.
 
