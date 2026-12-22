@@ -64,7 +64,7 @@ public static class SourceMetricsCollector
         // real example (6 blank lines inside a raw string literal).
         foreach (var token in syntaxNode.DescendantTokens())
         {
-            if (token.Kind() == SyntaxKind.EndOfFileToken)
+            if (token.IsKind(SyntaxKind.EndOfFileToken))
             {
                 // We would overcount to 1 for an empty file.
                 continue;

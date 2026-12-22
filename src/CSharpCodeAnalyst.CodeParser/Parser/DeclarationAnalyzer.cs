@@ -607,15 +607,13 @@ internal class DeclarationAnalyzer
     /// </summary>
     private void AddImplementationsForInterfaceMember(CodeElement element, ISymbol symbol)
     {
-        var implementingTypes = new HashSet<INamedTypeSymbol>();
-
-        if (symbol.ContainingType.TypeKind == TypeKind.Interface)
+        if (symbol.ContainingType.TypeKind != TypeKind.Interface)
         {
-            // If it's an interface method, find all types implementing the interface
-            implementingTypes.UnionWith(FindTypesImplementingInterface(symbol.ContainingType));
+            return;
         }
 
-        foreach (var implementingType in implementingTypes)
+        // The lookup goes by Key(), so it also finds implementing types in other projects. Each type is listed once.
+        foreach (var implementingType in FindTypesImplementingInterface(symbol.ContainingType))
         {
             // Note: We may get a positive answer for all implementing types even if we expect exactly one type to implement it.
             // That's ok the relationship is established only once. It is always the same implementation that is found.
