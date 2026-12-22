@@ -61,10 +61,15 @@ public class SymbolExtensionsTests
     }
 
     [Test]
-    public void Key_SameFileLocalTypeAskedTwice_IsStable()
+    public void Key_SameFileLocalTypeInTwoCompilations_IsEqual()
     {
+        // Every call creates its own compilation.
         var (first, _) = DeclareSameNamedFileLocalTypeInTwoFiles();
+        var (sameTypeAgain, _) = DeclareSameNamedFileLocalTypeInTwoFiles();
 
-        Assert.That(first.Key(), Is.EqualTo(first.Key()));
+        // Premise: for Roslyn these are two different symbols. Key() exists to bridge exactly this.
+        Assert.That(SymbolEqualityComparer.Default.Equals(first, sameTypeAgain), Is.False);
+
+        Assert.That(first.Key(), Is.EqualTo(sameTypeAgain.Key()));
     }
 }

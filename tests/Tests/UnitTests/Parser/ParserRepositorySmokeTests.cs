@@ -29,7 +29,7 @@ public class ParserRepositorySmokeTests
         Assert.That(parser.Diagnostics.Failures, Is.Empty, parser.Diagnostics.FormatFailures());
         Assert.That(result.CodeGraph.Nodes.Count, Is.GreaterThan(100));
         GraphInvariantAssertions.AssertValid(result.CodeGraph);
-        TestContext.WriteLine($"{projectName}: {result.CodeGraph.Nodes.Count} nodes, " +
+        TestContext.Out.WriteLine($"{projectName}: {result.CodeGraph.Nodes.Count} nodes, " +
                               $"{result.CodeGraph.Nodes.Values.Sum(n => n.Relationships.Count)} relationships");
     }
 

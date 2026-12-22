@@ -40,7 +40,7 @@ public class McpServerHostTests
         await _host.DisposeAsync();
     }
 
-    private McpServerHost? _host = null!;
+    private McpServerHost _host;
     private int _port;
 
     /// <summary>
