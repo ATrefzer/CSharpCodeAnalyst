@@ -1224,7 +1224,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
 
         // Same for the external contracts (empty for every importer except the C# parser).
         _externalContractStore.LoadFrom(parseResult.ExternalContracts.Contracts,
-            parseResult.ExternalContracts.NotifyingTypes);
+            parseResult.ExternalContracts.InheritedImplementations);
 
         // Give an immediate overview of the freshly imported solution: the whole graph, every
         // container collapsed, so the user starts from a map instead of an empty canvas. Only on
@@ -1550,7 +1550,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
         // Restore the source metrics (LoadCodeGraph cleared the shared store).
         // Singleton share with analyzer!
         _metricStore.LoadFrom(projectData.GetMetrics());
-        _externalContractStore.LoadFrom(projectData.GetExternalContracts(), projectData.GetNotifyingTypes());
+        _externalContractStore.LoadFrom(projectData.GetExternalContracts(), projectData.GetInheritedImplementations());
 
         // Restore analyzer data (including architectural rules under their legacy key).
         _analyzerManager.RestoreAnalyzerData(projectData.AnalyzerData);

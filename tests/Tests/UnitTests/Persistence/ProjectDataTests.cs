@@ -1,6 +1,8 @@
 using CodeParserTests.Helper;
+using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.Persistence.Dto;
+using CSharpCodeAnalyst.Persistence.Json;
 
 namespace CodeParserTests.UnitTests.Persistence;
 
@@ -54,5 +56,54 @@ public class ProjectDataTests
             Assert.That(restored.Nodes["Ns"].Parent!.Id, Is.EqualTo("Asm"));
             Assert.That(restored.Nodes["A"].Relationships.Single().TargetId, Is.EqualTo("B"));
         });
+    }
+
+    [Test]
+    public async Task ProjectFile_KeepsWhatTheParserRecordedBesideTheGraph()
+    {
+        // Through the real storage: it reads with other serializer options than it writes.
+        var store = new ExternalContractStore();
+        store.Add("C.Dispose", "IDisposable.Dispose");
+        store.AddInheritedImplementation("Base.Run", "IRun.Run");
+        var projectData = new ProjectData();
+        projectData.SetExternalContracts(store);
+
+        var file = Path.GetTempFileName();
+        try
+        {
+            var storage = new JsonProjectStorage();
+            Assert.That(storage.SaveToFile(projectData, file).IsSuccess, Is.True);
+            var loaded = await storage.LoadFromFileAsync(file);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(loaded.Data!.GetExternalContracts(), Is.EqualTo(store.Contracts));
+                Assert.That(loaded.Data!.GetInheritedImplementations(),
+                    Is.EqualTo(new[] { new InheritedImplementation("Base.Run", "IRun.Run") }));
+            });
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Test]
+    public async Task ProjectFile_FromAnOlderVersion_StillLoads()
+    {
+        // NotifyingTypes was dropped, InheritedImplementations came later.
+        var file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(file, """{ "NotifyingTypes": ["ViewModel"] }""");
+            var loaded = await new JsonProjectStorage().LoadFromFileAsync(file);
+
+            Assert.That(loaded.IsSuccess, Is.True);
+            Assert.That(loaded.Data!.GetInheritedImplementations(), Is.Empty);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
     }
 }

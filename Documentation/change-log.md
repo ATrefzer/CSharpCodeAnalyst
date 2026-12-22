@@ -19,6 +19,15 @@
 
 > A graph imported with this version can contain more dependencies than before. Architectural rules may report violations that were not visible until now.
 
+## Dead Code
+- **Public properties never get the confidence High:** Serializers and XAML bindings read them by reflection, which the analysis cannot see. This used to apply only to classes with `INotifyPropertyChanged`, so the properties of ordinary DTOs were rated High.
+- **Properties show their contracts:** A property that overrides or implements something now has the same notes as a method. An overridden framework property such as `Exception.Message` was rated High; it is now Low, with the note `Implements external contract`.
+- **Attributes of a property count for its getter and setter:** An unused setter below `[JsonPropertyName]` is now rated Low.
+- **Overrides of framework members through your own base class:** With `abstract class CommandBase : ICommand`, the `Execute` methods of the derived commands are now recognized as called by the framework.
+- **Inherited members that implement an interface:** In `class Derived : Base, IRun`, a call to `IRun.Run` now keeps `Base.Run` alive.
+
+> The last point needs a new import. A project file saved with an older version does not contain the information.
+
 ## Tree View
 - **Exclude terms in the search:** A leading `-` now excludes a term in the Tree View as well, for example `search -tests`. Such a search used to find nothing. The exclusion checks the element's own name. To exclude everything below a namespace, use the Advanced Search, which checks the full name.
 

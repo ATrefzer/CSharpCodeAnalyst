@@ -68,7 +68,7 @@ internal class DeadCodeViewModel : Table
             },
             new()
             {
-                // Carries both the doubts (entry point, test code, attributes) and the explanation of a
+                // Carries both the doubts (entry point, attributes) and the explanation of a
                 // contract finding. Empty means nothing speaks against deleting the element, and sorting
                 // brings those rows together.
                 Type = ColumnType.Text,

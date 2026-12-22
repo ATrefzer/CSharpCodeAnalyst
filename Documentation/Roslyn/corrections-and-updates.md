@@ -472,21 +472,14 @@ reports such members with a note rather than dropping them, and the fact is deli
 the containing type: implementing `IDisposable` is not a use of the class, so a class whose only remaining
 trace is a `Dispose` method stays reportable.
 
-### Notifying types (INotifyPropertyChanged through an external base class)
+### Removed: notifying types
 
-The store carries one type-level fact beside the member contracts: `NotifyingTypes`, every analyzed type
-with `INotifyPropertyChanged` anywhere in its interface set. The member-level route cannot express the
-common MVVM shape `MyViewModel : ObservableObject` (CommunityToolkit.Mvvm, Prism's `BindableBase`, ...):
-the implementation of `PropertyChanged` sits in the external base class, so the derived type has **no
-member of its own** to record a contract on, and from the graph alone it is indistinguishable from any
-other class. Only the symbol knows — `RecordIfNotifyingType` asks `AllInterfaces`, which includes the
-interfaces contributed by base classes, external or not. Without this, the dead code analysis rated the
-bindable properties of such view models with the highest confidence, which is exactly where a XAML
-`{Binding}` proves it wrong.
-
-The single-file parse (`ParseSourceAsync`) needed `System.ObjectModel.dll` added to its metadata
-references for this: `netstandard.dll` only *forwards* `INotifyPropertyChanged`, and a forward whose
-target assembly is missing leaves the type unresolved — it then silently misses from `AllInterfaces`.
+The store used to carry a second fact, `NotifyingTypes`: every analyzed type with `INotifyPropertyChanged`
+anywhere in its interface set. The dead code analysis used it to keep the bindable properties of view
+models out of the highest confidence. The type turned out to be the wrong criterion. A serializer reads any
+class, and a XAML `{Binding}` works without change notification, so the properties of ordinary DTOs still got
+the highest confidence. The analysis now caps every public property, whatever its type, and the parser no
+longer records the set.
 
 ### Not recorded: types handed to a serializer
 
@@ -1566,9 +1559,17 @@ excludes `Event Implements Event` and `Event Overrides Event` edges, matching `M
 
 This choice preserves compile-time dependency direction at the cost of runtime-dispatch completeness
 for this pattern: calling `IContract.Member` on a `Derived` instance still dispatches to `Base.Member`
-at runtime, so `DeadCodeAnalysis` liveness propagation and `CodeGraphExplorer.FollowIncomingCalls` do
-not bridge from `IContract.Member` into an unrelated `Base.Member`. `RecordExternalInterfaceImplementations`
-is intentionally unchanged: it writes external-contract hints to `ExternalContractStore` rather than
+at runtime, but `CodeGraphExplorer.FollowIncomingCalls` does not bridge from `IContract.Member` into an
+unrelated `Base.Member`.
+
+The dead code analysis does. Without the edge, `Base.Member` had no incoming reference and was reported as
+dead, although a call through the interface runs it. `AddImplementationsForInterfaceMember` therefore records
+the suppressed pair beside the graph, in `ExternalContractStore.InheritedImplementations`, and
+`DeadCodeAnalysis` propagates liveness along it like along a real `Implements` edge. Nothing else reads the
+pairs, so no dependency, metric or cycle changes. A project file saved before the pairs existed has none
+until the solution is parsed again.
+
+`RecordExternalInterfaceImplementations` is intentionally unchanged: it writes external-contract hints to `ExternalContractStore` rather than
 adding graph edges, so it cannot fabricate reverse dependencies.
 
 ### Regression coverage
@@ -1576,7 +1577,10 @@ adding graph edges, so it cannot fabricate reverse dependencies.
 - [InheritedInterfaceMemberImplementsParseTests](../../tests/Tests/UnitTests/Parser/InheritedInterfaceMemberImplementsParseTests.cs)
   verifies suppression of false `Base.* -> IContract.*` edges for events, methods, split property
   accessors and generic base classes while keeping legitimate base implementations and derived-owned
-  members.
+  members. It also pins the exact set of pairs recorded beside the graph.
+- [DeadCodeContractParseTests](../../tests/Tests/UnitTests/DeadCode/DeadCodeContractParseTests.cs)
+  verifies that an inherited member called through the interface is alive, and that an uncalled one is
+  reported together with its interface member.
 - [GenericMemberResolutionParseTests](../../tests/Tests/UnitTests/Parser/GenericMemberResolutionParseTests.cs)
   was updated so `Base<T>` genuinely implements `IContract<T>` (the fixture previously relied on an
   unrelated `Base<T>` to trigger constructed-member normalization).

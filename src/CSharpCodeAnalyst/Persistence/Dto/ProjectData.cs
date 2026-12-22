@@ -35,12 +35,11 @@ public class ProjectData
     public Dictionary<string, string> ExternalContracts { get; set; } = new();
 
     /// <summary>
-    ///     The element ids of the types that raise change notifications (INotifyPropertyChanged anywhere
-    ///     in the interface set). Complements <see cref="ExternalContracts" />: the member-level contract
-    ///     cannot see a view model whose base class lives outside the analyzed code. An older project
-    ///     file simply has none, and the binding rule is off until the solution is parsed anew.
+    ///     The inherited members that satisfy an interface of a derived type - the counterpart to
+    ///     <see cref="ExternalContracts" /> for interfaces inside the analyzed code. An older project file
+    ///     simply has none, and those members show up as unreferenced until the solution is parsed anew.
     /// </summary>
-    public List<string> NotifyingTypes { get; set; } = [];
+    public List<InheritedImplementation> InheritedImplementations { get; set; } = [];
 
     /// <summary>
     ///     Gallery is already serializable.
@@ -81,7 +80,7 @@ public class ProjectData
     public void SetExternalContracts(ExternalContractStore store)
     {
         ExternalContracts = store.Contracts.ToDictionary(kvp => kvp.Key, kvp => kvp.Value);
-        NotifyingTypes = store.NotifyingTypes.ToList();
+        InheritedImplementations = store.InheritedImplementations.ToList();
     }
 
     public IReadOnlyDictionary<string, string> GetExternalContracts()
@@ -89,9 +88,9 @@ public class ProjectData
         return ExternalContracts;
     }
 
-    public IReadOnlyCollection<string> GetNotifyingTypes()
+    public IReadOnlyCollection<InheritedImplementation> GetInheritedImplementations()
     {
-        return NotifyingTypes;
+        return InheritedImplementations;
     }
 
     /// <summary>

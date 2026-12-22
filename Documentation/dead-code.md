@@ -18,14 +18,14 @@ You get a sortable table:
 
 **Tips:**
 - Right-click a row for *Jump to code* or *Copy to explorer graph* to inspect a finding before acting on it.
-- Use the filter box to cut down noise on large codebases, e.g. `-Strings. -Tests excludes anything matching those terms.
+- Use the filter box to cut down noise on large codebases, e.g. `-Strings. -Tests` excludes anything matching those terms.
 
 ### Confidence levels
 
 | Confidence       | Meaning |
 |---|---|
-| 🟢 **High**   | Nothing outside your code could call this (it's private/internal). Safe to trust. |
-| 🟠 **Medium** | Public code with no note. Probably safe, but a caller outside the analyzed solution could exist. A finding used only by tests is capped at Medium |
+| 🟢 **High**   | Nothing outside your code could call this (it's private/internal). Safe to trust. Never given to a public property (see below). |
+| 🟠 **Medium** | Public code with no note. Probably safe, but a caller outside the analyzed solution could exist. Public properties and findings used only by tests are capped at Medium. |
 | 🔴 **Low**    | The Notes column flags a reason the finding might be wrong (e.g. it could be an entry point, or reached via attributes/reflection). Check before deleting. |
 
 
@@ -44,7 +44,7 @@ Here's what each specific note means:
 |---|---|
 | `Entry point` | This is `Main`, or a top-level statement — the runtime calls it, so "no code references it" is expected and not a sign it's unused. |
 | `Generated code` | A tool wrote this, not a person. The finding is technically correct, but it'll just be regenerated on the next build — not something you'd manually delete. |
-| `Attributes: ...` | This element has attributes attached (listed in the note), which often means a framework calls it behind the scenes — e.g. a test runner or serializer. |
+| `Attributes: ...` | This element has attributes attached (listed in the note; for a single getter or setter also those of its property), which often means a framework calls it behind the scenes — e.g. a test runner or serializer. |
 
 **Explanations:**
 
@@ -52,7 +52,7 @@ Here's what each specific note means:
 |---|---|
 | `Implemented but never called: ...` | This is an interface/abstract member that's implemented somewhere, but nothing ever calls it through the interface. |
 | `Implements unused contract: ...` | This implements an interface member that is itself dead — so both the interface member and this implementation can likely go together. |
-| `Implements external contract: ...` | This implements something from outside your codebase (like `IDisposable.Dispose` or `object.ToString`). The framework is the real caller, so this is almost certainly still needed. |
+| `Implements external contract: ...` | This implements something from outside your codebase (like `IDisposable.Dispose` or `object.ToString`), directly or through a base class of yours. The framework is the real caller, so this is almost certainly still needed. |
 | `Used only by tests: ...` | No production code calls this — only the listed tests do. Whether to keep it is your call, but production code doesn't need it. |
 
 ## Things worth knowing before you delete
@@ -60,7 +60,8 @@ Here's what each specific note means:
 - **One class, one row.** If a whole class is dead, you get a single row for the class — not one per method. If only some of its methods are dead, you get rows for just those methods.
 - **Deletions happen in rounds.** After you delete a finding, run the analysis again — deleting code can reveal more dead code.
 - **Two rows can look identical.** Generic types and overloaded methods (`Foo(int)` vs `Foo(string)`) can display with the same name. Use *Jump to code* to confirm you're looking at the right one.
-- **XAML bindings aren't seen.** `{Binding}` and `{StaticResource}` in XAML are invisible to the analysis. This is why properties on view models get capped confidence.
+- **Public properties never reach High.** A serializer (`System.Text.Json`, ...) or a XAML `{Binding}` reads them by reflection, which is invisible to the analysis. This also applies to public properties of internal classes, because the serializer call or the binding sits in the same assembly. A `private set` is out of reach for both and can still be High.
+- **XAML bindings aren't seen.** `{Binding}` and `{StaticResource}` in XAML are invisible to the analysis.
 - **Reflection and DI are invisible.** Anything only referenced at runtime through these mechanisms can't be detected.
 - **Serialized types are only recognized by their attribute.** The public properties and constructors of a type are not reported when the type carries a serialization attribute (`[DataContract]`, `[Serializable]`, `[JsonObject]`, ...). A plain class that is serialized without one — the normal case with `System.Text.Json` — is not recognized: its properties show up as unread or unwritten. Use the filter box to hide such types.
 - **A derived test class counts as a test class.** A class inheriting from a test fixture runs the inherited tests, so it is treated as test code even without an attribute of its own.

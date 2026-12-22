@@ -1,3 +1,4 @@
+using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.CodeParser.Parser.Config;
 
@@ -17,6 +18,9 @@ public abstract class InMemoryParseTestBase
 {
     protected CodeGraph Graph = null!;
 
+    /// <summary>What the parser recorded beside the graph.</summary>
+    protected ExternalContractStore ExternalContracts = null!;
+
     /// <summary>The C# snippet to parse. One compilation unit; typically under <c>namespace Demo;</c>.</summary>
     protected abstract string Code { get; }
 
@@ -27,6 +31,7 @@ public abstract class InMemoryParseTestBase
             new ParserConfig(new ProjectExclusionRegExCollection(), false));
         var result = await parser.ParseSourceAsync(Code);
         Graph = result.CodeGraph;
+        ExternalContracts = result.ExternalContracts;
         GraphInvariantAssertions.AssertValid(Graph);
     }
 

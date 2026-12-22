@@ -16,7 +16,7 @@ Die Analyse (`DeadCodeAnalysis.Calculate(graph, externalContracts)`) bekommt zwe
 1. **`CodeGraph`** – alle Code-Elemente als Baum (Assembly → Namespace → Typ → Member → Property-Accessor) plus alle gerichteten Beziehungen (`Calls`, `Uses`, `Creates`, `Implements`, `Overrides`, …).
 2. **`ExternalContractStore`** *(optional, vom Roslyn-Parser gefüllt)* – zwei Fakten, die im Graph allein unsichtbar wären:
    - Welche Member einen **externen Contract** implementieren/überschreiben (z. B. `IDisposable.Dispose`, `object.ToString`, `ICommand.Execute`).
-   - Welche Typen `INotifyPropertyChanged` implementieren (`NotifyingTypes`) – wichtig für XAML-`{Binding}`.
+   - Welche **geerbten Member** das Interface einer abgeleiteten Klasse erfüllen, ohne dass ihre eigene Klasse es kennt (`InheritedImplementations`, siehe Abschnitt 3).
 
 Daraus läuft eine feste, **einstufige** Pipeline ab:
 
@@ -241,7 +241,24 @@ Zeigt `Implements`/`Overrides` auf etwas **außerhalb** des analysierten Codes (
 - Das Element wird **nicht** stillschweigend als lebendig versteckt, sondern gemeldet mit:
   - Notiz: `Implements external contract: IDisposable.Dispose`
   - Confidence: **Low**
+- **Auch für Overrides weiter unten (`SpreadExternalContracts`):** Bei `abstract class CommandBase : ICommand` mit `abstract void Execute(…)` ruft das Framework zwar `ICommand.Execute` auf, ausgeführt wird aber der Override in der abgeleiteten Klasse. Der zeigt nur auf `CommandBase.Execute`. Der externe Contract wird deshalb über dieselbe `ImplementationClosure` nach unten weitergereicht.
 - **Nur am Member, nie an der Klasse:** Wenn eine ganze Klasse nirgends benutzt wird, nützt es ihr nichts, dass sie `IDisposable` implementiert – die Klasse bleibt ein normaler toter Fund ohne diese Notiz.
+
+---
+
+### Geerbte Member, die ein fremdes Interface erfüllen
+
+```csharp
+interface IRun { void Run(); }
+class Base { public void Run() { } }        // kennt IRun nicht
+class Derived : Base, IRun { }              // erfüllt IRun mit Base.Run
+```
+
+Ein Aufruf von `IRun.Run` landet in `Base.Run`. Im Graphen steht dazu bewusst **keine** `Implements`-Kante, denn `Base` hängt nicht von `IRun` ab; die Kante würde eine falsche Abhängigkeit (bis hin zu Zyklen zwischen Assemblies) erfinden. Der Parser legt das Paar stattdessen neben dem Graphen ab (`ExternalContractStore.InheritedImplementations`). Für die Lebendigkeit zählt es wie jede andere Implementierung: Wird `IRun.Run` gerufen, lebt `Base.Run`; wird es nie gerufen, steht an `Base.Run` die Notiz `Implements unused contract: IRun.Run`.
+
+### Contracts von Properties
+
+Der Parser modelliert `Implements` und `Overrides` bei Properties an den **Accessoren** (`get_Message` überschreibt `Exception.get_Message`). Sind alle Accessoren tot, ist aber die **Property** der Fund. `CreateFinding` fragt deshalb bei einer Property auch ihre Accessoren nach Contracts (`MemberAndAccessors`) und nennt die Gegenstücke wieder als Property (`IHas.Value`, nicht Getter und Setter einzeln).
 
 ---
 
@@ -351,9 +368,10 @@ Die Notizen in der Tabelle fallen in genau zwei Kategorien:
 | `Implements external contract: …` | `ImplementsExternalContract` | `ExternalContractStore` oder externe/Typ-Fallback-Kante (nur Member-Ebene) | **Ja** |
 | `Generated code` | `Generated` | `CodeElement.IsGenerated == true` (siehe Abschnitt 9) | **Nein** (rein informativ) |
 
-**Zwei wichtige Details zu `EntryPoint` und `Attributes`:**
+**Drei wichtige Details zu `EntryPoint` und `Attributes`:**
 1. **Über den ganzen Teilbaum gesammelt:** Gemeldet wird oft eine tote Klasse, aber `Main()` oder `[HttpGet]` hängt an einer Methode darin. Deshalb durchsucht `CreateFinding` `element.GetSubtreeIncludingSelf()`.
-2. **`ToolingAttributes` lösen keine Warnung aus:** Attribute für Compiler, Debugger oder Analyzer (`[Obsolete]`, `[Flags]`, `[AttributeUsage]`, `[Conditional]`, `[MethodImpl]`, `[CLSCompliant]`, `[DebuggerDisplay]`, `[DebuggerStepThrough]`, `[DebuggerHidden]`, `[DebuggerNonUserCode]`, `[DebuggerBrowsable]`, `[DebuggerTypeProxy]`, `[ExcludeFromCodeCoverage]`, `[SuppressMessage]`, `[EditorBrowsable]`, `[GeneratedCode]`) sagen nichts über einen Runtime-Aufrufer aus. Besonders `[Obsolete]` spricht *für* das Löschen, nicht dagegen – es darf die Confidence nicht auf `Low` drücken. Jedes **andere** Attribut (`[Export]`, `[HttpGet]`, `[JsonProperty]`, …) setzt dagegen `Attributed`.
+2. **Beim einzelnen Accessor zählt auch die Property:** `[JsonPropertyName("x")]` steht an der Property, gemeint sind aber ihre Accessoren – wer die Property per Reflection findet, ruft genau diese auf.
+3. **`ToolingAttributes` lösen keine Warnung aus:** Attribute für Compiler, Debugger oder Analyzer (`[Obsolete]`, `[Flags]`, `[AttributeUsage]`, `[Conditional]`, `[MethodImpl]`, `[CLSCompliant]`, `[DebuggerDisplay]`, `[DebuggerStepThrough]`, `[DebuggerHidden]`, `[DebuggerNonUserCode]`, `[DebuggerBrowsable]`, `[DebuggerTypeProxy]`, `[ExcludeFromCodeCoverage]`, `[SuppressMessage]`, `[EditorBrowsable]`, `[GeneratedCode]`) sagen nichts über einen Runtime-Aufrufer aus. Besonders `[Obsolete]` spricht *für* das Löschen, nicht dagegen – es darf die Confidence nicht auf `Low` drücken. Jedes **andere** Attribut (`[Export]`, `[HttpGet]`, `[JsonProperty]`, …) setzt dagegen `Attributed`.
 
 ### B) Erklärungen (*„Der Fund ist verstanden – das hängt mit dran“*)
 
@@ -382,7 +400,7 @@ flowchart TD
     Q1 -- "Ja" --> Low["🔴 Low"]
     Q1 -- "Nein" --> Q2{"IsConfinedToAnalyzedCode?\n(Element oder ein Container ist\nprivate / internal / private protected)"}
     Q2 -- "Nein\n(public, protected,\nprotected internal, Unknown)" --> Med["🟠 Medium"]
-    Q2 -- "Ja" --> Q3{"IsBindable?\n(public Property / Accessor auf\nINotifyPropertyChanged-Typ)"}
+    Q2 -- "Ja" --> Q3{"IsPublicProperty?\n(public Property oder\npublic Accessor)"}
     Q3 -- "Ja" --> Med
     Q3 -- "Nein" --> Q4{"UsedOnlyByTests?"}
     Q4 -- "Ja" --> Med
@@ -391,10 +409,10 @@ flowchart TD
 
 **Die drei Feinheiten dabei:**
 1. **`IsConfinedToAnalyzedCode` prüft die ganze Container-Kette:** Eine `public` Methode in einer `internal` Klasse ist nach außen abgeschottet → gilt für sich genommen als confined. `AccessLevel.Unknown` (z. B. aus anderen Importern) zählt **nie** als confined – „keine Information“ darf nie `High` ergeben. `InternalsVisibleTo` wird bewusst ignoriert (Friend-Assemblies innerhalb der Solution zeigen ihre Kanten ohnehin; externe Friends sind die seltene Ausnahme).
-2. **`IsBindable` schlägt `Confined`:** Auch eine `public` Property auf einem `internal` ViewModel kann per XAML `{Binding}` gelesen werden – denn das Binding sitzt *innerhalb* derselben Assembly, ist für den Graphen aber unsichtbar.
+2. **`IsPublicProperty` schlägt `Confined`:** Eine `public` Property erreicht nie `High`, auch nicht in einer `internal` Klasse. Ein Serializer oder ein XAML-`{Binding}` liest sie per Reflection – der Aufruf sitzt *innerhalb* derselben Assembly, ist für den Graphen aber unsichtbar.
    - Gilt für Properties **und** einzelne `public` Property-Accessoren (`get_Prop` / `set_Prop`).
-   - Ein eingeschränkter Accessor wie `public string Name { get; private set; }` ist für die Reflection-Engine der Binding-Auflösung unerreichbar → der unbenutzte `private set` bleibt `High`!
-   - Welche Typen notifizieren, liefert der Parser über `ExternalContractStore.NotifyingTypes` (inkl. externer Basisklassen wie `ObservableObject` oder `BindableBase`).
+   - Ein eingeschränkter Accessor wie `public string Name { get; private set; }` ist für beide unerreichbar → der unbenutzte `private set` bleibt `High`!
+   - **Warum unabhängig vom Typ:** Früher galt die Deckelung nur für Typen mit `INotifyPropertyChanged`. `System.Text.Json` braucht aber gar kein Merkmal am Typ, und ein Binding funktioniert auch ohne Änderungsbenachrichtigung. Der größte Teil der `High`-Funde waren deshalb Properties gewöhnlicher DTOs. Der Preis: Auch eine wirklich tote `public` Property einer `internal` Klasse ist nur noch `Medium`.
 3. **`UsedOnlyByTests` ist eine Deckelung, kein fester Wert:** Es verhindert `High` (etwas referenziert das Element ja nachweislich – ob der Test weg kann, ist eine Entscheidung, keine Messung), aber ein Attribut oder externer Contract drückt es trotzdem weiterhin auf `Low`.
 
 ---

@@ -21,14 +21,11 @@ namespace CSharpCodeAnalyst.CodeGraph.Declarations;
 ///         <see cref="Graph.CodeElement" /> type does not grow a field that only the C# parser ever fills.
 ///     </para>
 ///     <para>
-///         Beside the member-level contracts the store carries one type-level fact: the
-///         <see cref="NotifyingTypes" /> - every analyzed type that raises change notifications
-///         (<c>INotifyPropertyChanged</c> anywhere in its interface set). The member-level route cannot
-///         express this when the implementation sits in a base class outside the analyzed code
-///         (<c>ObservableObject</c>, <c>BindableBase</c>, ...): the derived type then has no
-///         <c>PropertyChanged</c> member of its own, so nothing in the graph says it is a view model.
-///         The dead code analysis uses the set to keep public properties of such types - the ones a XAML
-///         <c>{Binding}</c> may read - out of the highest confidence.
+///         Beside them the store carries the <see cref="InheritedImplementations" />: a contract that
+///         <i>is</i> part of the analyzed code, but not known to the type declaring the implementation. In
+///         <c>class Derived : Base, IRun</c> a call to <c>IRun.Run</c> can land in <c>Base.Run</c>, although
+///         <c>Base</c> does not depend on <c>IRun</c>. An <c>Implements</c> edge would invent that
+///         dependency, so the pair is recorded here and only the dead code analysis reads it.
 ///     </para>
 ///     <para>
 ///         Filled from the parallel phase 2 of the parser, hence the concurrent dictionaries.
@@ -39,16 +36,16 @@ public sealed class ExternalContractStore
     private readonly ConcurrentDictionary<string, string> _contracts = new();
 
     /// <summary>Value-less; a concurrent set does not exist in the BCL.</summary>
-    private readonly ConcurrentDictionary<string, byte> _notifyingTypes = new();
+    private readonly ConcurrentDictionary<InheritedImplementation, byte> _inheritedImplementations = new();
 
     public IReadOnlyDictionary<string, string> Contracts => _contracts;
 
-    /// <summary>The ids of the types that raise change notifications - see the class remarks.</summary>
-    public IReadOnlyCollection<string> NotifyingTypes => _notifyingTypes.Keys.ToList();
+    /// <summary>The inherited members that satisfy an interface of a derived type - see the class remarks.</summary>
+    public IReadOnlyCollection<InheritedImplementation> InheritedImplementations => _inheritedImplementations.Keys.ToList();
 
     public int Count => _contracts.Count;
 
-    public bool IsEmpty => _contracts.IsEmpty && _notifyingTypes.IsEmpty;
+    public bool IsEmpty => _contracts.IsEmpty && _inheritedImplementations.IsEmpty;
 
     /// <summary>
     ///     Records the contract for an element. A member can implement several external contracts; the
@@ -70,23 +67,27 @@ public sealed class ExternalContractStore
         return _contracts.ContainsKey(elementId);
     }
 
-    /// <summary>Records a type that raises change notifications.</summary>
-    public void AddNotifyingType(string typeId)
+    /// <summary>
+    ///     Records that an inherited member satisfies an interface member of a derived type. Several derived
+    ///     types may lead to the same pair, and one member may satisfy several interfaces.
+    /// </summary>
+    public void AddInheritedImplementation(string memberId, string contractMemberId)
     {
-        _notifyingTypes.TryAdd(typeId, 0);
+        _inheritedImplementations.TryAdd(new InheritedImplementation(memberId, contractMemberId), 0);
     }
 
     public void Clear()
     {
         _contracts.Clear();
-        _notifyingTypes.Clear();
+        _inheritedImplementations.Clear();
     }
 
     /// <summary>
     ///     Replaces the current contents. Used to refill the shared store after an import or when loading
     ///     a project.
     /// </summary>
-    public void LoadFrom(IReadOnlyDictionary<string, string> contracts, IEnumerable<string> notifyingTypes)
+    public void LoadFrom(IReadOnlyDictionary<string, string> contracts,
+        IEnumerable<InheritedImplementation> inheritedImplementations)
     {
         Clear();
         foreach (var (id, contract) in contracts)
@@ -94,9 +95,9 @@ public sealed class ExternalContractStore
             _contracts[id] = contract;
         }
 
-        foreach (var typeId in notifyingTypes)
+        foreach (var implementation in inheritedImplementations)
         {
-            _notifyingTypes.TryAdd(typeId, 0);
+            _inheritedImplementations.TryAdd(implementation, 0);
         }
     }
 }

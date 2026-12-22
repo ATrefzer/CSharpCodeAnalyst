@@ -65,21 +65,22 @@ public enum DeadCodeHint
 public enum DeadCodeConfidence
 {
     /// <summary>
-    ///     A note says the caller may sit outside the graph (entry point, test code, attributes, an
-    ///     external contract). We know we might be wrong here.
+    ///     A note says the caller may sit outside the graph (entry point, attributes, an external
+    ///     contract). We know we might be wrong here.
     /// </summary>
     Low,
 
     /// <summary>
     ///     Nothing references it, but it could be reached from code we did not analyze - it is public or
-    ///     protected, or the producer did not tell us its visibility.
+    ///     protected, or the producer did not tell us its visibility. Also every public property that a
+    ///     serializer or a XAML binding could read by reflection, and everything only tests use.
     /// </summary>
     Medium,
 
     /// <summary>
     ///     Nothing references it, and nothing outside the analyzed code could: the element or one of its
     ///     containers is private or internal. "Nothing references it" and "nothing can reference it" mean
-    ///     the same thing here.
+    ///     the same thing here. Never given to a public property: reflection reaches it all the same.
     /// </summary>
     High
 }

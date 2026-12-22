@@ -50,7 +50,9 @@ namespace CSharpCodeAnalyst.CodeGraph.Algorithms.DeadCode;
 ///         Every finding carries a <see cref="DeadCodeFinding.Confidence" />, and
 ///         <see cref="AccessLevel" /> is what makes the top level reachable: an element confined to its
 ///         type or assembly cannot be referenced from code we did not analyze, so "nothing references it"
-///         and "nothing can reference it" coincide. A producer that supplies no visibility never reaches
+///         and "nothing can reference it" coincide. The exception are public properties, which a
+///         serializer or a binding reaches from inside the assembly as well (see
+///         <see cref="IsPublicProperty" />). A producer that supplies no visibility never reaches
 ///         that level - which is the honest answer, not a penalty.
 ///     </para>
 ///     <para>
@@ -188,17 +190,17 @@ public static class DeadCodeAnalysis
 
         var referenceEdges = new List<(CodeElement Source, CodeElement Target)>();
         CollectEdges(graph, referenceEdges, external, implementations, contracts);
+        if (externalContracts is not null)
+        {
+            CollectInheritedImplementations(graph, externalContracts, implementations, contracts);
+        }
 
         var testTypes = FindTestTypes(graph);
         var implementationClosure = new ImplementationClosure(implementations);
-
-        // The types whose public properties a XAML {Binding} may read - see IsBindable. Recorded by the
-        // parser; an importer graph or a project file saved before the set existed simply has none.
-        var bindingSources = externalContracts?.NotifyingTypes.ToHashSet() ?? [];
+        SpreadExternalContracts(external, implementationClosure);
 
         var context = new AnalysisContext(external, implementations, contracts,
-            bindingSources, FindSerializableTypes(graph),
-            testTypes, CollectTestReferences(referenceEdges, implementationClosure, testTypes));
+            FindSerializableTypes(graph), testTypes, CollectTestReferences(referenceEdges, implementationClosure, testTypes));
 
         var references = ComputeReferenced(referenceEdges, implementationClosure, testTypes);
 
@@ -212,7 +214,6 @@ public static class DeadCodeAnalysis
         Dictionary<string, string> External,
         Dictionary<string, List<CodeElement>> Implementations,
         Dictionary<string, List<CodeElement>> Contracts,
-        HashSet<string> BindingSources,
         HashSet<string> SerializableTypes,
         HashSet<string> TestTypes,
         Dictionary<string, List<CodeElement>> TestReferences);
@@ -632,6 +633,49 @@ public static class DeadCodeAnalysis
     }
 
     /// <summary>
+    ///     "class Derived : Base, IRun" with Run declared in Base: a call to IRun.Run lands in Base.Run,
+    ///     but Base does not know the interface, so the graph carries no "Implements" edge - it would be a
+    ///     false dependency. The parser records the pair beside the graph instead, and for liveness it
+    ///     counts like any other implementation.
+    /// </summary>
+    private static void CollectInheritedImplementations(Graph.CodeGraph graph, ExternalContractStore externalContracts,
+        Dictionary<string, List<CodeElement>> implementations, Dictionary<string, List<CodeElement>> contracts)
+    {
+        foreach (var (memberId, contractMemberId) in externalContracts.InheritedImplementations)
+        {
+            var member = graph.TryGetCodeElement(memberId);
+            var contractMember = graph.TryGetCodeElement(contractMemberId);
+            if (member is null || contractMember is null)
+            {
+                // Removed by a refactoring simulation.
+                continue;
+            }
+
+            Add(implementations, contractMember.Id, member);
+            Add(contracts, member.Id, contractMember);
+        }
+    }
+
+    /// <summary>
+    ///     Whoever calls a contract from outside the analyzed code also reaches the overrides further down.
+    ///     In "abstract class CommandBase : ICommand" the interface is implemented by the abstract
+    ///     CommandBase.Execute, and that is all the parser records; the override in a derived command only
+    ///     points to CommandBase. Without this step the framework would be known as the caller of the
+    ///     abstract member, but not of the code it actually runs.
+    /// </summary>
+    private static void SpreadExternalContracts(Dictionary<string, string> external,
+        ImplementationClosure implementations)
+    {
+        foreach (var (contractId, contractName) in external.ToList())
+        {
+            foreach (var implementation in implementations.Of(contractId))
+            {
+                external.TryAdd(implementation.Id, contractName);
+            }
+        }
+    }
+
+    /// <summary>
     ///     Everything the production code does not reference, reduced to the topmost element of each dead
     ///     subtree.
     /// </summary>
@@ -726,45 +770,45 @@ public static class DeadCodeAnalysis
 
             // A test attribute cannot show up here: it would have made every containing type a test
             // type, and those are never reported.
-            foreach (var attribute in member.Attributes)
-            {
-                if (!ToolingAttributes.Contains(attribute))
-                {
-                    hints |= DeadCodeHint.Attributed;
-                }
-
-                attributes.Add(attribute);
-            }
+            attributes.UnionWith(member.Attributes);
         }
 
-        var related = new List<CodeElement>();
+        // [JsonPropertyName("x")] is written on the property, but it is about its accessors: whoever finds
+        // the property by reflection calls them. So a single dead accessor carries the doubt as well.
+        if (element is { ElementType: CodeElementType.PropertyAccessor, Parent: not null })
+        {
+            attributes.UnionWith(element.Parent.Attributes);
+        }
+
+        if (attributes.Any(attribute => !ToolingAttributes.Contains(attribute)))
+        {
+            hints |= DeadCodeHint.Attributed;
+        }
+
 
         // Reported although it implements an internal contract usually means the contract is dead as
         // well - otherwise the propagation would have marked this element alive. The one exception is
         // a contract only this element itself calls (a decorator forwarding to its own interface):
         // there the contract is referenced, so it is asked rather than assumed.
-        if (context.Contracts.TryGetValue(element.Id, out var implemented))
+        var deadContracts = RelatedMembersOf(element, context.Contracts)
+            .Where(contract => !references.FromProduction.Contains(contract.Id))
+            .ToList();
+        if (deadContracts.Count > 0)
         {
-            var deadContracts = implemented
-                .Where(contract => !references.FromProduction.Contains(contract.Id))
-                .ToList();
-
-            if (deadContracts.Count > 0)
-            {
-                hints |= DeadCodeHint.ImplementsDeadContract;
-                related.AddRange(deadContracts);
-            }
+            hints |= DeadCodeHint.ImplementsDeadContract;
         }
 
-        if (context.Implementations.TryGetValue(element.Id, out var implementors))
+        var implementors = RelatedMembersOf(element, context.Implementations);
+        if (implementors.Count > 0)
         {
             hints |= DeadCodeHint.ContractNeverCalled;
-            related.AddRange(implementors);
         }
 
-        // Element level only. A dead class whose members implement IDisposable is still dead - saying
+        // Member level only. A dead class whose members implement IDisposable is still dead - saying
         // "might be used" about the class would be wrong, the note belongs to the member.
-        context.External.TryGetValue(element.Id, out var externalContract);
+        var externalContract = MemberAndAccessors(element)
+            .Select(member => context.External.GetValueOrDefault(member.Id))
+            .FirstOrDefault(contract => contract is not null);
         if (externalContract is not null)
         {
             hints |= DeadCodeHint.ImplementsExternalContract;
@@ -786,68 +830,70 @@ public static class DeadCodeAnalysis
 
         return new DeadCodeFinding(element)
         {
-            Confidence = RateConfidence(element, hints, context),
+            Confidence = RateConfidence(element, hints),
             Hints = hints,
             Attributes = attributes.ToList(),
-            RelatedMembers = related,
+            RelatedMembers = deadContracts.Concat(implementors).ToList(),
             TestReferences = testReferences,
             ExternalContract = externalContract
         };
     }
 
     /// <summary>
+    ///     The elements that carry the contracts of a finding. A property has none itself: the parser
+    ///     models "implements" and "overrides" on its accessors. When both accessors are dead the finding
+    ///     is the property, so its accessors have to be asked - otherwise an overridden framework property
+    ///     (Exception.Message) looks like an ordinary unused one.
+    /// </summary>
+    private static IEnumerable<CodeElement> MemberAndAccessors(CodeElement element)
+    {
+        return element.ElementType == CodeElementType.Property ? element.Children.Prepend(element) : [element];
+    }
+
+    /// <summary>
+    ///     The contracts or implementations of a finding. For a property they are named as properties too:
+    ///     "IHas.Value", not its getter and its setter.
+    /// </summary>
+    private static List<CodeElement> RelatedMembersOf(CodeElement element, Dictionary<string, List<CodeElement>> relations)
+    {
+        var related = MemberAndAccessors(element).SelectMany(member => relations.GetValueOrDefault(member.Id, []));
+        if (element.ElementType == CodeElementType.Property)
+        {
+            related = related.Select(member =>
+                member is { ElementType: CodeElementType.PropertyAccessor, Parent: not null } ? member.Parent : member);
+        }
+
+        return related.Distinct().ToList();
+    }
+
+    /// <summary>
     ///     Three rules, in order. A note about a caller outside the graph beats everything - we already
     ///     know the finding may be wrong. Otherwise visibility decides, capped at
-    ///     <see cref="DeadCodeConfidence.Medium" /> for a used-only-by-tests finding.
+    ///     <see cref="DeadCodeConfidence.Medium" /> for a public property (see
+    ///     <see cref="IsPublicProperty" />) and for a used-only-by-tests finding.
     ///     <para>
-    ///         The cap, not a fixed level: the ladder measures whether a caller we cannot see could exist,
-    ///         and that question stays valid here - a public element could still be used from an assembly
+    ///         For the tests it is a cap, not a fixed level: the ladder measures whether a caller we cannot
+    ///         see could exist, and that question stays valid here - a public element could still be used from an assembly
     ///         outside the analysis. <see cref="DeadCodeConfidence.High" /> is the one level it must not
     ///         reach, because that level claims nothing <i>can</i> reference the element while something
     ///         demonstrably does. Whether a test alone justifies keeping it is a decision, not a
     ///         measurement.
     ///     </para>
     /// </summary>
-    private static DeadCodeConfidence RateConfidence(CodeElement element, DeadCodeHint hints,
-        AnalysisContext context)
+    private static DeadCodeConfidence RateConfidence(CodeElement element, DeadCodeHint hints)
     {
         if ((hints & CallerOutsideTheGraph) != DeadCodeHint.None)
         {
             return DeadCodeConfidence.Low;
         }
 
-        if (IsConfinedToAnalyzedCode(element) && !IsBindable(element, context.BindingSources) &&
+        if (IsConfinedToAnalyzedCode(element) && !IsPublicProperty(element) &&
             !hints.HasFlag(DeadCodeHint.UsedOnlyByTests))
         {
             return DeadCodeConfidence.High;
         }
 
         return DeadCodeConfidence.Medium;
-    }
-
-    /// <summary>
-    ///     Whether a XAML <c>{Binding}</c> could read this element without us seeing it - bindings are
-    ///     resolved by reflection at runtime and are the one XAML construct the parser deliberately does
-    ///     not follow. That takes two things: a <b>public</b> property - the binding engine resolves by
-    ///     public reflection, so private, internal and protected members are out of its reach - on a type
-    ///     that raises change notifications.
-    ///     <para>
-    ///         Which types those are comes straight from the parser
-    ///         (<see cref="ExternalContractStore.NotifyingTypes" />): every analyzed type with
-    ///         <c>INotifyPropertyChanged</c> anywhere in its interface set, no matter which class of the
-    ///         inheritance chain implements it - so a view model deriving from a base class outside the
-    ///         analyzed code (ObservableObject, BindableBase, ...) counts too, although from the graph
-    ///         alone it is indistinguishable from any other class.
-    ///     </para>
-    ///     <para>
-    ///         Note that being confined does not help here. A public property of an internal class cannot
-    ///         be referenced from another assembly, but the binding sits <i>inside</i> the assembly and is
-    ///         merely invisible, which is a different thing.
-    ///     </para>
-    /// </summary>
-    private static bool IsBindable(CodeElement element, HashSet<string> bindingSources)
-    {
-        return IsPublicPropertyOf(element, bindingSources);
     }
 
     /// <summary>
@@ -862,7 +908,8 @@ public static class DeadCodeAnalysis
     /// </summary>
     private static bool IsSerializedProperty(CodeElement element, HashSet<string> serializableTypes)
     {
-        return IsPublicPropertyOf(element, serializableTypes);
+        return IsPublicProperty(element) && element.ContainingTypeOrSelf() is { } type &&
+               serializableTypes.Contains(type.Id);
     }
 
     /// <summary>
@@ -888,27 +935,34 @@ public static class DeadCodeAnalysis
     }
 
     /// <summary>
-    ///     Whether the element is a public property of one of the given types - or a <b>public accessor</b>
-    ///     of one, which is what a single dead getter or setter is reported as when the other accessor
-    ///     keeps the property alive. The reflection-based reader goes through the accessor (a binding
-    ///     read is a getter call, a deserializer writes the setter), so the rule has to hold on both
+    ///     Whether reflection reaches the element as a property: a public property, or a <b>public
+    ///     accessor</b> of one, which is what a single dead getter or setter is reported as when the other
+    ///     accessor keeps the property alive. The reflection-based reader goes through the accessor (a
+    ///     binding read is a getter call, a deserializer writes the setter), so the rule has to hold on both
     ///     levels. An accessor narrowed below public ("public string X { get; private set; }") is out of
     ///     reflection's reach and does not count.
+    ///     <para>
+    ///         Such a property never gets the highest confidence, on whatever type it sits. A serializer or
+    ///         a XAML <c>{Binding}</c> reads it without leaving a trace in the graph, and neither needs
+    ///         anything from the type: System.Text.Json takes any class, and a binding works without
+    ///         INotifyPropertyChanged. An earlier version capped only the types with change
+    ///         notification; most of what was left at the highest confidence were the properties of
+    ///         ordinary DTOs.
+    ///     </para>
+    ///     <para>
+    ///         Being confined does not help here. A public property of an internal class cannot be
+    ///         referenced from another assembly, but the serializer call or the binding sits <i>inside</i>
+    ///         the assembly and is merely invisible, which is a different thing.
+    ///     </para>
     /// </summary>
-    private static bool IsPublicPropertyOf(CodeElement element, HashSet<string> types)
+    private static bool IsPublicProperty(CodeElement element)
     {
         if (element is { ElementType: CodeElementType.PropertyAccessor, AccessLevel: AccessLevel.Public, Parent: not null })
         {
-            return IsPublicPropertyOf(element.Parent, types);
+            return IsPublicProperty(element.Parent);
         }
 
-        if (element is not { ElementType: CodeElementType.Property, AccessLevel: AccessLevel.Public })
-        {
-            return false;
-        }
-
-        var type = element.ContainingTypeOrSelf();
-        return type is not null && types.Contains(type.Id);
+        return element is { ElementType: CodeElementType.Property, AccessLevel: AccessLevel.Public };
     }
 
     /// <summary>

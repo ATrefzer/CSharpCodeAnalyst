@@ -53,7 +53,6 @@ internal class DeclarationAnalyzer
             AnalyzeUnionCaseTypes(element, typeSymbol);
             AnalyzeEnumMembers(solution, element, typeSymbol);
             RecordExternalInterfaceImplementations(typeSymbol);
-            RecordIfNotifyingType(element, typeSymbol);
         }
         else if (symbol is IMethodSymbol methodSymbol)
         {
@@ -634,6 +633,13 @@ internal class DeclarationAnalyzer
                     continue;
                 }
 
+                if (!DeclaringTypeImplementsInterface(implementingSymbol, implementingType, symbol.ContainingType))
+                {
+                    // No edge, but a call to the interface member still runs this code.
+                    _externalContracts.AddInheritedImplementation(implementingElement.Id, element.Id);
+                    continue;
+                }
+
                 var locations = implementingSymbol.GetSymbolLocations();
                 _builder.AddRelationship(implementingElement, RelationshipType.Implements, element, locations, RelationshipAttribute.None);
             }
@@ -678,9 +684,7 @@ internal class DeclarationAnalyzer
             }
 
             var implementation = implementingType.FindImplementationForInterfaceMember(constructedMember);
-            if (implementation is not null &&
-                (SymbolEqualityComparer.Default.Equals(implementation.ContainingType, implementingType) ||
-                 TypeImplementsInterface(implementation.ContainingType, interfaceKey)))
+            if (implementation is not null)
             {
                 results.Add(implementation);
             }
@@ -696,10 +700,19 @@ internal class DeclarationAnalyzer
     ///     <see cref="INamedTypeSymbol.FindImplementationForInterfaceMember" /> returns <c>Base.Member</c>
     ///     in that case. Emitting <c>Base.Member -Implements-&gt; IContract.Member</c> would fabricate a
     ///     reverse dependency (and even cross-assembly cycles) from <c>Base</c> to <c>IContract</c>.
+    ///     Such a pair goes to <see cref="ExternalContractStore.InheritedImplementations" /> instead.
     /// </summary>
-    private static bool TypeImplementsInterface(INamedTypeSymbol? type, string interfaceKey)
+    private static bool DeclaringTypeImplementsInterface(ISymbol implementation, INamedTypeSymbol implementingType,
+        INamedTypeSymbol interfaceSymbol)
     {
-        return type is not null && type.AllInterfaces.Any(i => i.OriginalDefinition.Key() == interfaceKey);
+        var declaringType = implementation.ContainingType;
+        if (SymbolEqualityComparer.Default.Equals(declaringType, implementingType))
+        {
+            return true;
+        }
+
+        var interfaceKey = interfaceSymbol.OriginalDefinition.Key();
+        return declaringType.AllInterfaces.Any(i => i.OriginalDefinition.Key() == interfaceKey);
     }
 
     /// <summary>
@@ -743,7 +756,17 @@ internal class DeclarationAnalyzer
             return;
         }
 
-        _externalContracts.Add(sourceElement.Id, $"{containingType.Name}.{contractMember.Name}");
+        _externalContracts.Add(sourceElement.Id, ContractName(containingType, contractMember));
+    }
+
+    /// <summary>
+    ///     An accessor is named like its property or event ("Exception.Message", not
+    ///     "Exception.get_Message") - the name is shown to the user.
+    /// </summary>
+    private static string ContractName(INamedTypeSymbol contract, ISymbol contractMember)
+    {
+        var named = (contractMember as IMethodSymbol)?.AssociatedSymbol ?? contractMember;
+        return $"{contract.Name}.{named.Name}";
     }
 
     /// <summary>
@@ -783,31 +806,9 @@ internal class DeclarationAnalyzer
                               ?? _builder.FindInternalCodeElement(implementation.OriginalDefinition);
                 if (element is not null)
                 {
-                    _externalContracts.Add(element.Id, $"{contract.Name}.{contractMember.Name}");
+                    _externalContracts.Add(element.Id, ContractName(contract, contractMember));
                 }
             }
-        }
-    }
-
-    /// <summary>
-    ///     Records a type that raises change notifications - <c>INotifyPropertyChanged</c> appears
-    ///     anywhere in its interface set, no matter which class of the inheritance chain implements it.
-    ///     The member-level contract cannot carry this fact when the implementation sits in a base class
-    ///     outside the analyzed code (ObservableObject, BindableBase, ...): the derived type then has no
-    ///     PropertyChanged member of its own, so from the graph alone nothing says it is a view model,
-    ///     and the dead code analysis would rate its bindable properties too confidently.
-    /// </summary>
-    private void RecordIfNotifyingType(CodeElement element, INamedTypeSymbol typeSymbol)
-    {
-        var raisesChangeNotifications = typeSymbol.AllInterfaces.Any(contract => contract is
-        {
-            Name: "INotifyPropertyChanged",
-            ContainingNamespace: { Name: "ComponentModel", ContainingNamespace.Name: "System" }
-        });
-
-        if (raisesChangeNotifications)
-        {
-            _externalContracts.AddNotifyingType(element.Id);
         }
     }
 

@@ -163,4 +163,24 @@ public class InheritedInterfaceMemberImplementsParseTests : InMemoryParseTestBas
             Assert.That(implements, Does.Contain("LegitGenericBase<T>.Handle -> IGenericContract<T>.Handle"));
         });
     }
+
+    /// <summary>
+    ///     The pairs without an edge are recorded beside the graph, because a call to the interface member
+    ///     still runs the inherited one. Genuine implementations have their edge and must not show up here.
+    /// </summary>
+    [Test]
+    public void InheritedMembers_AreRecordedBesideTheGraph()
+    {
+        var recorded = ExternalContracts.InheritedImplementations
+            .Select(i => $"{PathOf(Graph.Nodes[i.MemberId])} -> {PathOf(Graph.Nodes[i.ContractMemberId])}");
+
+        Assert.That(recorded, Is.EquivalentTo(new[]
+        {
+            "ViewModelBase.PropertyChanged -> IVMRibbonViewTab.PropertyChanged",
+            "UnrelatedBase.Execute -> IContract.Execute",
+            "UnrelatedBase.Title.get_Title -> IContract.Title.get_Title",
+            "UnrelatedBase.Title.set_Title -> IContract.Title.set_Title",
+            "UnrelatedGenericBase<T>.Handle -> IGenericContract<T>.Handle"
+        }));
+    }
 }

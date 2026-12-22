@@ -7,7 +7,8 @@ namespace CodeParserTests.UnitTests.DeadCode;
 
 /// <summary>
 ///     The confidence of a finding follows three rules: a note about a caller outside the graph makes it
-///     low, a direct finding confined to the analyzed code makes it high, everything else is medium.
+///     low, a direct finding confined to the analyzed code makes it high - unless it is a public property,
+///     which reflection reaches anyway -, everything else is medium.
 /// </summary>
 [TestFixture]
 public class DeadCodeConfidenceTests
@@ -108,37 +109,35 @@ public class DeadCodeConfidenceTests
     }
 
     /// <summary>
-    ///     A view model with one used and one unused property. The recorded notifying type is what tells
-    ///     the analysis that a {Binding} may read the public properties. Where the interface is
-    ///     implemented - own code, an internal base, an external base like ObservableObject - makes no
-    ///     difference here; that distinction lives in the parser (see NotifyingTypeParseTests).
+    ///     A live internal class with one unused property. Nothing about the class hints at a serializer or
+    ///     a binding - neither needs an attribute or an interface.
     /// </summary>
-    private (CodeElement Unused, ExternalContractStore Store) CreateViewModel(AccessLevel propertyAccess,
-        AccessLevel typeAccess = AccessLevel.Internal)
+    private CodeElement CreateUnusedProperty(AccessLevel propertyAccess)
     {
-        var viewModel = _graph.CreateClass("MainViewModel", accessLevel: typeAccess);
-        var used = _graph.CreateMethod("MainViewModel.Used", viewModel, AccessLevel.Public);
-        var unused = _graph.CreateProperty("MainViewModel.Title", viewModel);
-        unused = Retype(unused, propertyAccess);
+        var options = _graph.CreateClass("Options", accessLevel: AccessLevel.Internal);
+        var used = _graph.CreateMethod("Options.Used", options, AccessLevel.Public);
+        var unused = _graph.CreateProperty("Options.Title", options, propertyAccess);
 
         var program = _graph.CreateClass("Program");
         var main = _graph.CreateMethod("Main", program);
         Rel(main, used, RelationshipType.Calls);
 
-        var store = new ExternalContractStore();
-        store.AddNotifyingType(viewModel.Id);
-        return (unused, store);
+        return unused;
     }
 
-    /// <summary>TestCodeGraph has no accessibility overload for properties - replace the element.</summary>
-    private CodeElement Retype(CodeElement element, AccessLevel accessLevel)
+    /// <summary>A live internal class with a public property of which only one accessor is called.</summary>
+    private (CodeElement Getter, CodeElement Setter) CreateHalfUsedProperty(AccessLevel setterAccess, bool callGetter)
     {
-        var replacement = new CodeElement(element.Id, element.ElementType, element.Name, element.FullName,
-            element.Parent) { AccessLevel = accessLevel };
-        element.Parent?.Children.Remove(element);
-        element.Parent?.Children.Add(replacement);
-        _graph.Nodes[replacement.Id] = replacement;
-        return replacement;
+        var options = _graph.CreateClass("Options", accessLevel: AccessLevel.Internal);
+        var property = _graph.CreateProperty("Options.Title", options, AccessLevel.Public);
+        var getter = _graph.CreatePropertyAccessor("Options.get_Title", property, AccessLevel.Public);
+        var setter = _graph.CreatePropertyAccessor("Options.set_Title", property, setterAccess);
+
+        var program = _graph.CreateClass("Program");
+        var main = _graph.CreateMethod("Main", program);
+        Rel(main, callGetter ? getter : setter, RelationshipType.Calls);
+
+        return (getter, setter);
     }
 
     [Test]
@@ -164,76 +163,61 @@ public class DeadCodeConfidenceTests
     }
 
     [Test]
-    public void PublicPropertyOnANotifyingType_IsNotHighConfidence()
+    public void PublicPropertyOfAnInternalClass_IsNotHighConfidence()
     {
-        // A XAML {Binding} reaches exactly this and is invisible to the analysis.
-        var (unused, store) = CreateViewModel(AccessLevel.Public);
-
-        Assert.That(ConfidenceOf(unused, store), Is.EqualTo(DeadCodeConfidence.Medium));
+        // A serializer or a XAML {Binding} reads it by reflection and leaves no trace in the graph.
+        Assert.That(ConfidenceOf(CreateUnusedProperty(AccessLevel.Public)), Is.EqualTo(DeadCodeConfidence.Medium));
     }
 
     [Test]
-    public void PrivatePropertyOnANotifyingType_StaysHighConfidence()
+    public void NonPublicProperty_StaysHighConfidence()
     {
-        // The binding engine resolves by public reflection, so it can never reach this one.
-        var (unused, store) = CreateViewModel(AccessLevel.Private);
-
-        Assert.That(ConfidenceOf(unused, store), Is.EqualTo(DeadCodeConfidence.High));
+        // Serializers and bindings only look at public properties.
+        Assert.That(ConfidenceOf(CreateUnusedProperty(AccessLevel.Private)), Is.EqualTo(DeadCodeConfidence.High));
     }
 
     [Test]
-    public void UnusedGetterOfAPublicPropertyOnANotifyingType_IsNotHighConfidence()
+    public void UnusedAccessorOfAPublicProperty_IsNotHighConfidence()
     {
-        // A {Binding} read is exactly a call of the getter. The setter keeps the property alive from
-        // production, so the finding is the single accessor - it must obey the same rule as the property.
-        var viewModel = _graph.CreateClass("InfoViewModel", accessLevel: AccessLevel.Internal);
-        var property = _graph.CreateProperty("InfoViewModel.QuickInfo", viewModel, AccessLevel.Public);
-        var getter = _graph.CreatePropertyAccessor("InfoViewModel.get_QuickInfo", property, AccessLevel.Public);
-        var setter = _graph.CreatePropertyAccessor("InfoViewModel.set_QuickInfo", property, AccessLevel.Public);
+        // The other accessor keeps the property alive, so the finding is the single accessor. Reading by
+        // reflection is exactly a call of the getter - it must obey the same rule as the property.
+        var (getter, _) = CreateHalfUsedProperty(AccessLevel.Public, false);
 
-        var program = _graph.CreateClass("Program");
-        var main = _graph.CreateMethod("Main", program);
-        Rel(main, setter, RelationshipType.Calls);
-
-        var store = new ExternalContractStore();
-        store.AddNotifyingType(viewModel.Id);
-
-        Assert.That(ConfidenceOf(getter, store), Is.EqualTo(DeadCodeConfidence.Medium));
+        Assert.That(ConfidenceOf(getter), Is.EqualTo(DeadCodeConfidence.Medium));
     }
 
     [Test]
-    public void UnusedPrivateSetterOnANotifyingType_StaysHighConfidence()
+    public void UnusedPrivateSetterOfAPublicProperty_StaysHighConfidence()
     {
-        // "public string X { get; private set; }": the binding engine resolves by public reflection and
-        // can never write through this one.
-        var viewModel = _graph.CreateClass("InfoViewModel", accessLevel: AccessLevel.Internal);
-        var property = _graph.CreateProperty("InfoViewModel.QuickInfo", viewModel, AccessLevel.Public);
-        var getter = _graph.CreatePropertyAccessor("InfoViewModel.get_QuickInfo", property, AccessLevel.Public);
-        var setter = _graph.CreatePropertyAccessor("InfoViewModel.set_QuickInfo", property, AccessLevel.Private);
+        // "public string X { get; private set; }": public reflection can never write through this one.
+        var (_, setter) = CreateHalfUsedProperty(AccessLevel.Private, true);
 
-        var program = _graph.CreateClass("Program");
-        var main = _graph.CreateMethod("Main", program);
-        Rel(main, getter, RelationshipType.Calls);
-
-        var store = new ExternalContractStore();
-        store.AddNotifyingType(viewModel.Id);
-
-        Assert.That(ConfidenceOf(setter, store), Is.EqualTo(DeadCodeConfidence.High));
+        Assert.That(ConfidenceOf(setter), Is.EqualTo(DeadCodeConfidence.High));
     }
 
     [Test]
-    public void PublicPropertyOnAnOrdinaryType_StaysHighConfidence()
+    public void AttributeOnTheProperty_CountsForASingleDeadAccessor()
     {
-        // Without the notification contract there is no reason to suspect a binding.
-        var type = _graph.CreateClass("Options", accessLevel: AccessLevel.Internal);
-        var used = _graph.CreateMethod("Options.Used", type, AccessLevel.Public);
-        var unused = Retype(_graph.CreateProperty("Options.Title", type), AccessLevel.Public);
+        // [JsonPropertyName("x")] sits on the property, the finding is its private setter.
+        var (_, setter) = CreateHalfUsedProperty(AccessLevel.Private, true);
+        setter.Parent!.Attributes.Add("JsonPropertyNameAttribute");
 
-        var program = _graph.CreateClass("Program");
-        var main = _graph.CreateMethod("Main", program);
-        Rel(main, used, RelationshipType.Calls);
+        var finding = DeadCodeAnalysis.Calculate(_graph).Single(f => f.Element.Id == setter.Id);
 
-        Assert.That(ConfidenceOf(unused), Is.EqualTo(DeadCodeConfidence.High));
+        Assert.Multiple(() =>
+        {
+            Assert.That(finding.Confidence, Is.EqualTo(DeadCodeConfidence.Low));
+            Assert.That(finding.Hints.HasFlag(DeadCodeHint.Attributed), Is.True);
+            Assert.That(finding.Attributes, Is.EqualTo(new[] { "JsonPropertyNameAttribute" }));
+        });
     }
 
+    [Test]
+    public void ToolingAttributeOnTheProperty_RaisesNoDoubtForAnAccessor()
+    {
+        var (_, setter) = CreateHalfUsedProperty(AccessLevel.Private, true);
+        setter.Parent!.Attributes.Add("ObsoleteAttribute");
+
+        Assert.That(ConfidenceOf(setter), Is.EqualTo(DeadCodeConfidence.High));
+    }
 }
