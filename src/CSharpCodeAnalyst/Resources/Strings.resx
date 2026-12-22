@@ -970,7 +970,7 @@ Use "Copy setup command" to get the line that registers it with Claude Code. Sto
     <value>⚠️ Warnings</value>
   </data>
   <data name="Import_FileFilter" xml:space="preserve">
-    <value>Solution files (*.sln)|*.sln|Solution files (*.slnx)|*.slnx|C# project (*.csproj)|*.csproj</value>
+    <value>C# solution or project (*.sln, *.slnx, *.csproj)|*.sln;*.slnx;*.csproj|C# file (*.cs)|*.cs</value>
   </data>
   <data name="Import_DialogTitle" xml:space="preserve">
     <value>Select a solution or project file</value>

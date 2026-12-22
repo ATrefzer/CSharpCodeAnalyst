@@ -3409,7 +3409,7 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Solution files (*.sln)|*.sln|Solution files (*.slnx)|*.slnx|C# project (*.csproj)|*.csproj.
+        ///   Looks up a localized string similar to C# solution or project (*.sln, *.slnx, *.csproj)|*.sln;*.slnx;*.csproj|C# file (*.cs)|*.cs.
         /// </summary>
         public static string Import_FileFilter {
             get {

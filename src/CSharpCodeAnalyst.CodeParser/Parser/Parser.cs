@@ -51,10 +51,10 @@ public class Parser(ParserConfig config, IProgress<string>? progress = null)
     }
 
     /// <summary>
-    ///     Parses a single C# file. Not surfaced as its own menu entry - a user can reach it from the
-    ///     import dialog by typing a ".cs" file name into the file mask, which is handy for quickly
-    ///     inspecting one file. Reads the text from disk and runs it through the in-memory pipeline
-    ///     (<see cref="ParseSourceAsync" />), passing the real path so source locations stay navigable.
+    ///     Parses a single C# file, which is handy for quickly inspecting it. The import dialog offers it
+    ///     as the second entry of the file type list. Reads the text from disk and runs it through the
+    ///     in-memory pipeline (<see cref="ParseSourceAsync" />), passing the real path so source locations
+    ///     stay navigable.
     /// </summary>
     private async Task<ParseResult> ParseSingleFile(string filePath)
     {
