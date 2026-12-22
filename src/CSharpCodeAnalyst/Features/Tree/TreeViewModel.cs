@@ -823,11 +823,11 @@ public class TreeViewModel : INotifyPropertyChanged
             return new SearchResult(updates, visibleRows, LocateLastSelected: true, MatchCount: null);
         }
 
-        // No negation here: matching expands and highlights every ancestor of a match, so
-        // an excluding search would match nearly everything and unfold the whole tree at once.
+        // The tree searches the element's own name, and so does an exclusion: "-tests" hides what is called
+        // "tests", not everything below it. Excluding by path is what the advanced search is for.
         var expr = expressionFactory != null
             ? expressionFactory(searchText)
-            : SearchExpressionFactory.CreateSearchExpression(searchText, SearchExpressionFactory.TextSearchField.Name, false);
+            : SearchExpressionFactory.CreateSearchExpression(searchText, SearchExpressionFactory.TextSearchField.Name);
 
         var matchCount = 0;
         ComputeFilter(roots, expr, updates, visibleRows, ref matchCount, ct);

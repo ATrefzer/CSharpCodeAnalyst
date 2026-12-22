@@ -19,6 +19,9 @@
 
 > A graph imported with this version can contain more dependencies than before. Architectural rules may report violations that were not visible until now.
 
+## Tree View
+- **Exclude terms in the search:** A leading `-` now excludes a term in the Tree View as well, for example `search -tests`. Such a search used to find nothing. The exclusion checks the element's own name. To exclude everything below a namespace, use the Advanced Search, which checks the full name.
+
 ## Documentation
 - `README.md` and [Supported projects and solutions](supported-projects.md) now explain why the solution should be built once before the import, and which .NET SDK is required.
 

@@ -5693,6 +5693,7 @@ namespace CSharpCodeAnalyst.Resources {
         ///&apos;!&apos; Clears the search but keeps highlighting
         ///
         ///Logical operations: space = AND, &apos;|&apos; = OR
+        ///Exclude a term = prefix it with &apos;-&apos; (checks the element&apos;s own name, not its path)
         ///Search for type = type:xxx
         ///Search for internal code elements = source:intern
         ///Search for external code elements = source:extern

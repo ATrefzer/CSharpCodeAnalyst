@@ -702,6 +702,7 @@ Search with resharper style = Use at least one uppercase character in a search t
 '!' Clears the search but keeps highlighting
 
 Logical operations: space = AND, '|' = OR
+Exclude a term = prefix it with '-' (checks the element's own name, not its path)
 Search for type = type:xxx
 Search for internal code elements = source:intern
 Search for external code elements = source:extern

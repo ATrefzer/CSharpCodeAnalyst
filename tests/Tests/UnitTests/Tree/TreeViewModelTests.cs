@@ -162,6 +162,40 @@ public class TreeViewModelTests
     }
 
     [Test]
+    public async Task SearchWithExclusion_HidesMatchesWithTheExcludedName()
+    {
+        var (vm, _, _) = CreateSampleTree();
+
+        vm.SearchText = "beta -asm";
+        await vm.ExecuteSearchAsync();
+
+        // "BetaAsm" is excluded. "AlphaAsm" is only shown as the ancestor of the match.
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.VisibleItems.Select(i => i.Name), Is.EqualTo(new[] { "AlphaAsm", "Core", "BetaWorker" }));
+            Assert.That(vm.VisibleItems.Where(i => i.IsHighlighted).Select(i => i.Name), Is.EqualTo(new[] { "BetaWorker" }));
+        });
+    }
+
+    [Test]
+    public async Task SearchWithExclusion_ChecksTheOwnNameAndNotThePath()
+    {
+        var (vm, _, _) = CreateSampleTree();
+
+        vm.SearchText = "alpha -service";
+        await vm.ExecuteSearchAsync();
+
+        // The methods below "AlphaService" are not called "service" themselves, so they stay.
+        Assert.Multiple(() =>
+        {
+            Assert.That(vm.VisibleItems.Select(i => i.Name),
+                Is.EqualTo(new[] { "AlphaAsm", "Core", "AlphaService", "RunAlpha", "StopAlpha" }));
+            Assert.That(vm.VisibleItems.Where(i => i.IsHighlighted).Select(i => i.Name),
+                Is.EqualTo(new[] { "AlphaAsm", "RunAlpha", "StopAlpha" }));
+        });
+    }
+
+    [Test]
     public async Task SearchMatchingParentOnly_HidesNonMatchingChildrenAndExpanderArrow()
     {
         var (vm, _, _) = CreateSampleTree();
@@ -332,7 +366,7 @@ public class TreeViewModelTests
 
         vm.ExpressionFactory = text => text == "slow"
             ? new BlockingExpression(enteredFirst, releaseFirst)
-            : SearchExpressionFactory.CreateSearchExpression(text, SearchExpressionFactory.TextSearchField.Name, false);
+            : SearchExpressionFactory.CreateSearchExpression(text, SearchExpressionFactory.TextSearchField.Name);
 
         vm.SearchText = "slow";
         var firstTask = vm.ExecuteSearchAsync();
