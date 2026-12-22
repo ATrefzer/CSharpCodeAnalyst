@@ -189,6 +189,13 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
         // One scan, then two lookups. Walking the hierarchy by querying the graph per element would
         // rescan it once per step, and a widely implemented interface has a lot of steps.
         var edges = snapshot.Graph.GetAllRelationships().Where(IsInheritance).ToList();
+        if (element.ElementType == CodeElementType.Property)
+        {
+            // The parser puts these edges on the accessors. Whoever asks about a property gets the
+            // properties above and below it, not "nothing derives from it".
+            edges = edges.Select(edge => LiftToProperties(snapshot.Graph, edge)).Distinct().ToList();
+        }
+
         var upwards = WalkHierarchy(edges.ToLookup(edge => edge.SourceId), element.Id,
             edge => edge.TargetId);
         var downwards = WalkHierarchy(edges.ToLookup(edge => edge.TargetId), element.Id,
@@ -200,17 +207,7 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
 
         var effectiveLimit = Math.Clamp(limit, 1, MaxLimit);
 
-        // Properties carry inherited-implementation records on their accessors, not on the property
-        // itself, so asking about a property has to check its accessors too.
-        var lookupIds = element.ElementType == CodeElementType.Property
-            ? element.Children
-                .Where(c => c.ElementType == CodeElementType.PropertyAccessor)
-                .Select(c => c.Id)
-                .Append(element.Id)
-                .ToHashSet()
-            : [element.Id];
-
-        var inherited = ResolveInheritedImplementations(snapshot, lookupIds);
+        var inherited = FindInheritedImplementations(snapshot, element);
         AppendInheritedImplementations(text, snapshot, inherited, effectiveLimit);
 
         if (upwards.Count == 0 && downwards.Count == 0)
@@ -309,30 +306,43 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
     }
 
     private static List<(CodeElement Member, CodeElement ContractMember, CodeElement ImplementingType)>
-        ResolveInheritedImplementations(GraphSnapshot snapshot, HashSet<string> lookupIds)
+        FindInheritedImplementations(GraphSnapshot snapshot, CodeElement element)
     {
-        var resolved = new List<(CodeElement Member, CodeElement ContractMember, CodeElement ImplementingType)>();
-        foreach (var implementation in snapshot.ExternalContracts.InheritedImplementations)
+        // Recorded per accessor as well, see LiftToProperties.
+        var isProperty = element.ElementType == CodeElementType.Property;
+
+        return snapshot.ExternalContracts.InheritedImplementations
+            .Where(i => IsAsked(i.MemberId) || IsAsked(i.ContractMemberId))
+            .Select(i => InheritedRoute.Find(snapshot.Graph, i))
+            .OfType<InheritedRoute>()
+            .Select(route => isProperty
+                ? (PropertyOrSelf(route.Member), PropertyOrSelf(route.ContractMember), route.ImplementingType)
+                : (route.Member, route.ContractMember, route.ImplementingType))
+            .Distinct()
+            .ToList();
+
+        bool IsAsked(string memberId)
         {
-            if (implementation.MemberId is null || implementation.ContractMemberId is null ||
-                implementation.ImplementingTypeId is null ||
-                (!lookupIds.Contains(implementation.MemberId) && !lookupIds.Contains(implementation.ContractMemberId)))
-            {
-                continue;
-            }
+            return memberId == element.Id ||
+                   isProperty && snapshot.Graph.TryGetCodeElement(memberId)?.Parent?.Id == element.Id;
+        }
+    }
 
-            var member = snapshot.Graph.TryGetCodeElement(implementation.MemberId);
-            var contractMember = snapshot.Graph.TryGetCodeElement(implementation.ContractMemberId);
-            var type = snapshot.Graph.TryGetCodeElement(implementation.ImplementingTypeId);
-            if (member is null || contractMember is null || type is null)
-            {
-                continue;
-            }
+    private static CodeElement PropertyOrSelf(CodeElement element)
+    {
+        return element is { ElementType: CodeElementType.PropertyAccessor, Parent: { } property } ? property : element;
+    }
 
-            resolved.Add((member, contractMember, type));
+    /// <summary>The same edge between the properties instead of their accessors.</summary>
+    private static Relationship LiftToProperties(CodeGraph.Graph.CodeGraph graph, Relationship edge)
+    {
+        if (graph.TryGetCodeElement(edge.SourceId) is not { } source ||
+            graph.TryGetCodeElement(edge.TargetId) is not { } target)
+        {
+            return edge;
         }
 
-        return resolved;
+        return new Relationship(PropertyOrSelf(source).Id, PropertyOrSelf(target).Id, edge.Type);
     }
 
     /// <summary>
@@ -361,7 +371,8 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
                 .Append(omitted.ToString(CultureInfo.InvariantCulture))
                 .Append(" more inherited implementation(s) not shown (")
                 .Append(inherited.Count.ToString(CultureInfo.InvariantCulture))
-                .AppendLine(" in total). Raise limit to see the rest.");
+                .Append(" in total). ")
+                .AppendLine(HowToSeeTheRest(limit));
         }
     }
 
@@ -461,12 +472,17 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
                 .Append(" more not shown (")
                 .Append(found.Count.ToString(CultureInfo.InvariantCulture))
                 .Append(" in total). ")
-                .AppendLine(limit < MaxLimit
-                    ? $"Raise limit (up to {MaxLimit.ToString(CultureInfo.InvariantCulture)}) to see the rest."
-                    : "The limit is already at its maximum; ask about one of the listed elements to go on.");
+                .AppendLine(HowToSeeTheRest(limit));
         }
 
         text.AppendLine();
+    }
+
+    private static string HowToSeeTheRest(int limit)
+    {
+        return limit < MaxLimit
+            ? $"Raise limit (up to {MaxLimit.ToString(CultureInfo.InvariantCulture)}) to see the rest."
+            : "The limit is already at its maximum; ask about one of the listed elements to go on.";
     }
 
     /// <summary>

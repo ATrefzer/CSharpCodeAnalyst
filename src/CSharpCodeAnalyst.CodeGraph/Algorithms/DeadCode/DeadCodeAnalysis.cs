@@ -643,23 +643,13 @@ public static class DeadCodeAnalysis
     {
         // Several derived types can connect the same two members; one of them is enough.
         var pairs = externalContracts.InheritedImplementations
-            .Where(inherited => inherited.MemberId is not null &&
-                                inherited.ContractMemberId is not null &&
-                                inherited.ImplementingTypeId is not null &&
-                                graph.Nodes.ContainsKey(inherited.ImplementingTypeId))
-            .Select(inherited => (inherited.MemberId, inherited.ContractMemberId))
+            .Select(inherited => InheritedRoute.Find(graph, inherited))
+            .OfType<InheritedRoute>()
+            .Select(route => (route.Member, route.ContractMember))
             .Distinct();
 
-        foreach (var (memberId, contractMemberId) in pairs)
+        foreach (var (member, contractMember) in pairs)
         {
-            var member = graph.TryGetCodeElement(memberId);
-            var contractMember = graph.TryGetCodeElement(contractMemberId);
-            if (member is null || contractMember is null)
-            {
-                // Removed by a refactoring simulation, like a missing implementing type.
-                continue;
-            }
-
             Add(implementations, contractMember.Id, member);
             Add(contracts, member.Id, contractMember);
         }
@@ -799,14 +789,13 @@ public static class DeadCodeAnalysis
         // well - otherwise the propagation would have marked this element alive. The one exception is
         // a contract only this element itself calls (a decorator forwarding to its own interface):
         // there the contract is referenced, so it is asked rather than assumed.
-        var deadContracts = RelatedMembersOf(element, context.Contracts,
-            contract => !references.FromProduction.Contains(contract.Id));
+        var deadContracts = RelatedMembersOf(element, context.Contracts, IsUnused, IsUnused);
         if (deadContracts.Count > 0)
         {
             hints |= DeadCodeHint.ImplementsDeadContract;
         }
 
-        var implementors = RelatedMembersOf(element, context.Implementations);
+        var implementors = RelatedMembersOf(element, context.Implementations, _ => true, _ => true);
         if (implementors.Count > 0)
         {
             hints |= DeadCodeHint.ContractNeverCalled;
@@ -845,6 +834,11 @@ public static class DeadCodeAnalysis
             TestReferences = testReferences,
             ExternalContract = externalContract
         };
+
+        bool IsUnused(CodeElement member)
+        {
+            return !references.FromProduction.Contains(member.Id);
+        }
     }
 
     /// <summary>
@@ -860,22 +854,29 @@ public static class DeadCodeAnalysis
 
     /// <summary>
     ///     The contracts or implementations of a finding. For a property they are named as properties too:
-    ///     "IHas.Value", not its getter and its setter. Any filter runs before lifting accessors to their
-    ///     property, so a live sibling accessor cannot hide a dead contract accessor.
+    ///     "IHas.Value", not its getter and its setter.
     /// </summary>
+    /// <param name="include">
+    ///     Asked for the accessor, before it is replaced by its property: the setter in use must not hide that
+    ///     the getter is dead.
+    /// </param>
+    /// <param name="nameAsProperty">
+    ///     Asked for the property. When it does not hold for the property as a whole, the accessor is named:
+    ///     "unused contract: Base.Value" would be wrong while somebody still writes Base.Value.
+    /// </param>
     private static List<CodeElement> RelatedMembersOf(CodeElement element, Dictionary<string, List<CodeElement>> relations,
-        Func<CodeElement, bool>? filter = null)
+        Func<CodeElement, bool> include, Func<CodeElement, bool> nameAsProperty)
     {
-        var related = MemberAndAccessors(element).SelectMany(member => relations.GetValueOrDefault(member.Id, []));
-        if (filter is not null)
-        {
-            related = related.Where(filter);
-        }
+        var related = MemberAndAccessors(element)
+            .SelectMany(member => relations.GetValueOrDefault(member.Id, []))
+            .Where(include);
 
         if (element.ElementType == CodeElementType.Property)
         {
             related = related.Select(member =>
-                member is { ElementType: CodeElementType.PropertyAccessor, Parent: not null } ? member.Parent : member);
+                member is { ElementType: CodeElementType.PropertyAccessor, Parent: { } property } && nameAsProperty(property)
+                    ? property
+                    : member);
         }
 
         return related.Distinct().ToList();

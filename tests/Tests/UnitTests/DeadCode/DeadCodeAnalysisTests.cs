@@ -347,19 +347,26 @@ public class DeadCodeAnalysisTests
         });
     }
 
-    [TestCase(true)]
-    [TestCase(false)]
-    public void Calculate_InheritedImplementation_CountsOnlyWhileTheDerivedTypeExists(bool derivedExists)
+    [TestCase(true, true, true)]
+    [TestCase(true, false, false)]
+    [TestCase(false, true, false)]
+    public void Calculate_InheritedImplementation_CountsOnlyWhileTheConnectionExists(bool inherits, bool implements, bool isAlive)
     {
-        // class Derived : Base, IRun - deleting Derived in the refactoring simulation leaves nobody who
-        // could turn a call to IRun.Run into one of Base.Run.
+        // class Derived : Base, IRun - cutting one of the two edges in the refactoring simulation leaves nobody
+        // who could turn a call to IRun.Run into one of Base.Run.
         var contract = _graph.CreateInterface("IRun");
         var contractMember = _graph.CreateMethod("IRun.Run", contract);
         var baseClass = _graph.CreateClass("Base");
         var member = _graph.CreateMethod("Base.Run", baseClass);
-        if (derivedExists)
+        var derived = _graph.CreateClass("Derived");
+        if (inherits)
         {
-            _graph.CreateClass("Derived");
+            Rel(derived, baseClass, RelationshipType.Inherits);
+        }
+
+        if (implements)
+        {
+            Rel(derived, contract, RelationshipType.Implements);
         }
 
         var user = _graph.CreateClass("User");
@@ -367,11 +374,11 @@ public class DeadCodeAnalysisTests
         Rel(user, baseClass, RelationshipType.Uses);
 
         var store = new ExternalContractStore();
-        store.AddInheritedImplementation(member.Id, contractMember.Id, "Derived");
+        store.AddInheritedImplementation(member.Id, contractMember.Id, derived.Id);
 
         var reported = DeadCodeAnalysis.Calculate(_graph, store).Select(f => f.Element.Id);
 
-        Assert.That(reported.Contains(member.Id), Is.EqualTo(!derivedExists));
+        Assert.That(reported.Contains(member.Id), Is.EqualTo(!isAlive));
     }
 
     [Test]
@@ -379,7 +386,8 @@ public class DeadCodeAnalysisTests
     {
         // Production writes Base.Value (setter alive -> Base.Value property alive), while Base.get_Value is dead.
         // Derived overrides only the getter, so Derived.Value is reported as a Property finding.
-        // The dead-contract filter must check Base.get_Value before lifting to Base.Value.
+        // The dead-contract filter must check Base.get_Value before lifting to Base.Value - and the note must
+        // name the getter, because Base.Value as a whole is still in use.
         var baseClass = _graph.CreateClass("Base");
         var baseProp = _graph.CreateProperty("Base.Value", baseClass);
         var baseGet = _graph.CreatePropertyAccessor("Base.get_Value", baseProp);
@@ -401,20 +409,8 @@ public class DeadCodeAnalysisTests
         Assert.Multiple(() =>
         {
             Assert.That(finding.Hints.HasFlag(DeadCodeHint.ImplementsDeadContract), Is.True);
-            Assert.That(finding.RelatedMembers.Select(m => m.FullName), Is.EquivalentTo(new[] { "Base.Value" }));
+            Assert.That(finding.RelatedMembers.Select(m => m.FullName), Is.EquivalentTo(new[] { "Base.get_Value" }));
         });
-    }
-
-    [Test]
-    public void Calculate_InheritedImplementationWithNullIds_IsIgnoredInsteadOfThrowing()
-    {
-        var type = _graph.CreateClass("C");
-        var store = new ExternalContractStore();
-        store.LoadFrom(new Dictionary<string, string>(), [new InheritedImplementation(null!, null!, null!)]);
-
-        var findings = DeadCodeAnalysis.Calculate(_graph, store);
-
-        Assert.That(findings.Select(f => f.Element.Id), Is.EquivalentTo(new[] { type.Id }));
     }
 
     [Test]

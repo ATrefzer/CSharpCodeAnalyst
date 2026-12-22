@@ -157,6 +157,24 @@ public class ProjectDataTests
     }
 
     [Test]
+    public async Task ProjectFile_WithAnIncompleteInheritedImplementation_DropsIt()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(file,
+                """{"FormatVersion":1,"InheritedImplementations":[{"MemberId":"Base.Run","ContractMemberId":"IRun.Run"}]}""");
+            var loaded = await new JsonProjectStorage().LoadFromFileAsync(file);
+
+            Assert.That(loaded.Data!.GetInheritedImplementations(), Is.Empty);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Test]
     public async Task ProjectFile_WithUtf8Bom_LoadsFormatVersionAndContent()
     {
         var file = Path.GetTempFileName();

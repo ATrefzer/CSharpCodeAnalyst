@@ -1572,7 +1572,11 @@ connects the two members (`ExternalContractStore.InheritedImplementations`). A t
   `FindSpecializations`, and with them the MCP server. When the edge was removed in v1.0.151 the trace
   silently stopped at `Base.Member`. It now continues at the interface member. The result contains the edges
   that really exist, `Base <- Inherits - Derived - Implements -> IContract`, not an invented one between the
-  members. If a refactoring simulation cuts one of them, the connection is gone.
+  members. A route through a sibling branch is not followed: when an override in `class Other : Base` is
+  traced, a call to `IContract.Member` cannot reach it, because `Other` does not implement the interface.
+
+Both use `InheritedRoute.Find`, which looks for these edges. If a refactoring simulation cuts one of them, the
+connection is gone everywhere.
 
 Dependencies, metrics, cycles and architectural rules do not read the pairs. Path search and "Find incoming
 calls" (direct calls only) do not either. A project file saved before the pairs existed has none until the

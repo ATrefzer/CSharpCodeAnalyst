@@ -409,6 +409,8 @@ public class RelationshipToolsTests
         var baseProp = _graph.CreateProperty("TitleBase.Title", baseClass);
         var baseGet = _graph.CreatePropertyAccessor("TitleBase.get_Title", baseProp);
         var derived = _graph.CreateClass("TitledDerived");
+        Link(derived, baseClass, RelationshipType.Inherits);
+        Link(derived, contract, RelationshipType.Implements);
 
         var contracts = new ExternalContractStore();
         contracts.AddInheritedImplementation(baseGet.Id, contractGet.Id, derived.Id);
@@ -419,10 +421,42 @@ public class RelationshipToolsTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(fromBaseProp, Does.Contain(contractGet.Id).And.Contain("TitledDerived"));
-            Assert.That(fromContractProp, Does.Contain(baseGet.Id).And.Contain("TitledDerived"));
+            Assert.That(fromBaseProp, Does.Contain(contractProp.Id).And.Contain("TitledDerived"));
+            Assert.That(fromContractProp, Does.Contain(baseProp.Id).And.Contain("TitledDerived"));
             Assert.That(fromBaseProp, Does.Not.Contain("No inheritance relationships"));
         });
+    }
+
+    [Test]
+    public async Task Inheritance_OfAProperty_ReportsPropertiesNotAccessors()
+    {
+        // interface IHas { int Value { get; set; } }, class Has : IHas - the edges sit on the accessors.
+        var contractProp = _graph.CreateProperty("IHas.Value", _graph.CreateInterface("IHas"));
+        var prop = _graph.CreateProperty("Has.Value", _graph.CreateClass("Has"));
+        foreach (var accessor in new[] { "get_Value", "set_Value" })
+        {
+            Link(_graph.CreatePropertyAccessor("Has." + accessor, prop),
+                _graph.CreatePropertyAccessor("IHas." + accessor, contractProp), RelationshipType.Implements);
+        }
+
+        var upwards = await _tools.FindInheritanceAsync(prop.Id);
+        var downwards = await _tools.FindInheritanceAsync(contractProp.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(upwards, Does.Contain("Derives from / implements (1)").And.Contain("id=" + contractProp.Id));
+            Assert.That(downwards, Does.Contain("Derived from / implemented by (1)").And.Contain("id=" + prop.Id));
+        });
+    }
+
+    [Test]
+    public async Task Inheritance_WithACutEdge_NoLongerReportsTheInheritedImplementation()
+    {
+        var (member, _, _) = CreateInheritedImplementation();
+        var runner = _graph.Nodes.Values.Single(n => n.Name == "Runner");
+        runner.Relationships.RemoveWhere(r => r.Type == RelationshipType.Implements);
+
+        Assert.That(await _tools.FindInheritanceAsync(member.Id), Does.Contain("No inheritance relationships"));
     }
 
     [Test]
@@ -452,6 +486,11 @@ public class RelationshipToolsTests
         var member = _graph.CreateMethod("ManyBase.Run", baseClass);
         var d1 = _graph.CreateClass("ManyDerived1");
         var d2 = _graph.CreateClass("ManyDerived2");
+        foreach (var derived in new[] { d1, d2 })
+        {
+            Link(derived, baseClass, RelationshipType.Inherits);
+            Link(derived, contract, RelationshipType.Implements);
+        }
 
         var contracts = new ExternalContractStore();
         contracts.AddInheritedImplementation(member.Id, contractMember.Id, d1.Id);

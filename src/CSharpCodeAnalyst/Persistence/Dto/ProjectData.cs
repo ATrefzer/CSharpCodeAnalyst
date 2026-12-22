@@ -96,9 +96,15 @@ public class ProjectData
         return ExternalContracts;
     }
 
+    /// <summary>
+    ///     Entries without all three ids are dropped here, so nobody else has to expect them. The JSON
+    ///     serializer fills a missing id with null, whatever the type says.
+    /// </summary>
     public IReadOnlyCollection<InheritedImplementation> GetInheritedImplementations()
     {
-        return InheritedImplementations;
+        return InheritedImplementations
+            .Where(i => i is { MemberId: not null, ContractMemberId: not null, ImplementingTypeId: not null })
+            .ToList();
     }
 
     /// <summary>
