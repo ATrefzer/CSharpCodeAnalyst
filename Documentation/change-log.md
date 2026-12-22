@@ -33,6 +33,9 @@
 
 > This needs a new import as well.
 
+## Project Files
+- **Format version:** Project files now contain a version number of their format. If a file does not fit the application, loading it shows a clear message. Project files saved before this version can still be loaded.
+
 ## Tree View
 - **Exclude terms in the search:** A leading `-` now excludes a term in the Tree View as well, for example `search -tests`. Such a search used to find nothing. The exclusion checks the element's own name. To exclude everything below a namespace, use the Advanced Search, which checks the full name.
 

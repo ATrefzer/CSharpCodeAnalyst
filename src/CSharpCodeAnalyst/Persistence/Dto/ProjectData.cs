@@ -1,4 +1,5 @@
-﻿using CSharpCodeAnalyst.CodeGraph.Declarations;
+﻿using System.Text.Json.Serialization;
+using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Graph;
 using CSharpCodeAnalyst.CodeGraph.Metrics;
 using CSharpCodeAnalyst.Features.Gallery;
@@ -8,6 +9,13 @@ namespace CSharpCodeAnalyst.Persistence.Dto;
 [Serializable]
 public class ProjectData
 {
+    /// <summary>
+    ///     The format of the file, see <see cref="ProjectFormat" />. Set when the file is written, and
+    ///     written first. Stays 0 when the file has none, so do not give it another default.
+    /// </summary>
+    [JsonPropertyOrder(-1)]
+    public int FormatVersion { get; set; }
+
     public List<SerializableChild> Children { get; set; } = [];
 
     public List<SerializableCodeElement> CodeElements { get; set; } = [];

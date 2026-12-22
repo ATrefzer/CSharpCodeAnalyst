@@ -487,6 +487,12 @@ If you abort the graph is maintained but not rendered. Use undo to get to the pr
   <data name="OperationFailed_Message" xml:space="preserve">
     <value>Operation failed: {0}</value>
   </data>
+  <data name="ProjectFormat_TooNew_Message" xml:space="preserve">
+    <value>This project file was saved by a newer version of the application (file format {0}, supported up to {1}). Please update the application.</value>
+  </data>
+  <data name="ProjectFormat_TooOld_Message" xml:space="preserve">
+    <value>This project file is too old (file format {0}, supported from {1}). Please import the source code again and save the project.</value>
+  </data>
   <data name="Proceed_Title" xml:space="preserve">
     <value>Proceed?</value>
   </data>

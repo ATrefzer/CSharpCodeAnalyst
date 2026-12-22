@@ -65,6 +65,11 @@ public class JsonProjectStorage : IProjectStorage
     private static ProjectData DeserializeProject(string filePath)
     {
         var json = File.ReadAllText(filePath);
+
+        // Before the content: a file of another format may not even fit into ProjectData.
+        var header = JsonSerializer.Deserialize<ProjectFileHeader>(json);
+        ProjectFormat.EnsureReadable(header?.FormatVersion ?? 0);
+
         var options = new JsonSerializerOptions
         {
             ReferenceHandler = ReferenceHandler.Preserve
@@ -75,8 +80,16 @@ public class JsonProjectStorage : IProjectStorage
 
     private static void SerializeProject(ProjectData projectData, string filePath)
     {
+        projectData.FormatVersion = ProjectFormat.Current;
+
         var options = new JsonSerializerOptions { WriteIndented = false };
         var json = JsonSerializer.Serialize(projectData, options);
         File.WriteAllText(filePath, json);
+    }
+
+    /// <summary>The part of <see cref="ProjectData" /> that every format has. The rest of the file is skipped.</summary>
+    private sealed class ProjectFileHeader
+    {
+        public int FormatVersion { get; init; }
     }
 }

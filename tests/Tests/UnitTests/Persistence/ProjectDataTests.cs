@@ -1,8 +1,10 @@
 using CodeParserTests.Helper;
 using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Graph;
+using CSharpCodeAnalyst.Persistence;
 using CSharpCodeAnalyst.Persistence.Dto;
 using CSharpCodeAnalyst.Persistence.Json;
+using CSharpCodeAnalyst.Resources;
 
 namespace CodeParserTests.UnitTests.Persistence;
 
@@ -89,9 +91,56 @@ public class ProjectDataTests
     }
 
     [Test]
-    public async Task ProjectFile_FromAnOlderVersion_StillLoads()
+    public void ProjectFile_StartsWithTheCurrentFormatVersion()
     {
-        // NotifyingTypes was dropped, InheritedImplementations came later.
+        var file = Path.GetTempFileName();
+        try
+        {
+            new JsonProjectStorage().SaveToFile(new ProjectData(), file);
+
+            Assert.That(File.ReadAllText(file), Does.StartWith($"{{\"FormatVersion\":{ProjectFormat.Current},"));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Test]
+    public async Task ProjectFile_OfANewerFormat_IsRejectedBeforeTheContentIsRead()
+    {
+        // CodeElements is no list here. Reading the content first would end in a JSON error.
+        var file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(file, """{ "CodeElements": { "Other": 1 }, "FormatVersion": 9999 }""");
+            var loaded = await new JsonProjectStorage().LoadFromFileAsync(file);
+
+            Assert.That(loaded.IsSuccess, Is.False);
+            Assert.That(loaded.Error!.Message, Is.EqualTo(string.Format(Strings.ProjectFormat_TooNew_Message, 9999, ProjectFormat.Current)));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [TestCase(1, false)]
+    [TestCase(2, true)]
+    [TestCase(3, true)]
+    [TestCase(4, false)]
+    public void ProjectFormat_AcceptsOnlyTheSupportedRange(int version, bool isReadable)
+    {
+        // The day old files are dropped: this application reads 2 to 3.
+        Action check = () => ProjectFormat.EnsureReadable(version, 2, 3);
+
+        Assert.That(check, isReadable ? Throws.Nothing : Throws.InstanceOf<InvalidDataException>());
+    }
+
+    [Test]
+    public async Task ProjectFile_WithoutAFormatVersion_StillLoads()
+    {
+        // Saved before the version existed. NotifyingTypes was dropped, InheritedImplementations came later.
         var file = Path.GetTempFileName();
         try
         {

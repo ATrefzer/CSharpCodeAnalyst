@@ -4182,6 +4182,24 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to This project file was saved by a newer version of the application (file format {0}, supported up to {1}). Please update the application..
+        /// </summary>
+        public static string ProjectFormat_TooNew_Message {
+            get {
+                return ResourceManager.GetString("ProjectFormat_TooNew_Message", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to This project file is too old (file format {0}, supported from {1}). Please import the source code again and save the project..
+        /// </summary>
+        public static string ProjectFormat_TooOld_Message {
+            get {
+                return ResourceManager.GetString("ProjectFormat_TooOld_Message", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Quick Info.
         /// </summary>
         public static string QuickInfo_Label {
