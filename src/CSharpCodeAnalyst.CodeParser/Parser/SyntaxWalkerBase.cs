@@ -88,10 +88,53 @@ internal class SyntaxWalkerBase : CSharpSyntaxWalker
         base.VisitLocalFunctionStatement(node);
     }
 
-    public override void VisitLocalDeclarationStatement(LocalDeclarationStatementSyntax node)
+    /// <summary>
+    ///     The declared type of a local, wherever it is declared: "Foo x = ...;", "using (Foo x = ...)",
+    ///     "for (Foo x = ...; ...)" and "fixed (Foo* x = ...)" all share this node. With "var" the inferred
+    ///     type is recorded. Fields and events have the node too, but their analysis starts at the
+    ///     initializer, so it is never reached for them.
+    /// </summary>
+    public override void VisitVariableDeclaration(VariableDeclarationSyntax node)
     {
-        Analyzer.AnalyzeLocalDeclaration(SourceElement, node, SemanticModel);
-        base.VisitLocalDeclarationStatement(node);
+        Analyzer.AnalyzeTypeSyntax(SourceElement, SemanticModel, node.Type);
+        base.VisitVariableDeclaration(node);
+    }
+
+    /// <summary>
+    ///     A variable declared inside an expression: "TryGet(out Foo x)", "TryGet(out var x)" and the
+    ///     explicitly typed leaves of a deconstruction ("(Foo a, int b) = ...").
+    /// </summary>
+    public override void VisitDeclarationExpression(DeclarationExpressionSyntax node)
+    {
+        Analyzer.AnalyzeTypeSyntax(SourceElement, SemanticModel, node.Type);
+        base.VisitDeclarationExpression(node);
+    }
+
+    /// <summary>
+    ///     "case Foo:" - a type name parses as an expression here, exactly like in a constant pattern.
+    /// </summary>
+    public override void VisitCaseSwitchLabel(CaseSwitchLabelSyntax node)
+    {
+        AnalyzeTypeNamedByExpression(node.Value);
+        base.VisitCaseSwitchLabel(node);
+    }
+
+    /// <summary>
+    ///     "new Bag { 1, 2 }" calls Bag.Add once per element without an invocation in the syntax.
+    /// </summary>
+    public override void VisitInitializerExpression(InitializerExpressionSyntax node)
+    {
+        Analyzer.AnalyzeCollectionInitializer(SourceElement, node, SemanticModel, MemberReferenceType);
+        base.VisitInitializerExpression(node);
+    }
+
+    /// <summary>
+    ///     "new Bag { ["key"] = 1 }" - an indexer access without a receiver.
+    /// </summary>
+    public override void VisitImplicitElementAccess(ImplicitElementAccessSyntax node)
+    {
+        Analyzer.AnalyzeElementAccess(SourceElement, node, SemanticModel, MemberReferenceType);
+        base.VisitImplicitElementAccess(node);
     }
 
     /// <summary>
@@ -144,7 +187,7 @@ internal class SyntaxWalkerBase : CSharpSyntaxWalker
     /// </summary>
     public override void VisitBinaryExpression(BinaryExpressionSyntax node)
     {
-        // Note: var y = x as BaseClass; would capture the using to BaseClass twice. See AnalyzeLocalDeclaration.
+        // Note: var y = x as BaseClass; would capture the using to BaseClass twice. See VisitVariableDeclaration.
         // Handle: obj is Foo
         if (node.IsKind(SyntaxKind.IsExpression) || node.IsKind(SyntaxKind.AsExpression))
         {
@@ -248,13 +291,20 @@ internal class SyntaxWalkerBase : CSharpSyntaxWalker
     /// </summary>
     public override void VisitConstantPattern(ConstantPatternSyntax node)
     {
-        if (SemanticModel.GetSymbolInfo(node.Expression).Symbol is ITypeSymbol &&
-            node.Expression is TypeSyntax typeSyntax)
-        {
-            Analyzer.AnalyzeTypeSyntax(SourceElement, SemanticModel, typeSyntax);
-        }
-
+        AnalyzeTypeNamedByExpression(node.Expression);
         base.VisitConstantPattern(node);
+    }
+
+    /// <summary>
+    ///     Records the type when an expression turns out to name one. A qualified name ("Outer.Inner") is
+    ///     a member access here and not a TypeSyntax, so the symbol decides, not the syntax.
+    /// </summary>
+    private void AnalyzeTypeNamedByExpression(ExpressionSyntax expression)
+    {
+        if (SemanticModel.GetSymbolInfo(expression).Symbol is ITypeSymbol type)
+        {
+            Analyzer.AddTypeRelationship(SourceElement, type, RelationshipType.Uses, expression.GetSyntaxLocation());
+        }
     }
 
     /// <summary>
@@ -294,20 +344,6 @@ internal class SyntaxWalkerBase : CSharpSyntaxWalker
     {
         Analyzer.AnalyzeForEachStatement(SourceElement, node, SemanticModel, MemberReferenceType);
         base.VisitForEachVariableStatement(node);
-    }
-
-    /// <summary>
-    ///     using (Foo x = ...) statement form. The "using var x = ..." declaration form is a
-    ///     LocalDeclarationStatementSyntax and is already handled by AnalyzeLocalDeclaration.
-    /// </summary>
-    public override void VisitUsingStatement(UsingStatementSyntax node)
-    {
-        if (node.Declaration != null)
-        {
-            Analyzer.AnalyzeTypeSyntax(SourceElement, SemanticModel, node.Declaration.Type);
-        }
-
-        base.VisitUsingStatement(node);
     }
 
     /// <summary>

@@ -50,7 +50,8 @@ internal class DeclarationAnalyzer
         {
             AnalyzeInheritanceRelationships(element, typeSymbol);
             LinkBaseCallOfTheCompilerGeneratedConstructor(solution, element, typeSymbol);
-            AnalyzeEnumMemberInitializers(solution, element, typeSymbol);
+            AnalyzeUnionCaseTypes(element, typeSymbol);
+            AnalyzeEnumMembers(solution, element, typeSymbol);
             RecordExternalInterfaceImplementations(typeSymbol);
             RecordIfNotifyingType(element, typeSymbol);
         }
@@ -75,20 +76,71 @@ internal class DeclarationAnalyzer
                 parameterSymbol.GetSymbolLocations().FirstOrDefault());
         }
 
+        AnalyzeExtensionBlock(element, symbol);
+
         // For all type of symbols check if decorated with an attribute.
         AnalyzeAttributeRelationships(solution, element, symbol);
     }
 
     /// <summary>
-    ///     Enum members are deliberately not code elements (references to them fall back to the enum
-    ///     type), so their initializer expressions ("Highest = Limits.Max") are walked here and the
-    ///     dependencies anchored on the enum element itself.
+    ///     An extension block (<c>extension(Foo foo) { ... }</c>) is no code element. What its header says -
+    ///     the receiver type and the constraints on its type parameters - therefore belongs to each member
+    ///     in it, which is what the classic form <c>static void Do(this Foo foo)</c> says as well.
     /// </summary>
-    private void AnalyzeEnumMemberInitializers(Solution solution, CodeElement enumElement, INamedTypeSymbol typeSymbol)
+    private void AnalyzeExtensionBlock(CodeElement element, ISymbol symbol)
+    {
+        if (symbol.ContainingType is not { IsExtension: true } extensionBlock)
+        {
+            return;
+        }
+
+        var location = symbol.GetSymbolLocations().FirstOrDefault();
+        if (extensionBlock.ExtensionParameter is { } receiver)
+        {
+            _builder.AddTypeRelationship(element, receiver.Type, RelationshipType.Uses, location);
+        }
+
+        AnalyzeTypeParameterConstraints(element, extensionBlock.TypeParameters, location);
+    }
+
+    /// <summary>
+    ///     The case types of a union declaration (<c>union Pet(Cat, Dog)</c>). The list looks like a primary
+    ///     constructor, but the compiler turns it into one implicit constructor per case, and implicit
+    ///     constructors are no code elements. The union itself therefore owns the dependencies.
+    ///     A hand-written union type (<c>[Union] class</c>) declares its constructors, which carry the case
+    ///     types already.
+    /// </summary>
+    private void AnalyzeUnionCaseTypes(CodeElement element, INamedTypeSymbol typeSymbol)
+    {
+        if (!typeSymbol.DeclaringSyntaxReferences.Any(reference => reference.GetSyntax() is UnionDeclarationSyntax))
+        {
+            return;
+        }
+
+        var location = typeSymbol.GetSymbolLocations().FirstOrDefault();
+        foreach (var caseType in typeSymbol.UnionCaseTypes)
+        {
+            _builder.AddTypeRelationship(element, caseType, RelationshipType.Uses, location);
+        }
+    }
+
+    /// <summary>
+    ///     Enum members are deliberately not code elements (references to them fall back to the enum
+    ///     type), so their attributes ("[Category(Names.Upload)] Upload") and their initializer expressions
+    ///     ("Highest = Limits.Max") are analyzed here and the dependencies anchored on the enum element
+    ///     itself.
+    /// </summary>
+    private void AnalyzeEnumMembers(Solution solution, CodeElement enumElement, INamedTypeSymbol typeSymbol)
     {
         if (typeSymbol.TypeKind != TypeKind.Enum)
         {
             return;
+        }
+
+        foreach (var member in typeSymbol.GetMembers().OfType<IFieldSymbol>())
+        {
+            // The annotation is a dependency of the enum, but it does not decorate the enum.
+            AnalyzeAttributeRelationships(solution, enumElement, member.GetAttributes(), false);
         }
 
         foreach (var syntaxReference in typeSymbol.DeclaringSyntaxReferences)

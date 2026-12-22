@@ -1,5 +1,38 @@
 # What's New
 
+# Version v1.0.152
+
+## C# Parser
+
+### New C# language features
+- **Extension blocks (C# 14):** Two `extension(...)` blocks in the same class may contain members with the same name. The second one used to get lost, and its callers pointed to the first. Both are now separate elements. The receiver type and the constraints of the block are recorded as dependencies of its members.
+- **Unions (C# 15):** A `union` is shown as a struct with dependencies on its case types. It used to be missing from the graph. Projects targeting `net11.0` need the .NET 11 SDK; the application itself still runs on .NET 10.
+
+### Additional dependencies
+- **Declared types:** `out Foo x`, `out var x`, variables declared in `for` and `fixed`, and typed deconstruction such as `(Foo a, int b) = ...`.
+- **Type names in `case` labels:** `case Foo:`, and qualified names such as `Outer.Inner` in `case` labels and `switch` expressions.
+- **Collection initializers:** `new Bag { 1, 2 }` calls `Bag.Add`, and `new Bag { ["a"] = 1 }` calls the indexer. An `Add` method used only this way no longer looks like dead code.
+- **Attributes on enum members:** The attribute and the types and constants in its arguments are dependencies of the enum.
+
+### Fixes
+- `new Owner { Items = { 1 } }` reads the property `Items`. It was recorded as a write.
+
+> A graph imported with this version can contain more dependencies than before. Architectural rules may report violations that were not visible until now.
+
+## Documentation
+- `README.md` and [Supported projects and solutions](supported-projects.md) now explain why the solution should be built once before the import, and which .NET SDK is required.
+
+# Version v1.0.151
+
+## C# Parser
+- **No false dependencies from base classes to unrelated interfaces:** In `class Derived : Base, IContract`, an inherited member of `Base` can implement a member of `IContract`. The graph then showed a dependency from `Base` to `IContract`, although `Base` does not know the interface. This could even produce cycles between assemblies. The dependency is no longer created.
+
+## Cycle Search
+- Events that implement or override another event no longer count as part of a cycle. This was already the case for methods and properties.
+
+## Documentation
+- Rewrote the description of the dead code analysis (`Documentation/Design/dead-code-algorithm.md`) as a step-by-step tutorial.
+
 # Version v1.0.148
 
 ## Code Explorer

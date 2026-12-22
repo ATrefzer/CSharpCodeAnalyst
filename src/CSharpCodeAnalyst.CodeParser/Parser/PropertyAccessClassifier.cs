@@ -60,6 +60,11 @@ internal static class PropertyAccessClassifier
 
         switch (node.Parent)
         {
+            case AssignmentExpressionSyntax { Right: InitializerExpressionSyntax } assignment when assignment.Left == node:
+                // new Foo { Items = { 1, 2 } } fills the object the property already holds. The getter
+                // runs, the setter does not - Items is typically get-only.
+                return PropertyAccessKind.Read;
+
             case AssignmentExpressionSyntax assignment when assignment.Left == node:
                 // Simple "=" only writes; compound "+=", "-=", "??=", ... read-modify-write.
                 return assignment.IsKind(SyntaxKind.SimpleAssignmentExpression)

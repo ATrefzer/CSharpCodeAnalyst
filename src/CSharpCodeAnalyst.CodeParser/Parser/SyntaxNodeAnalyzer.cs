@@ -422,15 +422,23 @@ internal class SyntaxNodeAnalyzer : ISyntaxNodeHandler
         }
     }
 
-    public void AnalyzeLocalDeclaration(CodeElement sourceElement, LocalDeclarationStatementSyntax localDeclaration,
-        SemanticModel semanticModel)
+    /// <summary>
+    ///     <inheritdoc cref="ISyntaxNodeHandler.AnalyzeCollectionInitializer" />
+    /// </summary>
+    public void AnalyzeCollectionInitializer(CodeElement sourceElement, InitializerExpressionSyntax initializerSyntax,
+        SemanticModel semanticModel, RelationshipType relationshipType = RelationshipType.Calls)
     {
-        // Get the type of the local variable declaration
-        var typeInfo = semanticModel.GetTypeInfo(localDeclaration.Declaration.Type);
-        if (typeInfo.Type != null)
+        if (!initializerSyntax.IsKind(SyntaxKind.CollectionInitializerExpression))
         {
-            var location = localDeclaration.Declaration.Type.GetSyntaxLocation();
-            _builder.AddTypeRelationship(sourceElement, typeInfo.Type, RelationshipType.Uses, location);
+            return;
+        }
+
+        foreach (var element in initializerSyntax.Expressions)
+        {
+            if (semanticModel.GetCollectionInitializerSymbolInfo(element).Symbol is IMethodSymbol addMethod)
+            {
+                _builder.AddSynthesizedCallRelationship(sourceElement, addMethod, element, relationshipType);
+            }
         }
     }
 
@@ -684,7 +692,9 @@ internal class SyntaxNodeAnalyzer : ISyntaxNodeHandler
 
     private static RelationshipAttribute DetermineCallAttributes(InvocationExpressionSyntax invocation, IMethodSymbol method)
     {
-        if (method.IsExtensionMethod)
+        // The second form is an instance member of an extension block (C# 14). A static one is called
+        // through the receiver type and stays a static call.
+        if (method.IsExtensionMethod || method is { IsStatic: false, ContainingType.IsExtension: true })
         {
             return RelationshipAttribute.IsExtensionMethodCall;
         }

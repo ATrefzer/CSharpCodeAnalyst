@@ -39,6 +39,14 @@ public class PropertyAccessClassifierTests
         Assert.That(ClassifyProp("Prop = 1;"), Is.EqualTo(PropertyAccessKind.Write));
     }
 
+    [TestCase("var x = new C { Prop = { 1, 2 } };")]
+    [TestCase("var x = new C { Prop = { Inner = 1 } };")]
+    public void NestedInitializerTarget_IsRead(string statement)
+    {
+        // The initializer fills the object the property already holds; the setter never runs.
+        Assert.That(ClassifyProp(statement), Is.EqualTo(PropertyAccessKind.Read));
+    }
+
     [Test]
     public void ParenthesizedAssignmentTarget_IsWrite()
     {

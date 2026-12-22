@@ -187,6 +187,15 @@ public static class SymbolExtensions
             return $"{name}{genericPart}_{kind}_{filePath}";
         }
 
+        // An extension block (C# 14) has no name. Only the receiver tells two blocks of the same static class
+        // apart - without it "extension(Foo f) { int Count }" and "extension(Bar b) { int Count }" collapse
+        // onto one element, and callers of the second one end up at the first.
+        if (symbol is INamedTypeSymbol { IsExtension: true } extensionBlock)
+        {
+            var receiver = extensionBlock.ExtensionParameter is { } receiverParameter ? GetParameterKey(receiverParameter) : string.Empty;
+            return $"extension{genericPart}_{receiver}_{kind}";
+        }
+
         if (symbol is IMethodSymbol methodSymbol)
         {
             var parameters = string.Join("_", methodSymbol.Parameters.Select(GetParameterKey));

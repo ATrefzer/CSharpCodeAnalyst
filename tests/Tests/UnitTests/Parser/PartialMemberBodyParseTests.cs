@@ -55,6 +55,19 @@ public class PartialMemberBodyParseTests : InMemoryParseTestBase
                                               get { return new Item(); }
                                           }
                                       }
+
+                                      // Partial constructor and event (C# 14), definition part first.
+                                      public partial class Publisher
+                                      {
+                                          public partial Publisher(int size);
+                                          public partial event System.Action Changed;
+                                      }
+
+                                      public partial class Publisher
+                                      {
+                                          public partial Publisher(int size) { new Item(); }
+                                          public partial event System.Action Changed { add { new Gadget(); } remove { } }
+                                      }
                                       """;
 
     [Test]
@@ -89,5 +102,15 @@ public class PartialMemberBodyParseTests : InMemoryParseTestBase
     public void PartialProperty_DefinitionPartFirst_BodyIsAnalyzed()
     {
         Assert.That(RelsOf(RelationshipType.Creates), Does.Contain("Store.Current.get_Current -> Item"));
+    }
+
+    [Test]
+    public void PartialConstructorAndEvent_DefinitionPartFirst_BodyIsAnalyzed()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(RelsOf(RelationshipType.Creates), Does.Contain("Publisher..ctor -> Item"));
+            Assert.That(RelsOf(RelationshipType.Creates), Does.Contain("Publisher.Changed -> Gadget"));
+        });
     }
 }

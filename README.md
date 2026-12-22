@@ -39,11 +39,11 @@ This desktop app helps you explore, understand, and manage large C# codebases, e
 **Desktop application (`CSharpCodeAnalyst.exe`):**
 - **Windows** (x64)
 - **.NET 10 Desktop Runtime** (to run the WPF application)
-- **.NET SDK or Visual Studio** (provides MSBuild to load your solution)
+- **.NET SDK or Visual Studio** (provides MSBuild to load your solution; at least as new as the newest framework your projects target)
 
 **Command-line architectural rules runner (`CSharpCodeAnalyst.Cli`):**
 - **Windows, Linux, or macOS**
-- **.NET 10 SDK** (runs the CLI and provides MSBuild to load your solution)
+- **.NET 10 SDK** (runs the CLI and provides MSBuild to load your solution); if your projects target a newer framework, additionally the SDK for that framework
 
 The solution you analyze must load with the **.NET SDK's MSBuild**. SDK-style projects work out of
 the box; some legacy .NET Framework projects (notably old-style WPF) may fail to load even though
@@ -54,9 +54,12 @@ for the details.
 
 1. Download the latest release from the [Releases page](https://github.com/ATrefzer/CSharpCodeAnalyst/releases/latest) (`CSharpCodeAnalyst-win-x64.zip` for Windows desktop + bundled `CSharpCodeAnalyst.Cli.exe`, or `CSharpCodeAnalyst.Cli.zip` for standalone cross-platform CI use)
 2. Extract the zip and run `CSharpCodeAnalyst.exe`
-3. Go to **Home → Import → Import Visual Studio solution**
+3. Build the solution you want to analyze once, in Visual Studio or with `dotnet build`
+4. Go to **Home → Import → Import Visual Studio solution**
 
 This builds a complete in-memory graph **model** of your solution including assemblies, namespaces, types, members, and relationships.
+
+> **Why build first?** Building restores the NuGet packages and generates code, for example from XAML. The import also works without it, but calls that involve a type from a missing package cannot be resolved, and their dependencies are missing from the graph. The **Errors/Warnings** dialog after the import tells you when this happened.
 
 > **Good to know:** The tool analyzes the actual code graph, not your file system – meaning the physical directory structure of your source code is completely ignored. Also, external assemblies (like NuGet packages) are excluded by default to keep things fast, but you can enable them in the settings. See [Limitations](#limitations) for details.
 

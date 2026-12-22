@@ -3,26 +3,27 @@
 ## Maintaining this log
 
 New or substantially revised entries should explain the decision, not just list the changed methods.
-Use the PR #116 entries below as examples; older chapters need not be reformatted without a reason.
+Use the entries with an **Implementation** line below as examples; older chapters need not be reformatted without a reason.
+
+Entries are in chronological order, the newest one is at the end. They name no commit hash; the
+[change log](../change-log.md) says which version contains a change.
 
 Include:
 
-1. **Provenance:** link the commit that introduced the behavior and, when useful, the PR. Use the
-   implementation commit rather than a later documentation-only commit. Verify the hash; do not guess it.
-2. **A small C# example:** show the trigger and enough context to understand which symbols are involved.
+1. **A small C# example:** show the trigger and enough context to understand which symbols are involved.
    Mark excerpts that depend on surrounding declarations.
-3. **The relevant Roslyn shape:** a reduced syntax tree with actual node kinds and named child roles.
+2. **The relevant Roslyn shape:** a reduced syntax tree with actual node kinds and named child roles.
    For a symbol-resolution issue, also show the bound symbol and declaration it resolves to. For a
    pipeline-ordering issue, supplement the syntax with the processing order instead of inventing a
    syntax distinction.
-4. **Before and after:** describe the previous graph error, the intended owner/target/relationship type,
+3. **Before and after:** describe the previous graph error, the intended owner/target/relationship type,
    and why this is the right level of detail.
-5. **Boundaries:** distinguish graph conventions from runtime claims and explicitly identify cases
+4. **Boundaries:** distinguish graph conventions from runtime claims and explicitly identify cases
    that the change does not cover.
-6. **Evidence:** name/link the relevant regression fixtures and describe what their assertions establish.
+5. **Evidence:** name/link the relevant regression fixtures and describe what their assertions establish.
 
 Validate syntax diagrams with the repository's Roslyn version, not by analogy with similar source
-text. The PR #116 diagrams in this document were checked with Roslyn 5.9.0. They are reduced trees:
+text. The diagrams in this document are reduced trees:
 tokens, trivia, argument lists or unrelated declaration children may be omitted, but retained
 parent/child paths must remain accurate. Labels such as `Left` and `WhenNotNull` name syntax
 properties; displayed node kinds are not new CodeGraph node kinds.
@@ -317,7 +318,9 @@ definition part and the generator supplies the body.
 Phase 2 now walks the declarations of **both** parts
 (`GetDeclaringSyntaxReferencesIncludingPartial`, using `PartialImplementationPart` /
 `PartialDefinitionPart`), for methods and for partial properties (C# 13) alike. The source metrics
-measure the implementation part. Partial *events* (C# 14) are not special-cased yet.
+measure the implementation part. Partial *constructors* and *events* (C# 14) need nothing extra: a
+constructor is a method, and the accessors of an event are analyzed as methods, so both already go
+through the same helper.
 
 ## XAML: the half the markup compiler does not generate
 
@@ -825,8 +828,7 @@ lifted to the containing type.
 
 ## Conversion operators with the same source type
 
-**Introduced by:** [`df0f6f9`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/df0f6f9f7149ed39109b56644aae6c3c54e303a1)
-(PR #116). **Implementation:** `SymbolExtensions.GetKeyInternal`.
+**Implementation:** `SymbolExtensions.GetKeyInternal`.
 
 ### Example and Roslyn shape
 
@@ -870,7 +872,6 @@ This is an identity fix, not a claim that all possible conversion contexts are v
 
 ## External types first referenced by top-level statements
 
-**Introduced by:** [`df0f6f9`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/df0f6f9f7149ed39109b56644aae6c3c54e303a1).
 **Implementation:** `RelationshipAnalyzer.AnalyzeRelationships`.
 
 ### Example and Roslyn shape
@@ -912,7 +913,6 @@ disabled. The graph invariants described below also check endpoint existence.
 
 ## Compiler errors make a partial graph visible
 
-**Introduced by:** [`df0f6f9`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/df0f6f9f7149ed39109b56644aae6c3c54e303a1).
 **Implementation:** `HierarchyAnalyzer.BuildHierarchy`, `Parser.BuildAdhocSolution`.
 
 ### Example and the syntax/semantics distinction
@@ -945,7 +945,7 @@ other snippets use `DynamicallyLinkedLibrary`. This avoids synthetic CS8805/CS50
 by choosing the wrong output kind. Ordinary compiler warnings are not copied to parser diagnostics,
 diagnostics clear at the next public parse entry, and CLI exit-code policy is unchanged.
 
-**Current limit:** this commit does not cap the number of compiler-error entries. Also, collecting
+**Current limit:** this change does not cap the number of compiler-error entries. Also, collecting
 all compilation diagnostics entails binding work; limiting displayed entries would not eliminate
 that work. Do not describe either a diagnostic cap or a measured performance improvement as part
 of this change.
@@ -955,7 +955,6 @@ covers unresolved calls alongside resolvable edges, syntax errors, clearing and 
 
 ## Normalize internal member lookup centrally
 
-**Introduced by:** [`9c2b747`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/9c2b747e2f05bda81e2a57bada42ad35f2080ecf).
 **Implementation:** `RelationshipBuilder.FindInternalCodeElement`.
 
 ### Example and Roslyn shape
@@ -999,7 +998,6 @@ arguments. Existing tests that expected property-container fallbacks now expect 
 
 ## Keep arguments of qualified and nested generic types
 
-**Introduced by:** [`4129550`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/41295507f8fc9835280cac1c010c29b86ffd17f8).
 **Implementation:** `RelationshipBuilder.AddTypeArgumentRelationships`,
 `SyntaxNodeAnalyzer.AnalyzeIdentifier` and `AnalyzeMemberAccess`.
 
@@ -1044,10 +1042,9 @@ covers namespace/global qualification, aliases, containing types, arrays and lam
 
 ## Classify deconstruction and null-conditional assignment targets
 
-**Introduced by:** [`49020ed`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/49020edbedebb478cf1d1d91bc9fe91556c579fc).
 **Implementation:** `PropertyAccessClassifier.Classify` / `AscendAssignmentTarget`;
 consumer: `SyntaxNodeAnalyzer.AddPropertyAccessRelationship`.
-Named attribute argument handling predates this commit and is retained from [PR #115](https://github.com/ATrefzer/CSharpCodeAnalyst/pull/115).
+Named attribute argument handling predates this change and is retained from [PR #115](https://github.com/ATrefzer/CSharpCodeAnalyst/pull/115).
 
 ### What is being classified
 
@@ -1231,7 +1228,6 @@ covers the classifier directly, including the retained named-attribute behavior.
 
 ## Field-like event initializers own their dependencies
 
-**Introduced by:** [`4ee545b`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/4ee545b5a361ce30d6028a954c53f151bf9b082a).
 **Implementation:** `DeclarationAnalyzer.AnalyzeEventRelationships`.
 
 ### Example and Roslyn shape
@@ -1275,7 +1271,6 @@ declarators and empty initializers.
 
 ## Expression lambda results include deferred conversions
 
-**Introduced by:** [`4a44792`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/4a4479263a12677813d229bc4f65d11f7c03311b).
 **Implementation:** `LambdaBodyWalker.AnalyzeLambdaBody` / `AnalyzeResultConversion`,
 and the simple/parenthesized lambda visitors.
 
@@ -1318,7 +1313,6 @@ explicit casts, built-in conversions and lambdas in event initializers.
 
 ## Classify static calls from the bound method
 
-**Introduced by:** [`e4ba44c`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/e4ba44c68a112f8dbb20bf67fd9cc106629bc72d).
 **Implementation:** `SyntaxNodeAnalyzer.DetermineCallAttributes`.
 
 ### Example and Roslyn shape
@@ -1363,7 +1357,6 @@ controls. This changes edge metadata, not the set of runtime dispatch targets.
 
 ## Explicit type dependencies in delegate and local-function signatures
 
-**Introduced by:** [`c167316`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/c167316819fdb5a25587bc97e32a99d57ebc3a1c).
 **Implementation:** `DeclarationAnalyzer.AnalyzeDelegateRelationships`,
 `SyntaxWalkerBase.VisitLocalFunctionStatement`.
 
@@ -1415,7 +1408,6 @@ the absence of local-function nodes.
 
 ## Signature attributes are dependencies, not owner annotations
 
-**Introduced by:** [`8223391`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/8223391674f5cf66d43aa9e0f341b9a934afc929).
 **Implementation:** `DeclarationAnalyzer.AnalyzeSignatureAttributes`,
 the attribute-data overload of `AnalyzeAttributeRelationships`, and property signature handling.
 
@@ -1483,7 +1475,6 @@ are not expanded by this pass. There are no new parameter/return nodes.
 
 ## Graph invariants and deliberate coverage boundaries
 
-**Introduced by:** [`bc8f3b0`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/bc8f3b07be2dc659fe5046ba69c73db5c73a4657).
 **Implementation:** test-only `GraphInvariantAssertions`, the shared in-memory fixture base and
 explicit repository smoke tests.
 
@@ -1506,7 +1497,6 @@ unreferenced element is a candidate for investigation, not proof of dead code.
 
 ## Inherited base members satisfying an unrelated derived interface
 
-**Introduced by:** [`b9a6d52`](https://github.com/ATrefzer/CSharpCodeAnalyst/commit/b9a6d5205e377b206386e5274276766b321f6cad).
 **Implementation:** `DeclarationAnalyzer.FindImplementationsForInterfaceMember` / `TypeImplementsInterface`;
 related cycle-filter fix in `RelationshipClassifier.IsRelationshipRelevantForCycle`.
 
@@ -1592,3 +1582,249 @@ adding graph edges, so it cannot fabricate reverse dependencies.
   unrelated `Base<T>` to trigger constructed-member normalization).
 - [CycleFinderTests](../../tests/Tests/UnitTests/Cycles/CycleFinderTests.cs)
   (`EventImplementsAndOverrides_AreNotRelevantForCycle`) pins the cycle-classifier exclusion for events.
+
+## Extension blocks: the receiver is part of the identity
+
+**Implementation:** `SymbolExtensions.GetKeyInternal`, `DeclarationAnalyzer.AnalyzeExtensionBlock`,
+`HierarchyAnalyzer.MapExtensionImplementation`, `SyntaxNodeAnalyzer.DetermineCallAttributes`.
+
+### Example and Roslyn shape
+
+~~~csharp
+public static class Ext
+{
+    extension(Foo foo) { public int Count => 1; }
+    extension(Bar bar) { public int Count => 2; }
+}
+~~~
+
+~~~text
+ClassDeclaration "Ext"
+├─ ExtensionBlockDeclaration
+│  ├─ ParameterList → Parameter "foo" → IdentifierName "Foo"
+│  └─ PropertyDeclaration "Count"
+└─ ExtensionBlockDeclaration
+   ├─ ParameterList → Parameter "bar" → IdentifierName "Bar"
+   └─ PropertyDeclaration "Count"
+~~~
+
+The symbol chain of a member runs through the block: `Count → (extension) → Ext`. The block is an
+`INamedTypeSymbol` with `IsExtension` and an **empty name**. The receiver is only available as
+`ExtensionParameter`.
+
+In addition, the compiler lowers every member to a static method of `Ext`
+(`IMethodSymbol.AssociatedExtensionImplementation`), and code may call that one directly:
+`Ext.get_Count(bar)`.
+
+### Previous failure and graph decision
+
+`Key()` is built from the names in the symbol chain. Both blocks contributed the same nameless part, so
+both `Count` got the same key. Phase 1 kept the first and dropped the second with its whole body, and
+`bar.Count` pointed to the member for `Foo`: not a missing edge but a wrong one.
+
+- The key of an extension block now contains its receiver parameter, encoded like a method parameter.
+- The block still is **no element**. Its members hang on the static class, like classic extension
+  methods. Two members of the same name are two elements with the same name, like overloads.
+- Each member gets a `Uses` edge to the receiver type and to the constraint types of the block. That is
+  what the classic `static void Do<T>(this Foo foo) where T : IKey` has always said.
+- The lowered static method is a second key for the same element, so `Ext.Go(bar)` reaches `Ext.Go`
+  instead of falling back to the class `Ext`.
+- A call of an instance member carries `IsExtensionMethodCall`. A static member (`Foo.Make()`) stays
+  `IsStaticCall`.
+
+### Boundaries
+
+Attributes on the receiver parameter are not recorded. `Foo.Make()` on a static extension member names
+`Foo` in the source, but the edge goes to the member only; the type is reached through the member's
+receiver edge.
+
+**Regression coverage:** [ExtensionBlockParseTests](../../tests/Tests/UnitTests/Parser/ExtensionBlockParseTests.cs)
+identifies each called member by what its body creates, for property and method, reduced and lowered
+calls, and covers static members, operators, indexers (C# 15), generic blocks and call attributes.
+
+## Types declared outside of a local declaration statement
+
+**Implementation:** `SyntaxWalkerBase.VisitVariableDeclaration`, `VisitDeclarationExpression`,
+`VisitCaseSwitchLabel`, `VisitConstantPattern`.
+
+### Examples and Roslyn shapes
+
+~~~csharp
+Source.Try(out Token t);
+for (Token u = Get(); ; ) { }
+switch (o) { case Token: break; case Outer.Inner: break; }
+~~~
+
+~~~text
+Argument
+└─ DeclarationExpression
+   ├─ Type: IdentifierName "Token"
+   └─ Designation: SingleVariableDesignation "t"
+
+ForStatement
+└─ Declaration: VariableDeclaration
+   ├─ Type: IdentifierName "Token"
+   └─ VariableDeclarator "u"
+
+SwitchSection
+├─ CaseSwitchLabel → Value: IdentifierName "Token"
+└─ CaseSwitchLabel → Value: SimpleMemberAccessExpression (Outer, Inner)
+~~~
+
+### Previous failure and graph decision
+
+Only `LocalDeclarationStatement` and `UsingStatement` recorded the declared type. `out Token t`,
+`out var t`, `for (Token u ...)` and `(Token t, int i) = ...` have no such statement, and the type was
+lost. If the type is not named anywhere else in the member, the whole dependency was missing.
+
+All statements that declare variables share the `VariableDeclaration` node, so that one is visited now
+instead of each statement. This replaced two visits by one and covers `for` and `fixed` as well.
+`DeclarationExpression` is the counterpart inside expressions. With `var` the inferred type is recorded,
+as it always was for locals.
+
+A type name in a case label parses as an **expression**, the same trap as in a constant pattern. The
+existing handling there required a `TypeSyntax`, which a qualified name (`Outer.Inner`) is not: it is a
+member access. Both places now ask the bound symbol instead of the syntax. Labels that name a constant
+(`case Color.Red:`) are unaffected.
+
+**Boundary:** explicit types in lambda signatures (`(Token t) => ...`) and typed query clauses
+(`from Token t in ...`) are not recorded.
+
+**Regression coverage:** [DeclaredVariableTypeParseTests](../../tests/Tests/UnitTests/Parser/DeclaredVariableTypeParseTests.cs)
+uses one method per form, each without any other source for the edge, plus the constant label and an
+external type as negative cases.
+
+## Collection initializers call Add
+
+**Implementation:** `SyntaxNodeAnalyzer.AnalyzeCollectionInitializer`,
+`SyntaxWalkerBase.VisitImplicitElementAccess`, `PropertyAccessClassifier`.
+
+### Examples and Roslyn shapes
+
+~~~csharp
+new Bag { 1, { 2, 3 } };
+new Bag { ["a"] = 1 };
+new Owner { Items = { 1 } };
+~~~
+
+~~~text
+ObjectCreationExpression "Bag"
+└─ CollectionInitializerExpression
+   ├─ NumericLiteralExpression 1                    → Bag.Add(int)
+   └─ ComplexElementInitializerExpression (2, 3)    → Bag.Add(int, int)
+
+ObjectCreationExpression "Bag"
+└─ ObjectInitializerExpression
+   └─ SimpleAssignmentExpression
+      ├─ Left: ImplicitElementAccess ["a"]          → Bag.this[]
+      └─ Right: NumericLiteralExpression 1
+
+ObjectCreationExpression "Owner"
+└─ ObjectInitializerExpression
+   └─ SimpleAssignmentExpression
+      ├─ Left: IdentifierName "Items"
+      └─ Right: CollectionInitializerExpression     → Add on the existing Items
+~~~
+
+### Previous failure and graph decision
+
+The compiler calls `Add` once per element, but there is no invocation in the syntax. An `Add` used only
+this way had no incoming edge and looked like dead code. Roslyn has bound the overload:
+`GetCollectionInitializerSymbolInfo` answers it per element. The edge goes through
+`AddSynthesizedCallRelationship`, like `foreach` and `Deconstruct`: `Calls` in a body, `Uses` in a
+lambda, extension `Add` methods included. `["a"] = 1` is an ordinary indexer write without a receiver
+and uses the existing indexer handling.
+
+The third form showed an error in the read/write classification. `Items = { 1 }` looks like an
+assignment, but fills the object the property already holds: the getter runs, the setter does not. It
+was recorded as a write, which for a get-only property ended up on the property itself. An assignment
+whose right side is an initializer is now a read.
+
+**Boundary:** collection *expressions* (`[1, 2]`, including `[with(...)]` from C# 15) are not expanded.
+Neither the constructor or builder method nor `Add` gets an edge. When the target type is only known
+from the called method's parameter, the calling member has no edge to it.
+
+**Regression coverage:** [CollectionInitializerParseTests](../../tests/Tests/UnitTests/Parser/CollectionInitializerParseTests.cs)
+covers both `Add` overloads, field initializers, extension `Add`, the indexer form, nested initializers,
+lambdas, and that object and array initializers add no call.
+[PropertyAccessClassifierTests](../../tests/Tests/UnitTests/Parser/PropertyAccessClassifierTests.cs) pins the nested form.
+
+## Attributes on enum members belong to the enum
+
+**Implementation:** `DeclarationAnalyzer.AnalyzeEnumMembers`.
+
+### Example and Roslyn shape
+
+~~~csharp
+enum Job { [Category(Names.Upload)] Upload }
+~~~
+
+~~~text
+EnumDeclaration "Job"
+└─ EnumMemberDeclaration "Upload"
+   └─ AttributeList
+      └─ Attribute "Category"
+         └─ AttributeArgumentList → AttributeArgument → SimpleMemberAccessExpression (Names, Upload)
+~~~
+
+The attribute belongs to the `IFieldSymbol` of the member, not to the enum's own `GetAttributes()`.
+
+### Previous failure and graph decision
+
+Enum members are no elements, and only their initializers were analyzed. The attribute type, its
+constructor and everything in the arguments were lost. Such attributes are common for display names and
+categories; ShareX and Jellyfin both lost a type-level dependency this way.
+
+The enum now owns these dependencies, like it owns those of the initializers. The existing attribute
+analysis is reused with the same separation as for parameters: `Job UsesAttribute CategoryAttribute`, but
+`Job.Attributes` does not contain it, because the annotation does not decorate the enum.
+
+**Regression coverage:** [EnumMemberAttributeParseTests](../../tests/Tests/UnitTests/Parser/EnumMemberAttributeParseTests.cs)
+checks the attribute type, constructor, named argument, constants and `typeof` arguments, and that the
+enum's own attribute list stays untouched.
+
+## Unions are structs, their case list is no constructor
+
+**Implementation:** `HierarchyAnalyzer.ProcessNodeForHierarchy`, `DeclarationAnalyzer.AnalyzeUnionCaseTypes`.
+
+### Example and Roslyn shape
+
+~~~csharp
+public union Pet(Cat, Dog) : INamed { public int Age() => Helper.Run(); }   // C# 15
+~~~
+
+~~~text
+UnionDeclaration "Pet"
+├─ ParameterList
+│  ├─ Parameter → IdentifierName "Cat"     (no parameter name)
+│  └─ Parameter → IdentifierName "Dog"
+├─ BaseList → SimpleBaseType "INamed"
+└─ MethodDeclaration "Age"
+~~~
+
+`UnionDeclarationSyntax` is a `TypeDeclarationSyntax` of its own, not a struct declaration. The symbol is
+an `INamedTypeSymbol` with `TypeKind.Struct`, `IsUnion` and the case types in `UnionCaseTypes`. The
+parameter list looks like a primary constructor, but none exists: the compiler generates one constructor
+per case and a `Value` property, all of them `IsImplicitlyDeclared`.
+
+### Previous failure and graph decision
+
+The declaration was not recognized. The union was missing as an element, its members ended up directly
+below the namespace, and every reference to the union was lost.
+
+- A union is a `Struct` element. There is no new element type: for the architecture the difference to
+  a struct does not matter, and every consumer of the graph would have to learn it.
+- The union has a `Uses` edge to each case type. The generated constructors are no elements, like all
+  implicit constructors, so the edge has no better owner.
+- `pet.Value` is recorded as a use of the union, because the property is not an element either.
+
+### Boundaries
+
+The implicit conversion `Pet p = new Dog();` gets no edge of its own. The union is recorded through the
+declared type of the variable, field, parameter or return value. When it is passed to a method, only the call
+shows it. A hand-written union (`[Union] class`) needs nothing: its constructors are written out and
+already carry the case types.
+
+**Regression coverage:** [UnionParseTests](../../tests/Tests/UnitTests/Parser/UnionParseTests.cs) covers
+members, case types, generic, partial and nested unions, consumers, and the hand-written form. It declares
+the two .NET 11 support types itself and therefore needs no .NET 11 SDK.

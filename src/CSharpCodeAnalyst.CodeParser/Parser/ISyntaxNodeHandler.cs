@@ -68,8 +68,13 @@ public interface ISyntaxNodeHandler
     void AnalyzeElementAccess(CodeElement sourceElement, ExpressionSyntax elementAccessSyntax,
         SemanticModel semanticModel, RelationshipType propertyAccessType = RelationshipType.Calls);
 
-    void AnalyzeLocalDeclaration(CodeElement sourceElement, LocalDeclarationStatementSyntax localDeclaration,
-        SemanticModel semanticModel);
+    /// <summary>
+    ///     Analyzes a collection initializer ("new Bag { 1, { "a", 2 } }"). The compiler calls the matching
+    ///     Add overload for every element, which never appears as an invocation in the syntax tree. Other
+    ///     initializers (object, array, with) bind no Add method and produce no edge.
+    /// </summary>
+    void AnalyzeCollectionInitializer(CodeElement sourceElement, InitializerExpressionSyntax initializerSyntax,
+        SemanticModel semanticModel, RelationshipType relationshipType = RelationshipType.Calls);
 
     /// <summary>
     ///     new() is ImplicitObjectCreationExpressionSyntax.

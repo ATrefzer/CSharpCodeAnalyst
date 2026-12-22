@@ -33,8 +33,28 @@ can succeed while the design-time evaluation here fails.
 
 - **The solution must load with the .NET SDK toolchain.** SDK-style project files
   (`<Project Sdk="Microsoft.NET.Sdk...">`) load reliably.
+- **Build the solution once before importing it** (Visual Studio or `dotnet build`). See
+  [Why build first?](#why-build-first) below.
+- **The installed .NET SDK must know the target framework.** A `net11.0` project needs the .NET 11 SDK
+  or later. The app itself keeps running on .NET 10: Roslyn loads projects in a separate process that
+  picks the newest installed SDK.
 - **The matching targeting packs must be installed** for whatever frameworks the projects target
   (e.g. the *.NET Framework 4.7.2 Developer Pack* for `net472` projects).
+
+### Why build first?
+
+The app compiles your code in memory to find out what each name refers to. It does not need your
+output assemblies, but it needs what the build leaves behind:
+
+- **NuGet packages.** Without a restore, the types from the packages are unknown. That does not only
+  lose the references *to* the package. A call to a method from a missing package cannot be resolved as
+  a whole, and the types it names go with it: `services.AddSingleton<IOrders, Orders>()` then leaves no
+  edge to `IOrders` or `Orders`, and both can look like dead code.
+- **Generated code**, for example the C# half of WPF XAML files.
+
+The import does not stop in this case. It shows the problem in the **Errors/Warnings** dialog as
+*"Project '...' may have an incomplete graph"*, followed by the compiler error (typically `CS0246` or
+`CS0234`). Build the solution and import it again.
 
 ### Litmus test: does `dotnet build` work?
 

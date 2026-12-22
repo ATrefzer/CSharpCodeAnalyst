@@ -316,6 +316,7 @@ public class HierarchyAnalyzer
                 elementType = CodeElementType.Interface;
                 break;
             case StructDeclarationSyntax:
+            case UnionDeclarationSyntax: // C# 15, a struct for Roslyn as well
                 symbol = semanticModel.GetDeclaredSymbol(node) as INamedTypeSymbol;
                 elementType = CodeElementType.Struct;
                 break;
@@ -644,6 +645,7 @@ public class HierarchyAnalyzer
         parent?.Children.Add(element);
         _codeGraph.Nodes[element.Id] = element;
         _symbolKeyToElementMap[symbolKey] = element;
+        MapExtensionImplementation(symbol, element);
 
         // We need the symbol in phase2 when analyzing the relationships.
         if (symbol is not INamespaceSymbol)
@@ -701,12 +703,26 @@ public class HierarchyAnalyzer
         propertyElement.Children.Add(accessorElement);
         _codeGraph.Nodes[id] = accessorElement;
         _symbolKeyToElementMap[symbolKey] = accessorElement;
+        MapExtensionImplementation(accessor, accessorElement);
 
         // Intentionally NOT added to _elementIdToSymbolMap: phase 2 handles the bodies on the property container
         // and routes each accessor body to its element. 
         // Not harmful but we would walk the properties accessor twice in phase 2.
         // 1. `AnalyzePropertyBody` of the Containers (Source `get_Prop`)
         // 2. `AnalyzeMethodRelationships` of the Accessors (Source `get_Prop`)
+    }
+
+    /// <summary>
+    ///     The compiler lowers every member of an extension block to a static method of the surrounding
+    ///     class, and code may call that one directly: <c>Ext.Do(foo)</c> instead of <c>foo.Do()</c>. It is
+    ///     a second symbol for the same member, so it gets a second key for the same element.
+    /// </summary>
+    private void MapExtensionImplementation(ISymbol symbol, CodeElement element)
+    {
+        if (symbol is IMethodSymbol { AssociatedExtensionImplementation: { } implementation })
+        {
+            _symbolKeyToElementMap.TryAdd(implementation.Key(), element);
+        }
     }
 
     private void WarnIfCodeElementHasMultipleSymbols(ISymbol symbol, CodeElement existingElement)
