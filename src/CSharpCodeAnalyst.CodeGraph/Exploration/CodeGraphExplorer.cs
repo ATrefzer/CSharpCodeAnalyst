@@ -786,7 +786,7 @@ public class CodeGraphExplorer(ExternalContractStore? externalContracts = null) 
                     element.Relationships.Where(d => d.Type is RelationshipType.Implements or RelationshipType.Overrides),
                     d => d.TargetId);
                 AddToProcessingQueue(abstractions, context);
-                AddToProcessingQueue(CollectInherited(inheritedByMember[element.Id], i => i.ContractMemberId), context);
+                AddToProcessingQueue(CollectInherited(inheritedByMember[element.Id], i => i.ContractMemberId, context), context);
 
                 // If this element handles an event, the chain continues at the event.
                 var handledEvents = Collect(handledEventEdges, d => d.TargetId);
@@ -809,13 +809,22 @@ public class CodeGraphExplorer(ExternalContractStore? externalContracts = null) 
         }
 
         // The same step for a member that satisfies the interface of a derived type. There is no edge
-        // between the two, so the result gets the types that connect them instead.
+        // between the two, so the result gets the types that connect them instead. When walking up from
+        // a concrete member, a route through a forbidden sibling branch cannot dispatch to that member.
         HashSet<CodeElement> CollectInherited(IEnumerable<InheritedImplementation> inherited,
-            Func<InheritedImplementation, string> selectId)
+            Func<InheritedImplementation, string> selectId, Context? hierarchyFilter = null)
         {
             var elements = new HashSet<CodeElement>();
             foreach (var implementation in inherited)
             {
+                if (hierarchyFilter is not null &&
+                    implementation.ImplementingTypeId is not null &&
+                    graph.Nodes.TryGetValue(implementation.ImplementingTypeId, out var implementingType) &&
+                    hierarchyFilter.ForbiddenCallSourcesInHierarchy.Contains(implementingType))
+                {
+                    continue;
+                }
+
                 if (FindInheritedRoute(implementation) is { } route)
                 {
                     foundRelationships.UnionWith(route.Relationships);
@@ -925,6 +934,9 @@ public class CodeGraphExplorer(ExternalContractStore? externalContracts = null) 
     private SearchResult? FindInheritedRoute(InheritedImplementation inherited)
     {
         if (_codeGraph is null ||
+            inherited.MemberId is null ||
+            inherited.ContractMemberId is null ||
+            inherited.ImplementingTypeId is null ||
             !_codeGraph.Nodes.TryGetValue(inherited.MemberId, out var member) ||
             !_codeGraph.Nodes.TryGetValue(inherited.ContractMemberId, out var contractMember) ||
             !_codeGraph.Nodes.TryGetValue(inherited.ImplementingTypeId, out var implementingType) ||

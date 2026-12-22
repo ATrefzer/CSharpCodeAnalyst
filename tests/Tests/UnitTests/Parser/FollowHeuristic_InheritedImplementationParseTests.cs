@@ -40,6 +40,7 @@ public class FollowHeuristic_InheritedImplementationParseTests : InMemoryFollowI
                                           public static void Work() { }
                                           public static int Compute() => 1;
                                           public static void Handled() { }
+                                          public static void SiblingWork() { }
                                       }
 
                                       public class Caller
@@ -54,6 +55,18 @@ public class FollowHeuristic_InheritedImplementationParseTests : InMemoryFollowI
                                       public static class Publisher
                                       {
                                           public static void Publish(Derived derived) { derived.Fire(); }
+                                      }
+
+                                      public interface ISiblingRun { void Execute(); }
+                                      public class SiblingBase { public virtual void Execute() { } }
+                                      public class ImplementingBranch : SiblingBase, ISiblingRun { }
+                                      public class UnrelatedBranch : SiblingBase
+                                      {
+                                          public override void Execute() { Helper.SiblingWork(); }
+                                      }
+                                      public class SiblingCaller
+                                      {
+                                          public void Call(ISiblingRun r) { r.Execute(); }
                                       }
                                       """;
 
@@ -126,5 +139,22 @@ public class FollowHeuristic_InheritedImplementationParseTests : InMemoryFollowI
         {
             derived.Relationships.Add(cut);
         }
+    }
+
+    [Test]
+    public void Trace_FromUnrelatedOverride_DoesNotCrossThroughForbiddenSiblingBranch()
+    {
+        // ImplementingBranch satisfies ISiblingRun via SiblingBase.Execute, while UnrelatedBranch overrides
+        // SiblingBase.Execute without implementing ISiblingRun. A call to ISiblingRun.Execute can never
+        // dispatch to UnrelatedBranch.Execute.
+        var found = ElementsOf(FollowIncomingCalls("Helper.SiblingWork"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(found, Does.Contain("UnrelatedBranch.Execute"));
+            Assert.That(found, Does.Not.Contain("SiblingCaller.Call"));
+            Assert.That(found, Does.Not.Contain("ISiblingRun.Execute"));
+            Assert.That(found, Does.Not.Contain("ImplementingBranch"));
+        });
     }
 }

@@ -155,4 +155,40 @@ public class ProjectDataTests
             File.Delete(file);
         }
     }
+
+    [Test]
+    public async Task ProjectFile_WithUtf8Bom_LoadsFormatVersionAndContent()
+    {
+        var file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(file, """{"FormatVersion":1,"CodeElements":[]}""", new System.Text.UTF8Encoding(true));
+            var loaded = await new JsonProjectStorage().LoadFromFileAsync(file);
+
+            Assert.That(loaded.IsSuccess, Is.True);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+
+    [Test]
+    public async Task ProjectFile_OfANewerFormatFirst_StopsAtHeaderWithoutReadingRest()
+    {
+        // Trailing bytes after FormatVersion are not even valid JSON: proves the header check stops immediately.
+        var file = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(file, """{"FormatVersion":9999,"CodeElements":not-json""");
+            var loaded = await new JsonProjectStorage().LoadFromFileAsync(file);
+
+            Assert.That(loaded.IsSuccess, Is.False);
+            Assert.That(loaded.Error!.Message, Is.EqualTo(string.Format(Strings.ProjectFormat_TooNew_Message, 9999, ProjectFormat.Current)));
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
 }

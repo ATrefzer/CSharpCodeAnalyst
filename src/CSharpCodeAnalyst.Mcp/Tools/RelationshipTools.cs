@@ -105,8 +105,16 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
             : explorer.FindIncomingCallsRecursive(id);
 
         // The start method is part of the traversal and comes back with the result; as a "caller of
-        // itself" it is noise.
-        var callers = result.Elements.Where(caller => caller.Id != id).ToList();
+        // itself" it is noise. Types added only to carry the inheritance route of an inherited
+        // implementation are for drawing the canvas, not callers, and would crowd real methods out of
+        // the limit.
+        var nonRouteSources = result.Relationships
+            .Where(r => r.Type is not (RelationshipType.Inherits or RelationshipType.Implements))
+            .Select(r => r.SourceId)
+            .ToHashSet();
+        var callers = result.Elements
+            .Where(caller => caller.Id != id && (!caller.IsType() || nonRouteSources.Contains(caller.Id)))
+            .ToList();
 
         var text = new StringBuilder();
         text.Append("Callers of ").AppendLine(ElementFormatter.Line(element, snapshot.SourceRoot));
@@ -116,7 +124,7 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
             text.AppendLine(
                 "Heuristic. The list contains callers that only reach this method through an interface " +
                 "or base declaration - some of them may never reach it at runtime - and the " +
-                "declarations and types on the way there, which are steps on the route rather than callers.");
+                "declarations themselves, which are steps on the route rather than callers.");
         }
         else
         {
@@ -190,10 +198,20 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
         text.Append("Inheritance around ")
             .AppendLine(ElementFormatter.Line(element, snapshot.SourceRoot));
 
-        var inherited = snapshot.ExternalContracts.InheritedImplementations
-            .Where(i => i.MemberId == element.Id || i.ContractMemberId == element.Id)
-            .ToList();
-        AppendInheritedImplementations(text, snapshot, inherited);
+        var effectiveLimit = Math.Clamp(limit, 1, MaxLimit);
+
+        // Properties carry inherited-implementation records on their accessors, not on the property
+        // itself, so asking about a property has to check its accessors too.
+        var lookupIds = element.ElementType == CodeElementType.Property
+            ? element.Children
+                .Where(c => c.ElementType == CodeElementType.PropertyAccessor)
+                .Select(c => c.Id)
+                .Append(element.Id)
+                .ToHashSet()
+            : [element.Id];
+
+        var inherited = ResolveInheritedImplementations(snapshot, lookupIds);
+        AppendInheritedImplementations(text, snapshot, inherited, effectiveLimit);
 
         if (upwards.Count == 0 && downwards.Count == 0)
         {
@@ -217,8 +235,6 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
         }
 
         text.AppendLine();
-
-        var effectiveLimit = Math.Clamp(limit, 1, MaxLimit);
 
         AppendHierarchy(text, snapshot.Graph, "Derives from / implements", upwards,
             edge => edge.TargetId, snapshot.SourceRoot, effectiveLimit);
@@ -292,16 +308,19 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
         return text.ToString();
     }
 
-    /// <summary>
-    ///     "class Derived : Base, IRun" with Run declared in Base. No edge connects Base.Run and IRun.Run,
-    ///     because Base does not know the interface, so the hierarchy walk cannot see it - and "nothing
-    ///     implements it" would be wrong.
-    /// </summary>
-    private static void AppendInheritedImplementations(StringBuilder text, GraphSnapshot snapshot,
-        List<InheritedImplementation> inherited)
+    private static List<(CodeElement Member, CodeElement ContractMember, CodeElement ImplementingType)>
+        ResolveInheritedImplementations(GraphSnapshot snapshot, HashSet<string> lookupIds)
     {
-        foreach (var implementation in inherited)
+        var resolved = new List<(CodeElement Member, CodeElement ContractMember, CodeElement ImplementingType)>();
+        foreach (var implementation in snapshot.ExternalContracts.InheritedImplementations)
         {
+            if (implementation.MemberId is null || implementation.ContractMemberId is null ||
+                implementation.ImplementingTypeId is null ||
+                (!lookupIds.Contains(implementation.MemberId) && !lookupIds.Contains(implementation.ContractMemberId)))
+            {
+                continue;
+            }
+
             var member = snapshot.Graph.TryGetCodeElement(implementation.MemberId);
             var contractMember = snapshot.Graph.TryGetCodeElement(implementation.ContractMemberId);
             var type = snapshot.Graph.TryGetCodeElement(implementation.ImplementingTypeId);
@@ -310,11 +329,39 @@ public sealed class RelationshipTools(ICodeGraphSnapshotSource snapshotSource)
                 continue;
             }
 
+            resolved.Add((member, contractMember, type));
+        }
+
+        return resolved;
+    }
+
+    /// <summary>
+    ///     "class Derived : Base, IRun" with Run declared in Base. No edge connects Base.Run and IRun.Run,
+    ///     because Base does not know the interface, so the hierarchy walk cannot see it - and "nothing
+    ///     implements it" would be wrong.
+    /// </summary>
+    private static void AppendInheritedImplementations(StringBuilder text, GraphSnapshot snapshot,
+        List<(CodeElement Member, CodeElement ContractMember, CodeElement ImplementingType)> inherited,
+        int limit)
+    {
+        foreach (var (member, contractMember, type) in inherited.Take(limit))
+        {
             text.AppendLine();
             text.AppendLine("Implements the interface member only through a derived type, which inherits it:");
             text.Append("  implementation: ").AppendLine(ElementFormatter.Line(member, snapshot.SourceRoot));
             text.Append("  interface member: ").AppendLine(ElementFormatter.Line(contractMember, snapshot.SourceRoot));
             text.Append("  through: ").AppendLine(ElementFormatter.Line(type, snapshot.SourceRoot));
+        }
+
+        if (inherited.Count > limit)
+        {
+            var omitted = inherited.Count - limit;
+            text.AppendLine();
+            text.Append("  ... ")
+                .Append(omitted.ToString(CultureInfo.InvariantCulture))
+                .Append(" more inherited implementation(s) not shown (")
+                .Append(inherited.Count.ToString(CultureInfo.InvariantCulture))
+                .AppendLine(" in total). Raise limit to see the rest.");
         }
     }
 

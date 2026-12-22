@@ -375,6 +375,49 @@ public class DeadCodeAnalysisTests
     }
 
     [Test]
+    public void Calculate_PropertyOverridingOnlyDeadGetterOfPartiallyUsedBaseProperty_KeepsImplementsDeadContractHint()
+    {
+        // Production writes Base.Value (setter alive -> Base.Value property alive), while Base.get_Value is dead.
+        // Derived overrides only the getter, so Derived.Value is reported as a Property finding.
+        // The dead-contract filter must check Base.get_Value before lifting to Base.Value.
+        var baseClass = _graph.CreateClass("Base");
+        var baseProp = _graph.CreateProperty("Base.Value", baseClass);
+        var baseGet = _graph.CreatePropertyAccessor("Base.get_Value", baseProp);
+        var baseSet = _graph.CreatePropertyAccessor("Base.set_Value", baseProp);
+
+        var derived = _graph.CreateClass("Derived");
+        var derivedProp = _graph.CreateProperty("Derived.Value", derived);
+        var derivedGet = _graph.CreatePropertyAccessor("Derived.get_Value", derivedProp);
+
+        Rel(derived, baseClass, RelationshipType.Inherits);
+        Rel(derivedGet, baseGet, RelationshipType.Overrides);
+
+        var user = _graph.CreateClass("User");
+        Rel(user, derived, RelationshipType.Creates);
+        Rel(user, baseSet, RelationshipType.Calls);
+
+        var finding = FindingFor(derivedProp);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(finding.Hints.HasFlag(DeadCodeHint.ImplementsDeadContract), Is.True);
+            Assert.That(finding.RelatedMembers.Select(m => m.FullName), Is.EquivalentTo(new[] { "Base.Value" }));
+        });
+    }
+
+    [Test]
+    public void Calculate_InheritedImplementationWithNullIds_IsIgnoredInsteadOfThrowing()
+    {
+        var type = _graph.CreateClass("C");
+        var store = new ExternalContractStore();
+        store.LoadFrom(new Dictionary<string, string>(), [new InheritedImplementation(null!, null!, null!)]);
+
+        var findings = DeadCodeAnalysis.Calculate(_graph, store);
+
+        Assert.That(findings.Select(f => f.Element.Id), Is.EquivalentTo(new[] { type.Id }));
+    }
+
+    [Test]
     public void Calculate_ExternalContractFromTheStore_ReportedWithTheContractName()
     {
         // The usual case: the parser recorded the contract beside the graph because there is no element

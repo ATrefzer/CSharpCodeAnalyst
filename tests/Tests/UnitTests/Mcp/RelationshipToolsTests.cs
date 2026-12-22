@@ -373,7 +373,14 @@ public class RelationshipToolsTests
     {
         var (member, _, caller) = CreateInheritedImplementation();
 
-        Assert.That(await _tools.FindIncomingCallsAsync(member.Id), Does.Contain(caller.Id));
+        var answer = await _tools.FindIncomingCallsAsync(member.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(answer, Does.Contain(caller.Id));
+            Assert.That(answer, Does.Not.Contain("[Class]"), "route types must not be counted as callers");
+            Assert.That(answer, Does.Not.Contain("[Interface]"), "route types must not be counted as callers");
+        });
     }
 
     [Test]
@@ -390,5 +397,69 @@ public class RelationshipToolsTests
             Assert.That(fromContract, Does.Contain(member.Id));
             Assert.That(fromMember, Does.Not.Contain("No inheritance relationships"));
         });
+    }
+
+    [Test]
+    public async Task Inheritance_OfAnInheritedProperty_FindsTheOtherSideThroughItsAccessors()
+    {
+        var contract = _graph.CreateInterface("IHasTitle");
+        var contractProp = _graph.CreateProperty("IHasTitle.Title", contract);
+        var contractGet = _graph.CreatePropertyAccessor("IHasTitle.get_Title", contractProp);
+        var baseClass = _graph.CreateClass("TitleBase");
+        var baseProp = _graph.CreateProperty("TitleBase.Title", baseClass);
+        var baseGet = _graph.CreatePropertyAccessor("TitleBase.get_Title", baseProp);
+        var derived = _graph.CreateClass("TitledDerived");
+
+        var contracts = new ExternalContractStore();
+        contracts.AddInheritedImplementation(baseGet.Id, contractGet.Id, derived.Id);
+        var tools = new RelationshipTools(new FakeSnapshotSource(new GraphSnapshot(_graph) { ExternalContracts = contracts }));
+
+        var fromBaseProp = await tools.FindInheritanceAsync(baseProp.Id);
+        var fromContractProp = await tools.FindInheritanceAsync(contractProp.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(fromBaseProp, Does.Contain(contractGet.Id).And.Contain("TitledDerived"));
+            Assert.That(fromContractProp, Does.Contain(baseGet.Id).And.Contain("TitledDerived"));
+            Assert.That(fromBaseProp, Does.Not.Contain("No inheritance relationships"));
+        });
+    }
+
+    [Test]
+    public async Task Inheritance_WithStaleInheritedEntries_StillReportsNoInheritance()
+    {
+        var baseClass = _graph.CreateClass("StaleBase");
+        var member = _graph.CreateMethod("StaleBase.Run", baseClass);
+        var contract = _graph.CreateInterface("IStaleRun");
+        var contractMember = _graph.CreateMethod("IStaleRun.Run", contract);
+
+        // Implementing type was removed from the graph (e.g. refactoring simulation).
+        var contracts = new ExternalContractStore();
+        contracts.AddInheritedImplementation(member.Id, contractMember.Id, "DeletedDerived");
+        var tools = new RelationshipTools(new FakeSnapshotSource(new GraphSnapshot(_graph) { ExternalContracts = contracts }));
+
+        var answer = await tools.FindInheritanceAsync(member.Id);
+
+        Assert.That(answer, Does.Contain("No inheritance relationships"));
+    }
+
+    [Test]
+    public async Task Inheritance_CapsInheritedImplementationsAtLimit()
+    {
+        var contract = _graph.CreateInterface("IManyRun");
+        var contractMember = _graph.CreateMethod("IManyRun.Run", contract);
+        var baseClass = _graph.CreateClass("ManyBase");
+        var member = _graph.CreateMethod("ManyBase.Run", baseClass);
+        var d1 = _graph.CreateClass("ManyDerived1");
+        var d2 = _graph.CreateClass("ManyDerived2");
+
+        var contracts = new ExternalContractStore();
+        contracts.AddInheritedImplementation(member.Id, contractMember.Id, d1.Id);
+        contracts.AddInheritedImplementation(member.Id, contractMember.Id, d2.Id);
+        var tools = new RelationshipTools(new FakeSnapshotSource(new GraphSnapshot(_graph) { ExternalContracts = contracts }));
+
+        var answer = await tools.FindInheritanceAsync(member.Id, limit: 1);
+
+        Assert.That(answer, Does.Contain("1 more inherited implementation(s) not shown (2 in total)"));
     }
 }

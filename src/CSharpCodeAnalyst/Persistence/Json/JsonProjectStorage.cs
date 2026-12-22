@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CSharpCodeAnalyst.Persistence.Contracts;
@@ -64,17 +65,23 @@ public class JsonProjectStorage : IProjectStorage
 
     private static ProjectData DeserializeProject(string filePath)
     {
-        var json = File.ReadAllText(filePath);
+        ReadOnlySpan<byte> utf8Json = File.ReadAllBytes(filePath);
+        var bom = Encoding.UTF8.Preamble;
+        if (utf8Json.StartsWith(bom))
+        {
+            utf8Json = utf8Json[bom.Length..];
+        }
 
         // Before the content: a file of another format may not even fit into ProjectData.
-        var header = JsonSerializer.Deserialize<ProjectFileHeader>(json);
-        ProjectFormat.EnsureReadable(header?.FormatVersion ?? 0);
+        // FormatVersion is written first, so scanning top-level properties avoids parsing the whole file twice.
+        var formatVersion = ReadFormatVersion(utf8Json);
+        ProjectFormat.EnsureReadable(formatVersion);
 
         var options = new JsonSerializerOptions
         {
             ReferenceHandler = ReferenceHandler.Preserve
         };
-        return JsonSerializer.Deserialize<ProjectData>(json, options)
+        return JsonSerializer.Deserialize<ProjectData>(utf8Json, options)
                ?? throw new InvalidOperationException("Failed to deserialize project");
     }
 
@@ -87,9 +94,43 @@ public class JsonProjectStorage : IProjectStorage
         File.WriteAllText(filePath, json);
     }
 
-    /// <summary>The part of <see cref="ProjectData" /> that every format has. The rest of the file is skipped.</summary>
-    private sealed class ProjectFileHeader
+    /// <summary>
+    ///     Reads the root <see cref="ProjectData.FormatVersion" /> property without deserializing the whole
+    ///     file. Stops as soon as the property is seen (first property in current files); returns 0 when absent.
+    /// </summary>
+    private static int ReadFormatVersion(ReadOnlySpan<byte> utf8Json)
     {
-        public int FormatVersion { get; init; }
+        var reader = new Utf8JsonReader(utf8Json);
+        if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+        {
+            return 0;
+        }
+
+        while (reader.Read() && reader.TokenType != JsonTokenType.EndObject)
+        {
+            if (reader.TokenType != JsonTokenType.PropertyName)
+            {
+                continue;
+            }
+
+            if (reader.ValueTextEquals("FormatVersion"u8))
+            {
+                if (!reader.Read())
+                {
+                    break;
+                }
+
+                return reader.TokenType == JsonTokenType.Number ? reader.GetInt32() : 0;
+            }
+
+            if (!reader.Read())
+            {
+                break;
+            }
+
+            reader.Skip();
+        }
+
+        return 0;
     }
 }
