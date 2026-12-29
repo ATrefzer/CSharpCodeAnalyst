@@ -6,16 +6,16 @@
 
 ## Why Use a Matrix When You Already Have a Graph?
 
-A node-and-edge graph is intuitive at 15 elements and unreadable at 500. Edges cross and automatic layouts rearrange existing nodes whenever the graph changes (destroying your mental map).
+A graph visualization is intuitive at 15 elements and unreadable at 500. Edges cross and automatic layouts rearrange existing nodes whenever the graph changes (destroying your mental map).
 
 A Dependency Structure Matrix (DSM) trades intuitive arrows for scalability. Every element gets one row and one column. There are no crossing lines, the layout is deterministic, and hundreds of types stay readable as a single picture.
 
-That makes the DSM and the **Code Graph Explorer** complementary rather than competing views:
+The DSM and the **Code Explorer** answer different questions:
 
-* **Use the DSM to scan the whole system**: spot cycles, oversized modules, leaking internals, misplaced classes, and stray dependencies.
-* **Use the Code Graph Explorer to inspect a small slice**: once the DSM points to 5 or 15 suspicious types, trace exact call chains, inheritance paths, or explicit layers in the graph.
+* **Use the DSM when you want to see the whole system**: spot cycles, oversized modules, leaking internals, misplaced classes, and stray dependencies.
+* **Use the Code Explorer when you already have a starting point**, such as a class or a method: follow its calls, look at its inheritance tree, or find out who uses it.
 
-All matrix screenshots come from the **DSM** tab of **C# Code Analyst** and show an earlier version of its own source code. At that time it still contained parts of the DsmSuite viewer, so assemblies named `DsmSuite.*` appear in the examples. **Appendix A** documents what is in the matrix, what its colours mean, and how to navigate it.
+All matrix screenshots come from the **DSM** tab of **C# Code Analyst** and show an earlier version of its own source code. At that time it still contained parts of the DsmSuite viewer, so assemblies named `DsmSuite.*` appear in the examples. **Appendix A** documents the colors and explains how to navigate de DSM.
 
 ---
 
@@ -43,7 +43,7 @@ Two reading directions follow directly:
 
 **If you keep mixing up rows and columns:** click any **row header** in C# Code Analyst. A coloured bar appears on the right edge of every related row header. **Green** means *"uses my selection"*, **blue** means *"used by my selection"*, **orange** means *"both"*. You do not need to memorize the convention to start exploring.
 
-*Note on external literature:* Some of DSM tools and books use the mirrored convention (row uses column). If a matrix elsewhere appears backwards, check its convention first.
+*Note on external literature:* Some DSM tools and books use the mirrored convention (row uses column). If a matrix elsewhere appears backwards, check its convention first.
 
 ### Applying the rule: one question, matrix and graph
 
@@ -53,11 +53,11 @@ With the reading rule in mind, expand `AnalyzerSdk` and scan down column `1 CSha
 
 ![](Images/public-interface.png)
 
-In the Code Graph Explorer, answering the same question takes two steps: add both assemblies, click **"Complete relationships (deep)"** on the graph toolbar (which pulls in relationships in both directions between the two assemblies), then run **"Focus on outgoing (deep)"** on `CSharpCodeAnalyst` to remove the reverse direction and keep only what the application uses. Below, `AnalyzerSdk` is still collapsed to its namespaces (expanding to individual types quickly crowds the graph):
+In the Code Explorer, answering the same question takes three steps: add both assemblies, click **"Complete relationships (deep)"** on the graph toolbar (which pulls in relationships in both directions between the two assemblies), then run **"Focus on outgoing (deep)"** on `CSharpCodeAnalyst` to remove the reverse direction and keep only what the application uses. Below, `AnalyzerSdk` is still collapsed to its namespaces (expanding to individual types quickly crowds the graph):
 
 ![](Images/public-interface-graph.png)
 
-Both views tell the same story. The numbers differ, because the graph counts individual relationships while a DSM cell counts type-to-type dependencies. The matrix is faster for *"what touches what across the system?"*; the graph is better for *"how does A reach B through C?"*.
+Both views tell the same story. The numbers differ, because the graph counts individual relationships while a DSM cell counts type-to-type dependencies. For example, if class `A` calls two methods of class `B`, the graph shows 2 and the DSM shows 1. The matrix is faster for *"what touches what across the system?"*; the graph is better for *"how does A reach B through C?"*.
 
 **Tip:** to inspect the coupling between just two modules without reading the whole tree, **right-click the cell** where they meet and choose **Focus on this cell**. The view narrows to those two subtrees. **Full matrix** on the **DSM Tools → DSM** ribbon tab brings you back.
 
@@ -69,11 +69,17 @@ Before reading individual cells, zoom out and look at the matrix as a picture. T
 
 **The lower-left triangle.** In this convention, tools sort consumers toward the top and foundations toward the bottom. In a cycle-free, layered system, every entry lands in the **lower-left triangle**: elements higher up use elements further down. Dependencies flow downhill like water.
 
-In the screenshot at the top of this document, every single number sits below the diagonal. At the assembly level, the system is cycle-free. You can also see two largely separate subsystems (`CSharpCodeAnalyst.*`, labeled 1–536, and `DsmSuite.*`, labeled 540–826): the rectangle where their rows and columns cross is completely empty except for column 1, where the application wires the viewer in.
+![](Images/full.png)
 
-**The block diagonal.** The second healthy pattern: dense squares along the diagonal (lots of interaction *within* a module) surrounded by empty space (little interaction *between* modules). **That is the visual definition of high cohesion and loose coupling.** You see this once you expand namespaces: inside `DsmViewer.ViewModel` things may be busy, while the area between `ViewModel` and `CodeParser` stays empty.
+In this screenshot, every single number sits below the diagonal. At the assembly level, the system is cycle-free. You can also see two largely separate subsystems (`CSharpCodeAnalyst.*`, labeled 1–536, and `DsmSuite.*`, labeled 540–826): the space where their rows and columns cross is completely empty except for column 1, where the application wires the viewer in.
 
-**The starry sky.** The unhealthy counterpart: entries scattered across the whole matrix, on both sides of the diagonal, with no recognizable blocks. Every part talks to every other part. Such a system has no architecture, only code. Fine-grained analysis does not help much here; the first step is establishing basic boundaries at all.
+**The block diagonal.** To see the second healthy pattern, expand the modules. A collapsed module is just one cell on the diagonal, so you cannot see what happens inside it. An expanded module becomes a square. In a healthy system, these squares contain many entries (lots of interaction *within* a module), and the space between them is mostly empty (little interaction *between* modules). **That is the visual definition of high cohesion and loose coupling.** For example, inside `DsmViewer.ViewModel` things may be busy, while the area between `ViewModel` and `CodeParser` stays empty.
+
+In this screenshot, only these two modules are expanded. Each dark cell is a dependency:
+
+![](Images/block-diagonal.png)
+
+**The starry sky.** The unhealthy counterpart: entries scattered across the whole matrix, on both sides of the diagonal, with no recognizable blocks. Every part talks to every other part. Such a system has no architecture, only code. Fine-grained analysis does not help much here. The first step is establishing basic boundaries at all.
 
 A useful rule of thumb: **a healthy system looks boring in a DSM.** Triangle, compact blocks, lots of whitespace. Anything that catches the eye (entries above the diagonal, crosses, lonely numbers far away from the diagonal) is worth investigating.
 
@@ -118,102 +124,71 @@ Once you see which rows are touched from outside, three checks tell you how well
 
 ### 3.3 "Where are the cycles, and where do I cut them?"
 
-Cycles matter because the elements involved form **one inseparable module**, regardless of how the namespaces are drawn. None of them can be understood, tested, or extracted on its own.
+In a cycle, every element needs all the others, directly or indirectly: `B` uses `C`, `C` uses `D`, and `D` uses `B` again. Such elements form **one inseparable module**, no matter how the namespaces are drawn. You cannot understand, test, or extract one of them on its own.
 
-*Read this at the level you are looking at.* A cycle between two namespaces means the namespaces depend on each other. The individual classes inside them need not form a cycle: class `A1` may use `B1` while `B2` uses `A2`. Expand to find out which it is.
+#### How to spot a cycle
 
-#### The smallest cycle: the mirrored pair
+> **An entry above the diagonal means: there is a cycle.**
 
-If A uses B and B uses A, both cell (row A, column B) and cell (row B, column A) are filled. The two cells lie **mirror-symmetrically across the diagonal**, and C# Code Analyst paints them orange. No sort order can hide such a pair: one of the two elements has to sit on top, so one of the two cells always ends up above the diagonal.
+Without cycles, sorting places every entry below the diagonal. So an entry above it is never just bad sorting.
+
+**Orange** marks the simplest cycle: two elements that use each other directly. The two orange cells mirror each other across the diagonal:
 
 ![](Images/simple-dependency.png)
 
-> **In practice:** nobody merges squares in their head to untangle cycles. In C# Code Analyst, the real workflow is the built-in cycle detector (**Cycles** in the ribbon → **Cycle Groups** → *Show in Code Explorer*), which finds every cycle cluster automatically and draws it as a graph. The DSM simply shows you at a glance *that* cycles exist and roughly where they sit. Still, reading the mechanism below once is worthwhile — it explains what entries above the diagonal actually guarantee, and keeps you from misreading them across expanded namespaces.
+A longer cycle, such as `B → C → D → B`, does not need such a pair. Then nothing is orange, and the entry above the diagonal is the only sign.
 
-#### Longer cycles: entries above the diagonal and the square
+#### Where to look: the square
 
-A cycle over three or more elements has no mirrored pair and therefore no orange cell. Instead, at least one dependency is forced **above the diagonal**. Take a chain `A → B → C → D → E` where `D` also uses `B`, closing a three-element cycle `B → C → D → B` (`x` marks a dependency, column uses row):
-
-```
-     1  2  3  4  5
-1 A  .
-2 B  x  .     x     <- D uses B (climbs back up)
-3 C     x  .
-4 D        x  .
-5 E           x  .
-```
-
-`A → B`, `B → C`, `C → D`, and `D → E` all run downhill, below the diagonal. Only `D → B` has to climb back up, landing at `(2, 4)` above the diagonal. That cell is your starting point.
-
-On a real matrix with dozens of rows, you do not want to trace every dependency by hand to find the cycle. To narrow the search space immediately, **draw a square from `(2, 4)` back to the diagonal** (left to the diagonal, and down to the diagonal):
+Start at the entry above the diagonal. Draw one line to the left and one line down, each until you reach the diagonal. This gives you a square:
 
 ```
      1  2  3  4  5
 1 A  .
-2 B  x  .-----x     <- D uses B (only step up)
+2 B  x  .-----x     <- D uses B (above the diagonal)
 3 C     x  .  |
-4 D     +--x--.     <- square covers B, C, D
+4 D     +--x--.     <- the square covers B, C, D
 5 E           x  .
 ```
 
-Everything outside that square (`A` and `E`) can be ignored, no matter how many dependencies sit below the diagonal. **Why?** Think of the sorted rows as a list from top to bottom: cells below the diagonal only step **down**, and cells above it step **up**. A cycle is a round trip, so every step down has to be balanced by a step up. When `D → B` is the only step up:
+**The square is your search area.** The cycle behind this entry lies completely inside it, here between `B`, `C`, and `D`. You can ignore everything outside, here `A` and `E`.
 
-* Anything **above `B`** (like `A`) is unreachable on the way back up — even though `A` calls `B`, no path ever climbs back to `A`.
-* Anything **below `D`** (like `E`) is a dead end — even though `D` calls `E`, once below `D` no step leads back up.
+If there are several entries above the diagonal and their squares overlap, treat them as one big square. Appendix B explains why this works. You do not need it to use the matrix.
 
-So any cycle using `D → B` is trapped between `B` and `D` — exactly the elements inside the square.
+#### What the matrix tells you, and what it does not
 
-#### Several cells above the diagonal: merge overlapping squares
+It tells you:
 
-With two steps up, a cycle can use the second one to leave the first square and come back. Extend the matrix with `F` and add a second upward step, "`E` uses `C`" at `(3, 5)` (entries below the diagonal omitted for clarity):
+* **That there is a cycle**, and roughly where.
+* **Who is involved, if all rows in the square have the same parent**, for example collapsed assemblies or the classes of one namespace. Then everything inside the square is part of the cycle.
 
-```
-     1  2  3  4  5  6
-1 A  .
-2 B     .-----x        <- D uses B  (square B..D)
-3 C     |  .--+--x     <- E uses C  (square C..E)
-4 D     +--|--.  |
-5 E        +-----.
-6 F                 .
-```
+It does not tell you:
 
-Now the cycle `D → B → E → C → D` is possible (up to `B`, down to `E`, up to `C`, down to `D`). It visits `E`, which lies outside `B..D`. The rule is therefore:
+* **The path of the cycle.** You would have to piece it together cell by cell.
+* **Whether the classes themselves form a cycle, if they are in different namespaces.** Suppose class `A1` uses `B1`, and class `B2` uses `A2`. The namespaces `A` and `B` now depend on each other, so there is an entry above the diagonal. But none of the four classes is part of a cycle. The square can then also contain classes that have nothing to do with it.
 
-1. Draw the square for every cell above the diagonal.
-2. Whenever two squares share an element, merge them into one larger square.
-3. Repeat until no squares overlap.
-
-Here `B..D` and `C..E` share `C` and `D`, so they merge into one square from `B` to `E`, leaving `A` and `F` outside. No cycle can escape a merged square: any detour outside and back needs a cell above the diagonal that crosses the border — and its square would already have been merged in.
-
-#### What a cell above the diagonal guarantees
-
-That depends on whether the elements share the same parent in the tree:
-
-* **Siblings under the same parent** (e.g. collapsed assemblies, or classes inside a single namespace): C# Code Analyst sorts each sibling group by its cycle clusters and keeps every cluster together as one contiguous block. As a result, every cell above the diagonal is a real cycle (never a sorting artifact), and the merged square is the **exact cycle cluster** — every element and every filled cell inside it participates, with no unrelated bystanders mixed in.
-* **Elements in different expanded containers** (e.g. classes from two expanded namespaces or assemblies): sorting never moves a class out of its namespace. A cell above the diagonal then proves a cycle **between the enclosing containers**, not necessarily between those two classes (`A1 → B1`, `B2 → A2`), and unrelated sibling classes can sit inside the square.
-
-*(Note: this exactness is a property of C# Code Analyst's cycle-based sorting. In matrices sorted alphabetically or by simpler heuristics, entries above the diagonal can be sorting artifacts and bystanders can appear inside a square.)*
+To see the actual path, let the tool do the work: **Cycles** in the ribbon finds all cycles. In the **Cycle Groups** tab, choose *Show in Code Explorer* to see one of them as a graph.
 
 #### An example, and where to cut
 
-Look at `DsmSuite.DsmViewer.Application.Actions`, sorted as `Snapshot`, `Filtering`, `Management`, `Element`, `Relation`, `Base`:
+Look at `DsmSuite.DsmViewer.Application.Actions`:
 
 ![](Images/multiple-cycles.png)
 
 ![](Images/graph.png)
 
-Four cells sit above the diagonal. Two of their squares (`Snapshot–Management` and `Management–Relation`, shown as the two orange frames) already enclose the two smaller 2×2 squares (`Filtering–Management` and `Management–Element`). Both orange frames share `Management`, so they merge into one 5×5 square (red frame) from `Snapshot` to `Relation`. Because all six rows are siblings under `Actions`, that red frame is the exact cycle cluster. `Base` stays outside: four of the others use it, but it uses none of them.
+Four entries sit above the diagonal. The two orange frames are the squares of the outer entries. The squares of the other two are smaller and lie inside them. The orange frames overlap at `Management`, so they count as one big square, the red frame from `Snapshot` to `Relation`. All rows have the same parent, so these five elements form the cycle. `Base` stays outside: four of the others use it, but it uses none of them.
 
-Each of the four cells also has an orange mirror cell below the diagonal. In words: `Management` and each of the other four (`Snapshot`, `Filtering`, `Element`, `Relation`) use each other.
+Every orange cell lies in the row or the column of `Management`. In words: `Management` and each of the other four (`Snapshot`, `Filtering`, `Element`, `Relation`) use each other.
 
-That shape tells you how to break it. This is not a long ring, it is a **star around a mediator** (typical with callbacks). Since all four cycles pass through the same hub, they can often be broken with the same mechanism, such as an interface or an event. Invert one direction of each pair and the star collapses into a clean hierarchy.
+That shape tells you how to break the cycle. It is not a long ring, it is a **star around a mediator** (typical with callbacks). Since everything passes through the same hub, the same mechanism, such as an interface or an event, can often break all four pairs. Invert one direction of each pair and the star collapses into a clean hierarchy.
 
 ### 3.4 "Which dependency should I clean up first?"
 
 The number in a cell counts the type-to-type dependencies behind it (not the individual calls). It means completely different things depending on where it sits:
 
 * **High numbers in expected places**, such as the `153` from `CSharpCodeAnalyst` to `CodeGraph` or the `74` from `DsmViewer.Application` to `DsmViewer.Model`, mark **load-bearing walls**. You do not want to remove them, but you want to know where they are before refactoring around them. A high number between two modules that are *supposed* to be independent means the opposite: they are fused, and the separation exists only on paper.
-* **Low numbers in unexpected places**, a lonely `1` or `2` far away from other entries, are usually a forgotten `using`, a shortcut under deadline pressure, or a misplaced helper class. In the screenshot at the top, `CSharpCodeAnalyst` has a `1` on `DsmSuite.DsmViewer.View`. Here that single reference is intentional (embedding the viewer control, a deep module with a narrow entry point). Elsewhere, a lonely `1` is often accidental. The DSM raises the question; the code answers it.
+* **Low numbers in unexpected places**, a lonely `1` or `2` far away from other entries, are usually a shortcut under deadline pressure or a misplaced helper class. In the screenshot at the top, `CSharpCodeAnalyst` has a `1` on `DsmSuite.DsmViewer.View`. Here that single reference is intentional (embedding the viewer control, a deep module with a narrow entry point). Elsewhere, a lonely `1` is often accidental. The DSM raises the question; the code answers it.
 * **Far bottom-left entries** may be layer-skipping. They are cycle-free and will never turn orange, but a top-level module may be reaching straight past intermediate layers into a low-level one. Expected for shared models or contracts; worth checking if UI code reaches directly into persistence.
 
 A practical cleanup rule follows: **prioritize by damage divided by weight.** A cycle or layering violation with weight `2` is often an hour's work; the same violation with weight `90` is a project. Start with the `1`s and `2`s. Each one removed makes the matrix cleaner and exposes the next real issue.
@@ -247,7 +222,7 @@ Before creating a new project or NuGet package, inspect the target module's bloc
 
 1. **Down its columns, outside the block:** every dependency the extracted package would have to bring along (and, transitively, theirs).
 2. **Across its rows, outside the block:** every caller that will be affected, and which classes form the API surface you have to keep stable.
-3. **Above the diagonal, in those rows or columns:** any cycle that currently makes a clean extraction impossible.
+3. **Above the diagonal:** a cycle through the module makes a clean extraction impossible. An entry above the diagonal in those rows or columns is a warning sign, but finding none is no all-clear. In the cycle `A → M → C → A`, the only entry above the diagonal is "`C` uses `A`", which is neither in the row nor in the column of `M`. So also check whether the module lies inside a square from section 3.3.
 
 Look at `DsmSuite.Common.Util` in the screenshot at the top: it is used by five `DsmSuite` assemblies (`ViewModel`, `Application`, `Analyzer.Model`, `DsmViewer.Model`, `Common.Model`) plus a single `1` from `CSharpCodeAnalyst`. So `Common.Util` is de facto internal to `DsmSuite`, not a solution-wide utility. Removing that one reference would cut this tie if the two suites ever move into separate repositories.
 
@@ -331,7 +306,7 @@ The overall architecture is cleanly layered: almost everything lies below the di
 Two places deserve a closer look:
 
 1. **The oversized top-left block ("Large Module"):** the top-level application, by far the largest block. Its columns reach down across the whole system (it wires everything together), while its rows are empty towards the outside. Internally it still breaks into sub-blocks, so it is worth checking whether parts belong in dedicated feature assemblies.
-2. **The tiny orange markers inside the `CodeGraph` block (sixth block along the diagonal):** internal mutual dependencies inside an otherwise clean foundation assembly. Zooming in there gives concrete, bounded refactoring targets.
+2. **The tiny orange markers inside the `CodeGraph` block (the fifth large block along the diagonal):** internal mutual dependencies inside an otherwise clean foundation assembly. Zooming in there gives concrete, bounded refactoring targets.
 
 </details>
 
@@ -345,7 +320,7 @@ What is in the matrix on the **DSM** tab, what its colours mean, and how to oper
 
 * **One row per type.** Methods, fields, and properties are not shown; their dependencies count towards the containing type. Types from outside the solution are left out.
 * **Namespaces that hold nothing but a single other namespace are merged into one row**, so a row can read `CSharpCodeAnalyst.CodeGraph` instead of forcing two expands that each reveal one line. A row label is always the namespace path relative to its parent (which is why an assembly and its merged root namespace can show the same label side by side, as `CSharpCodeAnalyst.AnalyzerSdk` does in chapter 1).
-* **Rows and columns are sorted automatically within each parent** so dependencies fall below the diagonal, and every cycle cluster on that level is kept as one contiguous block. Section 3.3 relies on that.
+* **Rows and columns are sorted automatically within each parent** so dependencies fall below the diagonal, and every cycle cluster on that level is kept as one contiguous block. Section 3.3 and Appendix B rely on that.
 * **An expanded type has no row of its own.** If a type contains nested types, expanding it shows only those. Its own dependencies are visible again once you collapse it.
 
 Every dependency appears **once**: read from a column at the top to a row on the left.
@@ -395,7 +370,7 @@ Diagonal block shading stays, so module structure and dependencies remain readab
 
 ### Coloured bars beside row headers
 
-The bar on the right edge of each row header is **relative to the row you last clicked**:
+The bar on the right edge of each row header is **relative to the selected row**:
 
 | Colour | Meaning |
 |---|---|
@@ -403,7 +378,7 @@ The bar on the right edge of each row header is **relative to the row you last c
 | Blue | This row **is used by** the selected element |
 | Orange | Both (mutual dependency) |
 
-It needs a **row** selection. Clicking a column header draws the crosshair but clears the bars.
+It needs a **row** selection: click a row header, or a cell, which selects its row as well. Clicking a column header draws the crosshair but clears the bars.
 
 ### Search
 
@@ -435,3 +410,64 @@ The search box above the matrix (**Ctrl + F**) finds elements. It only marks the
   * **Open DSI** and **Export DSI** load or save a matrix as a `.dsi` file, the exchange format of [DsmSuite](https://github.com/ernstaii/dsmsuite.sourcecode).
 
 The view is **read-only**: it is a projection of the parsed code, so there is nothing to edit here. Metrics are computed on the application's own tabs rather than shown beside the rows.
+
+---
+
+## Appendix B: Why the Square Contains the Cycle
+
+Section 3.3 uses the square as a search area. This appendix explains why that works. You do not need it to use the matrix.
+
+### One entry above the diagonal
+
+Take the chain `A → B → C → D → E`, where `D` also uses `B`. That closes the cycle `B → C → D → B`:
+
+```
+     1  2  3  4  5
+1 A  .
+2 B  x  .-----x     <- D uses B (the only step up)
+3 C     x  .  |
+4 D     +--x--.     <- the square covers B, C, D
+5 E           x  .
+```
+
+Read the sorted rows as a list from top to bottom. An entry below the diagonal is a step **down** the list: an element uses one further down. An entry above the diagonal is a step **up**.
+
+A cycle is a round trip. Whoever goes down has to come back up. Here, `D → B` is the only step up:
+
+* **`A` cannot take part.** It is above `B`, and no step leads up to it.
+* **`E` cannot take part.** It is below `D`, and no step leads back up from it.
+
+So the cycle can only use the elements from `B` to `D`. Those are exactly the elements in the square.
+
+### Several entries above the diagonal
+
+With two steps up, a cycle can leave the first square and come back through the second one. Extend the example with `F`, let `B` also use `E`, and let `E` use `C`. The other entries below the diagonal are left out here:
+
+```
+     1  2  3  4  5  6
+1 A  .
+2 B     .-----x        <- D uses B  (square B..D)
+3 C     |  .--+--x     <- E uses C  (square C..E)
+4 D     +--|--.  |
+5 E     x  +-----.     <- B uses E  (step down)
+6 F                 .
+```
+
+Now there is the cycle `D → B → E → C → D`: up to `B`, down to `E`, up to `C`, down to `D`. It visits `E`, which lies outside the square from `B` to `D`. One square is no longer enough, so the rule is:
+
+1. Draw the square for every entry above the diagonal.
+2. If two squares share an element, merge them into one larger square.
+3. Repeat until no squares overlap.
+
+Here both squares share `C` and `D`. They merge into one square from `B` to `E`. `A` and `F` stay outside.
+
+No cycle can leave a merged square. To leave it and come back, the cycle needs a step up that crosses its border. The square of that step would overlap the merged square, so it would already be part of it.
+
+### Who is really part of the cycle?
+
+That depends on whether the rows have the same parent:
+
+* **Same parent**, for example collapsed assemblies or the classes of one namespace: C# Code Analyst keeps the members of a cycle together as one block when it sorts. The merged square is therefore exact. Every element in it is part of the cycle, and so is every filled cell.
+* **Different parents**, for example classes from two expanded namespaces: sorting never moves a class out of its namespace. An entry above the diagonal then only proves a cycle between the namespaces, and the square can contain classes that are not involved.
+
+Other tools may sort differently. There, an entry above the diagonal can simply be the result of the sorting, and the square can contain elements that are not involved.

@@ -61,7 +61,7 @@ claude mcp list
 
 ## Configuration & Ports
 
-To change the default port, update the `McpServerPort` setting in the `appsettings.json` file located in the application's **working directory**:
+To change the default port, update the `McpServerPort` setting in the `appsettings.json` file next to `CSharpCodeAnalyst.exe`:
 
 ```json
 {
@@ -185,7 +185,7 @@ Common root paths are stripped for clarity. Full paths are retained only when no
 | Assistant does not see a tool you just added, renamed or re-described | The tool list is negotiated **once per connection**, right after the handshake, and never re-read. Rebuilding and restarting the application is therefore not enough — the client still works from the list it fetched earlier. | Reconnect the client, or start a new session. |
 | `/mcp` answers *"MCP controls aren't available right now"* | The command opens an interactive terminal panel, which not every surface can display (desktop app, IDE integration). Unrelated to the server — the answer is the same whether it runs or not. | Start a new session; it fetches the tool list on connect. Or use an interactive `claude` terminal, where the panel is available. |
 | Tools report *"No project is loaded"* | Application is running without an open solution. | Open a solution or project file within CSharp Code Analyst. |
-| Application fails to launch | Missing config file. (No longer the ASP.NET Core runtime — the server does not use it any more.) | Ensure `appsettings.json` resides in the active working directory. |
+| Application fails to launch | Missing config file. (No longer the ASP.NET Core runtime — the server does not use it any more.) | Ensure `appsettings.json` is next to `CSharpCodeAnalyst.exe`. |
 | Port changes have no effect | Config read only at application startup. | Full application restart is required after editing `appsettings.json`. |
 | Port binding error | Port occupied by another process. | Change `McpServerPort` in `appsettings.json` and update the client URL. |
 | `Bad Request: ... not a valid JSON-RPC message` | CLI quote mangling in PowerShell. | Use `Invoke-RestMethod` or `curl.exe --%` when manually testing HTTP payloads. |

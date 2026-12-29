@@ -5,6 +5,17 @@ namespace CSharpCodeAnalyst.Configuration;
 
 public class AppSettings
 {
+    private const string FileName = "appsettings.json";
+
+    /// <summary>
+    ///     The settings file next to the executable. Not the current directory: that depends on where the
+    ///     application was started from.
+    /// </summary>
+    public static string FilePath
+    {
+        get => Path.Combine(AppContext.BaseDirectory, FileName);
+    }
+
     public int WarningCodeElementLimit { get; set; } = 300;
 
     public string DefaultProjectExcludeFilter

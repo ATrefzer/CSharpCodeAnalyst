@@ -758,8 +758,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     {
         try
         {
-            var appSettingsPath = Path.Join(Directory.GetCurrentDirectory(), "appsettings.json");
-            _applicationSettings.Save(appSettingsPath);
+            _applicationSettings.Save(AppSettings.FilePath);
             _userSettings.Save();
         }
         catch (Exception ex)

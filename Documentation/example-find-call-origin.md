@@ -2,11 +2,13 @@
 
 Note that this function is only a heuristic since we can determine the exact behavior only at runtime.
 
+> The screenshots show an older version of the application. The menus and colours look a little different today.
+
 #### Example ####
 
 You want to understand what code may break if you modify the method *LogOrderCompletion*
 
-You start from the method *LogOrderCompletion* and use the Context menu to "**Follow incoming calls (Heuristic)**"
+You start from the method *LogOrderCompletion* and choose **Incoming → Follow incoming Calls (Heuristic)** in the context menu.
 
 ![](Images/example-start.png)
 
@@ -14,7 +16,7 @@ You start from the method *LogOrderCompletion* and use the Context menu to "**Fo
 
 The resulting graph shows you the dependencies that lead to *LogOrderCompletion*.
 
-There are only the directly involved code elements shown. It is often easier to understand if we see the containing classes. We can add these with the context menu in the free area around the graph. Execute **Complete to containing types**.
+There are only the directly involved code elements shown. It is often easier to understand if we see the containing classes. We can add these with the **Complete to containing types** button in the toolbar above the graph.
 
 
 
@@ -22,13 +24,13 @@ There are only the directly involved code elements shown. It is often easier to 
 
 
 
-Now the the picture is more complete.
+Now the picture is more complete.
 
 
 
 ![](Images/example-compile-time-dependencies2.png)
 
-However, the directions of the dependencies make it difficult to follow an incoming path. This is because interfaces invert the compile-time dependencies. To make the graph more straightforward to understand, you can click the **Flow** button in the Ribbon. 
+However, the directions of the dependencies make it difficult to follow an incoming path. This is because interfaces invert the compile-time dependencies. To make the graph more straightforward to understand, you can click the **Show Flow** button in the **Code Explorer** tab of the ribbon. 
 
 
 
@@ -49,4 +51,4 @@ The graph now lets you see more clearly where the call chain originates from (**
 
 
 
-The result is not always this straightforward. But in many cases, the **Flow** visualization helps to grasp the graph.
+The result is not always this straightforward. But in many cases, the **Show Flow** visualization helps to grasp the graph.

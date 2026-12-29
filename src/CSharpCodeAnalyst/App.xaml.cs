@@ -81,8 +81,7 @@ public partial class App
 
         // Load application settings
         var builder = new ConfigurationBuilder()
-            .SetBasePath(Directory.GetCurrentDirectory())
-            .AddJsonFile("appsettings.json", false, true);
+            .AddJsonFile(AppSettings.FilePath, false, true);
 
         IConfiguration configuration = builder.Build();
         var applicationSettings = configuration.GetSection("ApplicationSettings").Get<AppSettings>();

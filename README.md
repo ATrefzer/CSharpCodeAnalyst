@@ -133,16 +133,7 @@ Remember, this is a basic feature, and you can't undo changes to the code graph.
 
 ![](Documentation/Images/refactoring.png)
 
-Context Menu Options:
 
-- **Create code element** – Adds a new element to the model.
-- **Delete from model** – Removes the selected element from the model.
-- **Set as movement parent** – Sets the current element as the parent for subsequent move operations.
-- **Move** – Once a movement parent is set, this option moves the selected element and all its children to the chosen parent.
-
-Additionally, in the Code Explorer:
-
-- **Delete edge from model** – Deletes the relationships between two code elements. If the edge is bundled, multiple relationships get deleted.
 
 ---
 
@@ -179,26 +170,13 @@ C# Code Analyst gives you three ways to look at your code, depending on what you
 
 ### Code Explorer (Graph)
 
-The **Code Explorer** is an interactive canvas where you can explore unfamiliar codebases. You can trace calls, expand inheritance trees, and follow relationships step by step.
+The **Code Explorer** is an interactive canvas for exploring unfamiliar code. You add only the code elements you are interested in and follow their relationships step by step: trace calls, expand inheritance trees, or find the path between two classes. Collapse, hide, or remove whatever you do not need, so the graph stays readable.
 
-![image-20240731123233438](Documentation/Images/code-explorer.png)
+![](Documentation/Images/code-explorer-overview.png)
 
-1. Use the **Tree View** or **Advanced Search** tab to search for code elements to add the canvas. The search expression supports `type:class`, `type:method`, `source:intern`, and ReSharper-style camel-case search (e.g. `SC` finds `ShoppingCart`).
-2. **Right-click** an element on the canvas to explore its relationships with its neighbors.
-3. Use the **tool buttons**  in the Code Explorer to perform operations on multiple selected elements.
-4. To keep the graph readable and prevent it from turning into a spaghetti monster, you can use the Hide filters in the ribbon, double-click container nodes to collapse them, or use the context menu to filter down to incoming/outgoing edges.
-
-#### Examples
-
-Here are some general examples of how to use the application to explore a code base.
-
--  [Essential concepts](Documentation/example-general-concepts.md)
--  [Find the call origins of a method](Documentation/example-find-call-origin.md)
--  [Understand how you could split a large class](Documentation/example-partition-class.md)
-
-#### Performance tips
-
-If your graph has more than about 200-300 code elements, it may slow down. But seeing that many elements at once usually isn't helpful. You can double-click container elements to collapse or expand them, reducing what's visible. When using Advanced Search to add several code elements, try adding them collapsed to keep things focused and the graph faster.
+- [Code Explorer](Documentation/code-explorer.md) – the idea behind it and how to use it
+- [Find the call origins of a method](Documentation/example-find-call-origin.md)
+- [Understand how you could split a large class](Documentation/example-partition-class.md)
 
 ### Feature Map
 
@@ -212,17 +190,13 @@ When a graph gets too crowded and a matrix is too abstract to trace a single fea
 
 ### Dependency Structure Matrix (DSM)
 
-A Dependency Structure Matrix (DSM) displays system dependencies in a compact grid. Based on the convention used here, a numbered cell indicates that the element at the top (column) depends on the element on the left (row).
+The **DSM** shows the dependencies between all types of your solution in one compact grid. You can see layers, tightly coupled modules, and cycles at a glance, and expand assemblies and namespaces down to single types. Click **DSM** in the ribbon to open it.
 
-To learn how to read the matrix and spot architectural patterns, you can refer to the [DSM Tutorial](Documentation/dsm-tutorial.md). Getting used to this view may require a bit of practice.
+The [DSM Tutorial](Documentation/dsm-tutorial.md) explains how to read the matrix and how to use the view.
 
-> **Note:** The matrix does not show the entire raw codebase, but rather the type graph. For example, dependencies between individual methods are lifted to their corresponding types (this is the exact same graph used to calculate our system metrics). This abstraction keeps the DSM focused and clean.
+> **Note:** The matrix shows the type graph, not every single method. Dependencies between methods are lifted to the types that contain them. This is the same graph used to calculate the system metrics.
 
 ![](Documentation/Images/dsm-suite.png)
-
-- **Ctrl + mouse wheel** zooms the whole matrix (0.04 – 4.0). Plain wheel scrolls.
-- **Plain wheel** scrolls up and down, **shift + wheel** sideways — from anywhere in the matrix, the headers included. Worth knowing because the scroll bars sit *inside* the scaled grid, so zooming out shrinks them along with everything else until they are too thin to grab.
-- **Click the arrow** in a row header to expand or collapse; hold **shift** and it works recursively.
 
 ---
 
@@ -232,7 +206,6 @@ You can export your code graph (canvas) in various formats:
 
 - **DGML** for further analysis in Visual Studio
 - **PNG** or **SVG** image
-- **DSI** if you want to import the graph into a dependency structure matrix tool
 - **Plain text**
 - **PlantUML**
 - **Mermaid**

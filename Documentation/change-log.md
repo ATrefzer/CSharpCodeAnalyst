@@ -22,6 +22,7 @@
 ## Fixes
 - **Crash with very large projects:** The DSM, the cycle search and the system metrics could end the application when several thousand elements depend on each other in a row.
 - **DSI files:** Constructors no longer appear below an element without a name.
+- **Start from another folder:** The application crashed at startup when it was started from a folder other than its own, for example from a terminal. It now always reads and saves `appsettings.json` next to `CSharpCodeAnalyst.exe`.
 
 # Version v1.0.152
 
