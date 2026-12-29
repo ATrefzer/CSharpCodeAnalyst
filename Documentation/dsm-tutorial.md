@@ -407,7 +407,7 @@ It needs a **row** selection. Clicking a column header draws the crosshair but c
 ### Controls
 
 * **Ctrl + mouse wheel** zooms the matrix, up to 400%.
-* **Wheel / Shift + wheel** scrolls vertically / horizontally from anywhere in the matrix, headers included. The scroll bars get thin when zoomed out, so the wheel is usually easier.
+* **Wheel / Shift + wheel** scrolls vertically / horizontally from anywhere in the matrix, headers included. The matrix always starts with a complete row and column.
 * **Click a row header** to select it and light up the indicator bars.
 * **Click the arrow on a row header** to expand or collapse; hold **Shift** to do it recursively.
 * **Hover a cell** for consumer, provider, and weight; **hover a header** for the element's full name and type.

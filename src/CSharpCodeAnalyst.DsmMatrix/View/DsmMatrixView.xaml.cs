@@ -51,14 +51,21 @@ public partial class DsmMatrixView
                 _viewModel.ZoomBy(direction);
                 break;
             case ModifierKeys.Shift:
-                HorizontalBar.Value -= direction * WheelStep * HorizontalBar.ViewportSize;
+                Scroll(HorizontalBar, -direction);
                 break;
             default:
-                VerticalBar.Value -= direction * WheelStep * VerticalBar.ViewportSize;
+                Scroll(VerticalBar, -direction);
                 break;
         }
 
         e.Handled = true;
+    }
+
+    /// <summary>One notch of the wheel, always a whole number of cells.</summary>
+    private static void Scroll(ScrollBar bar, int direction)
+    {
+        var step = Math.Max(DsmGeometry.Pitch, DsmGeometry.SnapToCell(WheelStep * bar.ViewportSize));
+        bar.Value = DsmGeometry.SnapToCell(bar.Value) + direction * step;
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -114,8 +121,18 @@ public partial class DsmMatrixView
         UpdateCrosshair();
     }
 
+    /// <summary>
+    ///     The first visible row and column are always complete. Dragging the thumb stops anywhere, so the
+    ///     surfaces do not take over the value of the scroll bar directly.
+    /// </summary>
     private void OnScrolled(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
+        var horizontalOffset = DsmGeometry.SnapToCell(HorizontalBar.Value);
+        var verticalOffset = DsmGeometry.SnapToCell(VerticalBar.Value);
+        ColumnHeaders.HorizontalOffset = horizontalOffset;
+        RowHeaders.VerticalOffset = verticalOffset;
+        Cells.HorizontalOffset = horizontalOffset;
+        Cells.VerticalOffset = verticalOffset;
         UpdateCrosshair();
     }
 
@@ -133,7 +150,7 @@ public partial class DsmMatrixView
     {
         if (_viewModel is not null)
         {
-            Crosshair.Update(_viewModel, HorizontalBar.Value, VerticalBar.Value);
+            Crosshair.Update(_viewModel, Cells.HorizontalOffset, Cells.VerticalOffset);
         }
     }
 
@@ -154,19 +171,19 @@ public partial class DsmMatrixView
         var needsHorizontal = extent * zoom > width - (needsVertical ? SystemParameters.VerticalScrollBarWidth : 0);
         needsVertical = needsVertical || (needsHorizontal && extent * zoom > height - SystemParameters.HorizontalScrollBarHeight);
 
-        UpdateScrollBar(HorizontalBar, needsHorizontal, extent,
+        UpdateScrollBar(HorizontalBar, needsHorizontal, _viewModel.Layout.Size,
             (width - (needsVertical ? SystemParameters.VerticalScrollBarWidth : 0)) / zoom);
-        UpdateScrollBar(VerticalBar, needsVertical, extent,
+        UpdateScrollBar(VerticalBar, needsVertical, _viewModel.Layout.Size,
             (height - (needsHorizontal ? SystemParameters.HorizontalScrollBarHeight : 0)) / zoom);
     }
 
-    private static void UpdateScrollBar(ScrollBar bar, bool isNeeded, double extent, double viewport)
+    private static void UpdateScrollBar(ScrollBar bar, bool isNeeded, int size, double viewport)
     {
         viewport = Math.Max(0, viewport);
         bar.Visibility = isNeeded ? Visibility.Visible : Visibility.Collapsed;
         bar.ViewportSize = viewport;
         bar.LargeChange = viewport;
         bar.SmallChange = DsmGeometry.Pitch;
-        bar.Maximum = isNeeded ? Math.Max(0, extent - viewport) : 0;
+        bar.Maximum = isNeeded ? DsmGeometry.MaxOffset(size, viewport) : 0;
     }
 }

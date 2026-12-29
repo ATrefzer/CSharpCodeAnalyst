@@ -87,11 +87,10 @@
             <RowDefinition Height="16" />
         </Grid.RowDefinitions>
 
-        <view:DsmColumnHeaderSurface Grid.Row="0" Grid.Column="2"
-                                     HorizontalOffset="{Binding Value, ElementName=HorizontalBar}" />
+        <!-- The code-behind sets the scroll offsets of the three surfaces. -->
+        <view:DsmColumnHeaderSurface x:Name="ColumnHeaders" Grid.Row="0" Grid.Column="2" />
 
-        <view:DsmRowHeaderSurface Grid.Row="1" Grid.Column="0"
-                                  VerticalOffset="{Binding Value, ElementName=VerticalBar}" />
+        <view:DsmRowHeaderSurface x:Name="RowHeaders" Grid.Row="1" Grid.Column="0" />
 
         <GridSplitter x:Name="Splitter" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Width="5"
                       HorizontalAlignment="Center" VerticalAlignment="Stretch"
@@ -108,8 +107,7 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <view:DsmCellsSurface HorizontalOffset="{Binding Value, ElementName=HorizontalBar}"
-                                  VerticalOffset="{Binding Value, ElementName=VerticalBar}">
+            <view:DsmCellsSurface x:Name="Cells">
                 <view:DsmCellsSurface.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="{x:Static resources:Strings.ShowRelationMatrix}"

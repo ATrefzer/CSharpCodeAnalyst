@@ -30,6 +30,12 @@ public static class DsmGeometry
         return index >= 0 && index < size ? (int)index : null;
     }
 
+    /// <summary>The start of the nearest row or column.</summary>
+    public static double SnapToCell(double position)
+    {
+        return Math.Round(position / Pitch, MidpointRounding.AwayFromZero) * Pitch;
+    }
+
     /// <summary>The rows or columns that are at least partly visible, <c>End</c> is exclusive.</summary>
     public static (int Start, int End) VisibleRange(double offset, double length, int size)
     {
@@ -41,5 +47,14 @@ public static class DsmGeometry
     public static double Extent(int size)
     {
         return size * Pitch + EndMargin;
+    }
+
+    /// <summary>
+    ///     The largest scroll offset. Rounded up to a whole cell, so the last row and column are completely
+    ///     visible and the first visible ones are too.
+    /// </summary>
+    public static double MaxOffset(int size, double viewport)
+    {
+        return Math.Max(0, Math.Ceiling((Extent(size) - viewport) / Pitch) * Pitch);
     }
 }
