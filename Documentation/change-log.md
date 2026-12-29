@@ -1,6 +1,6 @@
 # What's New
 
-# Unreleased
+# Version v1.0.153
 
 ## DSM
 - **Search:** Ctrl+F finds elements in the matrix. Matches are marked in both headers, collapsed elements show how many matches they contain, and Enter goes from match to match.
