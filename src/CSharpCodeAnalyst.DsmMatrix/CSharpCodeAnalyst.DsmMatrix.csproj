@@ -18,6 +18,10 @@
         </Compile>
     </ItemGroup>
     <ItemGroup>
+        <Resource Include="Resources\blue-info_16.png" />
+        <Resource Include="Resources\clear_32.png" />
+    </ItemGroup>
+    <ItemGroup>
         <ProjectReference Include="..\CSharpCodeAnalyst.CodeGraph\CSharpCodeAnalyst.CodeGraph.csproj" />
     </ItemGroup>
     <ItemGroup>

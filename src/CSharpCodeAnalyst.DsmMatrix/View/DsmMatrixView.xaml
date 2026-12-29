@@ -9,6 +9,47 @@
              d:DesignHeight="600" d:DesignWidth="900"
              d:DataContext="{d:DesignInstance view:DsmMatrixViewModel}">
     <UserControl.Resources>
+        <Style x:Key="SearchButton" TargetType="Button" BasedOn="{StaticResource {x:Static ToolBar.ButtonStyleKey}}">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="Focusable" Value="False" />
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.4" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="SearchButtonIcon" TargetType="Path">
+            <Setter Property="Stroke" Value="{x:Static view:DsmPalette.Text}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+        </Style>
+
+        <Style x:Key="SearchResult" TargetType="TextBlock">
+            <Setter Property="MinWidth" Value="70" />
+            <Setter Property="Margin" Value="8,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <Trigger Property="Text" Value="">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="SearchPlaceholder" TargetType="TextBlock">
+            <Setter Property="Margin" Value="6,0,22,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="#8A8A70" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="Visibility" Value="Collapsed" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value="">
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="ToolTipLabel" TargetType="TextBlock">
             <Setter Property="Margin" Value="0,0,8,0" />
         </Style>
@@ -90,22 +131,52 @@
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition x:Name="HorizontalBarRow" Height="Auto" />
             <RowDefinition Height="16" />
         </Grid.RowDefinitions>
 
+        <!-- Looks and works like the search box of the Code Explorer. -->
+        <DockPanel Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="4" Margin="0,0,0,5">
+            <Button DockPanel.Dock="Right" Style="{StaticResource SearchButton}" Click="OnClearSearch"
+                    ToolTip="{x:Static resources:Strings.Search_Clear}">
+                <Image Source="/CSharpCodeAnalyst.DsmMatrix;component/Resources/clear_32.png" Width="16" Height="16" />
+            </Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource SearchButton}" Command="{Binding NextMatchCommand}"
+                    ToolTip="{x:Static resources:Strings.Search_Next}">
+                <Path Style="{StaticResource SearchButtonIcon}" Data="M 0,0 L 5,5 L 10,0" />
+            </Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource SearchButton}" Command="{Binding PreviousMatchCommand}"
+                    ToolTip="{x:Static resources:Strings.Search_Previous}">
+                <Path Style="{StaticResource SearchButtonIcon}" Data="M 0,5 L 5,0 L 10,5" />
+            </Button>
+            <TextBlock DockPanel.Dock="Right" Style="{StaticResource SearchResult}" Text="{Binding SearchResultText}" />
+
+            <Grid>
+                <!-- The delay keeps typing fluent in a large matrix. ENTER does not wait for it. -->
+                <TextBox x:Name="SearchBox" Height="24" Padding="0,0,20,0" VerticalContentAlignment="Center"
+                         Background="LightYellow" BorderBrush="LightGray"
+                         Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=300}"
+                         PreviewKeyDown="OnSearchBoxKeyDown" />
+                <TextBlock Style="{StaticResource SearchPlaceholder}" Text="{x:Static resources:Strings.Search_Placeholder}" />
+                <Image Source="/CSharpCodeAnalyst.DsmMatrix;component/Resources/blue-info_16.png" Width="16" Height="16"
+                       Margin="2,0" HorizontalAlignment="Right" ToolTipService.InitialShowDelay="100"
+                       ToolTip="{x:Static resources:Strings.Search_Tooltip}" />
+            </Grid>
+        </DockPanel>
+
         <!-- The code-behind sets the scroll offsets of the three surfaces. -->
-        <view:DsmColumnHeaderSurface x:Name="ColumnHeaders" Grid.Row="0" Grid.Column="2" />
+        <view:DsmColumnHeaderSurface x:Name="ColumnHeaders" Grid.Row="1" Grid.Column="2" />
 
-        <view:DsmRowHeaderSurface x:Name="RowHeaders" Grid.Row="1" Grid.Column="0" Toggled="OnElementToggled" />
+        <view:DsmRowHeaderSurface x:Name="RowHeaders" Grid.Row="2" Grid.Column="0" Toggled="OnElementToggled" />
 
-        <GridSplitter x:Name="Splitter" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Width="5"
+        <GridSplitter x:Name="Splitter" Grid.Row="1" Grid.RowSpan="2" Grid.Column="1" Width="5"
                       HorizontalAlignment="Center" VerticalAlignment="Stretch"
                       ResizeBehavior="PreviousAndNext" ShowsPreview="True" Focusable="False" Background="Transparent"
                       DragCompleted="OnSplitterDragCompleted" />
 
-        <Grid x:Name="CellsArea" Grid.Row="1" Grid.Column="2" SizeChanged="OnCellsAreaSizeChanged">
+        <Grid x:Name="CellsArea" Grid.Row="2" Grid.Column="2" SizeChanged="OnCellsAreaSizeChanged">
             <view:DsmCellsSurface x:Name="Cells">
                 <view:DsmCellsSurface.ContextMenu>
                     <ContextMenu>
@@ -119,10 +190,10 @@
         </Grid>
 
         <!-- Outside of the cells, so that both headers end exactly where the cells end. -->
-        <ScrollBar x:Name="VerticalBar" Grid.Row="1" Grid.Column="3" Orientation="Vertical" ValueChanged="OnScrolled" />
-        <ScrollBar x:Name="HorizontalBar" Grid.Row="2" Grid.Column="2" Orientation="Horizontal" ValueChanged="OnScrolled" />
+        <ScrollBar x:Name="VerticalBar" Grid.Row="2" Grid.Column="3" Orientation="Vertical" ValueChanged="OnScrolled" />
+        <ScrollBar x:Name="HorizontalBar" Grid.Row="3" Grid.Column="2" Orientation="Horizontal" ValueChanged="OnScrolled" />
 
-        <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="4" Orientation="Horizontal">
+        <StackPanel Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="4" Orientation="Horizontal">
             <Rectangle Style="{StaticResource LegendMarker}" Fill="{x:Static view:DsmPalette.Consumer}" />
             <TextBlock Style="{StaticResource LegendText}" Text="{x:Static resources:Strings.Consumer}" />
             <Rectangle Style="{StaticResource LegendMarker}" Fill="{x:Static view:DsmPalette.Provider}" />

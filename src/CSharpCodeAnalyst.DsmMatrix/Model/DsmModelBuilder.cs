@@ -8,12 +8,12 @@ public sealed class DsmModelBuilder
 {
     private readonly Dictionary<DsmElement, Dictionary<DsmElement, int>> _weights = [];
 
-    public DsmElement Root { get; } = new(string.Empty, string.Empty, null, null);
+    public DsmElement Root { get; } = new(string.Empty, string.Empty, null, null, false);
 
     /// <param name="parent">Null adds the element directly below the root.</param>
-    public DsmElement AddElement(string name, string typeName, DsmElement? parent = null, string? codeElementId = null)
+    public DsmElement AddElement(string name, string typeName, DsmElement? parent = null, string? codeElementId = null, bool isGenerated = false)
     {
-        return new DsmElement(name, typeName, parent ?? Root, codeElementId);
+        return new DsmElement(name, typeName, parent ?? Root, codeElementId, isGenerated);
     }
 
     /// <summary>

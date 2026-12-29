@@ -162,7 +162,7 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Filter by path parts....
+        ///   Looks up a localized string similar to Filter by full path, e.g. History.Brush....
         /// </summary>
         public static string AdvancedSearch_Placeholder {
             get {
@@ -2949,6 +2949,31 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Find by name only... (Ctrl+F).
+        /// </summary>
+        public static string GraphSearch_Placeholder {
+            get {
+                return ResourceManager.GetString("GraphSearch_Placeholder", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Search in the names of the elements in the graph.
+        ///
+        ///Logical operations: space = AND, &apos;|&apos; = OR
+        ///Exclude a term = prefix it with &apos;-&apos; (checks the element&apos;s own name, not its path)
+        ///Search for type = type:xxx
+        ///Search for internal code elements = source:intern
+        ///Search for external code elements = source:extern
+        ///Search with resharper style = Use at least one uppercase character in a search term..
+        /// </summary>
+        public static string GraphSearch_Tooltip {
+            get {
+                return ResourceManager.GetString("GraphSearch_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Help.
         /// </summary>
         public static string Help_Header {
@@ -5689,7 +5714,7 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Filter by element name....
+        ///   Looks up a localized string similar to Filter by name only....
         /// </summary>
         public static string TreeSearch_Placeholder {
             get {

@@ -3,6 +3,7 @@
 # Unreleased
 
 ## DSM
+- **Search:** Ctrl+F finds elements in the matrix. Matches are marked in both headers, collapsed elements show how many matches they contain, and Enter goes from match to match.
 - **New implementation of the matrix:** The DSM tab no longer uses a modified copy of the DsmSuite viewer. Colours, sorting and controls stay the same. Large matrices open and expand faster.
 - **Scroll bars keep their size:** They used to shrink together with the matrix when zooming out.
 - **Always a complete first row and column:** Scrolling now moves by whole rows and columns, so nothing is cut off at the top or on the left.
@@ -13,6 +14,10 @@
 - **Focus on this cell:** New name for *Show relation matrix* in the context menu of a cell. It still narrows the matrix to the consumer and the provider of that cell.
 
 > Files in the native DsmSuite format `.dsm` can no longer be opened. `.dsi` files can still be opened and exported.
+
+## Code Explorer
+- **Search box always visible:** It no longer has to be opened with the magnifier. Ctrl+F goes to the search box, Esc clears it, and the number of matches is shown.
+- **Search by name:** The search compares the name of an element and no longer its full path, like the tree and the DSM. Searching for a namespace no longer marks everything inside it. Use the Advanced Search to search by path.
 
 ## Fixes
 - **Crash with very large projects:** The DSM, the cycle search and the system metrics could end the application when several thousand elements depend on each other in a row.

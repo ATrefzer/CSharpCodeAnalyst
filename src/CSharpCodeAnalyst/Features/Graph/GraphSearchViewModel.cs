@@ -3,6 +3,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using CSharpCodeAnalyst.AnalyzerSdk.Wpf;
 using CSharpCodeAnalyst.CodeGraph.Search;
+using CSharpCodeAnalyst.Resources;
 
 namespace CSharpCodeAnalyst.Features.Graph;
 
@@ -13,15 +14,12 @@ public sealed class GraphSearchViewModel : INotifyPropertyChanged
 
 
 
-    private bool _isSearchVisible;
-
     private string _searchText;
 
     public GraphSearchViewModel(GraphViewState state)
     {
         _state = state;
         _searchText = string.Empty;
-        _isSearchVisible = false;
         ClearSearchCommand = new WpfCommand(ClearSearch);
 
         // Re-run the search when the graph changes (render-agnostic; shared by both views).
@@ -59,24 +57,19 @@ public sealed class GraphSearchViewModel : INotifyPropertyChanged
 
     public ICommand ClearSearchCommand { get; }
 
-    public bool IsSearchVisible
+    /// <summary>The number of matches, or empty while nothing is searched.</summary>
+    public string SearchResultText
     {
-        get => _isSearchVisible;
-        set
+        get;
+        private set
         {
-            if (_isSearchVisible != value)
+            if (field != value)
             {
-                _isSearchVisible = value;
-                OnPropertyChanged(nameof(IsSearchVisible));
-
-                // Clear search when hiding
-                if (!value)
-                {
-                    ClearSearch();
-                }
+                field = value;
+                OnPropertyChanged(nameof(SearchResultText));
             }
         }
-    }
+    } = string.Empty;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -89,14 +82,10 @@ public sealed class GraphSearchViewModel : INotifyPropertyChanged
         }
     }
 
-    public void ToggleSearchVisibility()
-    {
-        IsSearchVisible = !IsSearchVisible;
-    }
-
     public void ClearSearch()
     {
         SearchText = string.Empty;
+        SearchResultText = string.Empty;
         _state.ClearSearchHighlights();
     }
 
@@ -104,11 +93,14 @@ public sealed class GraphSearchViewModel : INotifyPropertyChanged
     {
         if (string.IsNullOrWhiteSpace(SearchText))
         {
+            SearchResultText = string.Empty;
             _state.ClearSearchHighlights();
             return;
         }
 
-        var root = SearchExpressionFactory.CreateSearchExpression(SearchText);
+        // Like all views that show the hierarchy. With the path everything inside a matching container would match
+        // as well. The advanced search is for paths.
+        var root = SearchExpressionFactory.CreateSearchExpression(SearchText, SearchExpressionFactory.TextSearchField.Name);
         var matchingNodeIds = new List<string>();
 
         var nodes = _state.CodeGraph.Nodes;
@@ -121,6 +113,12 @@ public sealed class GraphSearchViewModel : INotifyPropertyChanged
         }
 
         _state.SetSearchHighlights(matchingNodeIds);
+        SearchResultText = matchingNodeIds.Count switch
+        {
+            0 => Strings.TreeSearch_NoMatches,
+            1 => Strings.TreeSearch_OneMatch,
+            _ => string.Format(Strings.TreeSearch_MatchesCount, matchingNodeIds.Count)
+        };
     }
 
     private void OnPropertyChanged(string propertyName)
