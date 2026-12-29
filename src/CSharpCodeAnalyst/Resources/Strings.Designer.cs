@@ -2949,6 +2949,15 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Find by path parts... (Ctrl+F).
+        /// </summary>
+        public static string GraphSearch_Placeholder {
+            get {
+                return ResourceManager.GetString("GraphSearch_Placeholder", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Help.
         /// </summary>
         public static string Help_Header {

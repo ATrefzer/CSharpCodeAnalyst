@@ -778,8 +778,7 @@
                     <DockPanel>
                         <!-- Single compact tool bar docked above the web canvas (a floating WPF
                              overlay over the WebView2 is impossible due to airspace). The search
-                             box appears to the right of the magnifier toggle and fills the rest of
-                             the row; it is collapsed (no space) while search is off. -->
+                             box fills the rest of the row. -->
 
                         <Border DockPanel.Dock="Top" BorderThickness="0">
                             <DockPanel Margin="4 4 4 0"
@@ -789,31 +788,59 @@
                                 <graph:GraphToolbarControl DockPanel.Dock="Left"
                                                            DataContext="{Binding GraphViewModel}" />
 
-                                <ToggleButton DockPanel.Dock="Left"
-                                              Style="{StaticResource ToolbarToggleButtonStyle}"
-                                              ToolTip="Toggle Search"
-                                              IsChecked="{Binding GraphSearchViewModel.IsSearchVisible, Mode=TwoWay}">
-                                    <Image Source="/Resources/search_32.png" Width="20" Height="20" />
-                                </ToggleButton>
-
-                                <!-- Search input: fills the remaining row width, collapsed when off. -->
+                                <!-- Fills the remaining width. Looks and works like the search box of the DSM. -->
                                 <DockPanel DataContext="{Binding GraphSearchViewModel}"
-                                           Visibility="{Binding IsSearchVisible, Converter={StaticResource BooleanToVisibilityConverter}}"
                                            Margin="6 0 0 0" VerticalAlignment="Center">
                                     <Button DockPanel.Dock="Right"
                                             Style="{StaticResource ToolbarButtonStyle}"
                                             Command="{Binding ClearSearchCommand}"
+                                            Focusable="False"
                                             ToolTip="{x:Static resources:Strings.ClearSearch_Tooltip}">
                                         <Image Source="/Resources/clear_32.png" Width="16" Height="16" />
                                     </Button>
-                                    <TextBox x:Name="WebSearchBox"
-                                             Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
-                                             Background="LightYellow"
-                                             BorderThickness="1" BorderBrush="LightGray"
-                                             Height="24" VerticalContentAlignment="Center"
-                                             ToolTip="{x:Static resources:Strings.SearchPattern_Tooltip}"
-                                             IsVisibleChanged="WebSearchBox_IsVisibleChanged"
-                                             PreviewKeyDown="WebSearchBox_PreviewKeyDown" />
+                                    <TextBlock DockPanel.Dock="Right"
+                                               Text="{Binding SearchResultText}"
+                                               MinWidth="70" Margin="8 0" VerticalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <Trigger Property="Text" Value="">
+                                                        <Setter Property="Visibility" Value="Collapsed" />
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <Grid>
+                                        <TextBox x:Name="WebSearchBox"
+                                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"
+                                                 Background="LightYellow"
+                                                 BorderThickness="1" BorderBrush="LightGray"
+                                                 Height="24" Padding="0 0 20 0" VerticalContentAlignment="Center">
+                                            <TextBox.InputBindings>
+                                                <KeyBinding Key="Escape" Command="{Binding ClearSearchCommand}" />
+                                            </TextBox.InputBindings>
+                                        </TextBox>
+                                        <TextBlock Text="{x:Static resources:Strings.GraphSearch_Placeholder}"
+                                                   Foreground="#8A8A70"
+                                                   IsHitTestVisible="False"
+                                                   VerticalAlignment="Center"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   Margin="6 0 22 0">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Text, ElementName=WebSearchBox}" Value="">
+                                                            <Setter Property="Visibility" Value="Visible" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                        <Image Style="{StaticResource InfoStyle}"
+                                               ToolTip="{x:Static resources:Strings.SearchPattern_Tooltip}" />
+                                    </Grid>
                                 </DockPanel>
 
                             </DockPanel>

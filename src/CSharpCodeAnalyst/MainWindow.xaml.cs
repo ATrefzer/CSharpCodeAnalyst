@@ -348,37 +348,24 @@ public partial class MainWindow
 
     private void Find_CanExecute(object sender, CanExecuteRoutedEventArgs e)
     {
-        e.CanExecute = DataContext is MainViewModel { IsDsmTabSelected: true };
+        e.CanExecute = DataContext is MainViewModel { IsDsmTabSelected: true } or MainViewModel { IsCodeExplorerTabSelected: true };
     }
 
     private void Find_Executed(object sender, ExecutedRoutedEventArgs e)
     {
-        if (DataContext is MainViewModel mainVm)
+        if (DataContext is not MainViewModel mainVm)
+        {
+            return;
+        }
+
+        if (mainVm.IsCodeExplorerTabSelected)
+        {
+            WebSearchBox.Focus();
+            WebSearchBox.SelectAll();
+        }
+        else
         {
             mainVm.ActiveDsmTab?.Matrix.RequestSearch();
-        }
-    }
-
-    private void WebSearchBox_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
-    {
-        // Focus the box (and select its text) when the search row slides open.
-        if (sender is TextBox { IsVisible: true } box)
-        {
-            box.Dispatcher.BeginInvoke(() =>
-            {
-                box.Focus();
-                box.SelectAll();
-            });
-        }
-    }
-
-    private void WebSearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
-    {
-        // Esc closes the search row (the view model clears the search on hide).
-        if (e.Key == Key.Escape && sender is FrameworkElement { DataContext: GraphSearchViewModel vm })
-        {
-            vm.IsSearchVisible = false;
-            e.Handled = true;
         }
     }
 }

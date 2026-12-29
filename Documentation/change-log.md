@@ -15,6 +15,9 @@
 
 > Files in the native DsmSuite format `.dsm` can no longer be opened. `.dsi` files can still be opened and exported.
 
+## Code Explorer
+- **Search box always visible:** It no longer has to be opened with the magnifier. Ctrl+F goes to the search box, Esc clears it, and the number of matches is shown.
+
 ## Fixes
 - **Crash with very large projects:** The DSM, the cycle search and the system metrics could end the application when several thousand elements depend on each other in a row.
 - **DSI files:** Constructors no longer appear below an element without a name.
