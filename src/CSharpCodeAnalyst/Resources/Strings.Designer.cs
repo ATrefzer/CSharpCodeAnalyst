@@ -162,7 +162,7 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Filter by path parts....
+        ///   Looks up a localized string similar to Filter by full path, e.g. History.Brush....
         /// </summary>
         public static string AdvancedSearch_Placeholder {
             get {
@@ -2949,7 +2949,7 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Find by path parts... (Ctrl+F).
+        ///   Looks up a localized string similar to Find by full path, e.g. History.Brush... (Ctrl+F).
         /// </summary>
         public static string GraphSearch_Placeholder {
             get {
@@ -5698,7 +5698,7 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Filter by element name....
+        ///   Looks up a localized string similar to Filter by name only....
         /// </summary>
         public static string TreeSearch_Placeholder {
             get {

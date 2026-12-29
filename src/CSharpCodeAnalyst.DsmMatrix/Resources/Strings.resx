@@ -84,6 +84,6 @@ Search with resharper style = Use at least one uppercase character in a search t
     <value>Clear search</value>
   </data>
   <data name="Search_Placeholder" xml:space="preserve">
-    <value>Find by element name... (Ctrl+F)</value>
+    <value>Find by name only... (Ctrl+F)</value>
   </data>
 </root>

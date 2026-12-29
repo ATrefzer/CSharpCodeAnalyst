@@ -178,7 +178,7 @@ namespace CSharpCodeAnalyst.DsmMatrix.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Find by element name... (Ctrl+F).
+        ///   Looks up a localized string similar to Find by name only... (Ctrl+F).
         /// </summary>
         public static string Search_Placeholder {
             get {

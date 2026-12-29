@@ -1367,10 +1367,10 @@ Do you want to overwrite it?</value>
     <value>Importing ...</value>
   </data>
   <data name="TreeSearch_Placeholder" xml:space="preserve">
-    <value>Filter by element name...</value>
+    <value>Filter by name only...</value>
   </data>
   <data name="AdvancedSearch_Placeholder" xml:space="preserve">
-    <value>Filter by path parts...</value>
+    <value>Filter by full path, e.g. History.Brush...</value>
   </data>
   <data name="TreeSearch_Searching" xml:space="preserve">
     <value>Searching ...</value>
@@ -2087,6 +2087,6 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
     <value>All (_deep)</value>
   </data>
   <data name="GraphSearch_Placeholder" xml:space="preserve">
-    <value>Find by path parts... (Ctrl+F)</value>
+    <value>Find by full path, e.g. History.Brush... (Ctrl+F)</value>
   </data>
 </root>
