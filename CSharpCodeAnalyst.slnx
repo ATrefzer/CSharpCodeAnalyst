@@ -11,6 +11,7 @@
   </Folder>
   <Folder Name="/Features/">
     <Project Path="src/CSharpCodeAnalyst.Analyzers/CSharpCodeAnalyst.Analyzers.csproj" />
+    <Project Path="src/CSharpCodeAnalyst.DsmMatrix/CSharpCodeAnalyst.DsmMatrix.csproj" />
     <Project Path="src/CSharpCodeAnalyst.History/CSharpCodeAnalyst.History.csproj" />
     <Project Path="src/CSharpCodeAnalyst.Mcp/CSharpCodeAnalyst.Mcp.csproj" />
     <Project Path="src/CSharpCodeAnalyst.TreeMap/CSharpCodeAnalyst.TreeMap.csproj" />

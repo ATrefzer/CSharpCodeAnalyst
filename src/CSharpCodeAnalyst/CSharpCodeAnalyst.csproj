@@ -159,6 +159,7 @@
         <ProjectReference Include="..\CSharpCodeAnalyst.ArchitecturalRules\CSharpCodeAnalyst.ArchitecturalRules.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.CodeGraph\CSharpCodeAnalyst.CodeGraph.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.CodeParser\CSharpCodeAnalyst.CodeParser.csproj" />
+        <ProjectReference Include="..\CSharpCodeAnalyst.DsmMatrix\CSharpCodeAnalyst.DsmMatrix.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.History\CSharpCodeAnalyst.History.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.Mcp\CSharpCodeAnalyst.Mcp.csproj" />
         <ProjectReference Include="..\CSharpCodeAnalyst.TreeMap\CSharpCodeAnalyst.TreeMap.csproj" />

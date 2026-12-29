@@ -1265,7 +1265,7 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Open DSM/DSI.
+        ///   Looks up a localized string similar to Open DSI.
         /// </summary>
         public static string Dsm_OpenFile_Label {
             get {
@@ -1274,7 +1274,7 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Open a DSM (.dsm) or DSI (.dsi) file into this tab.
+        ///   Looks up a localized string similar to Open a DSI (.dsi) file into this tab.
         /// </summary>
         public static string Dsm_OpenFile_Tooltip {
             get {

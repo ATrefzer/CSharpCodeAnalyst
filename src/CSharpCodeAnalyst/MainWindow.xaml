@@ -9,7 +9,7 @@
                      xmlns:resources="clr-namespace:CSharpCodeAnalyst.Resources"
                      xmlns:dynamicDataGrid1="clr-namespace:CSharpCodeAnalyst.Shared.DynamicDataGrid"
                      xmlns:architecturalRules="clr-namespace:CSharpCodeAnalyst.Features.ArchitecturalRules"
-                     xmlns:dsmMatrix="clr-namespace:CSharpCodeAnalyst.Features.DsmMatrix"
+                     xmlns:dsmMatrix="clr-namespace:CSharpCodeAnalyst.DsmMatrix.View;assembly=CSharpCodeAnalyst.DsmMatrix"
                      xmlns:tree="clr-namespace:CSharpCodeAnalyst.Features.Tree"
                      xmlns:advancedSearch="clr-namespace:CSharpCodeAnalyst.Features.AdvancedSearch"
                      xmlns:info="clr-namespace:CSharpCodeAnalyst.Features.Info"
@@ -57,10 +57,8 @@
                                      UserCommands="{Binding Commands}"/>
             </DataTemplate>
 
-            <!-- DsmMatrixView takes the whole DsmTabViewModel as its DataContext: it needs the tab's
-                 OpenFileCommand for its toolbar and rebinds the hosted MatrixView onto Matrix itself. -->
             <DataTemplate x:Key="DynamicDsmTabContentTemplate">
-                <dsmMatrix:DsmMatrixView />
+                <dsmMatrix:DsmMatrixView DataContext="{Binding Matrix}" />
             </DataTemplate>
 
             <DataTemplate x:Key="DynamicArchitecturalRulesTabContentTemplate">
@@ -688,7 +686,7 @@
                              LargeImageSource="/Resources/home_32.png">
                     <RibbonButton Label="{x:Static resources:Strings.Dsm_FullMatrix_Label}"
                                   LargeImageSource="/Resources/home_32.png"
-                                  Command="{Binding ActiveDsmTab.Matrix.HomeCommand}" KeyTip="FM">
+                                  Command="{Binding ActiveDsmTab.Matrix.ShowFullMatrixCommand}" KeyTip="FM">
                         <RibbonButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.Dsm_FullMatrix_Tooltip}" />
                         </RibbonButton.ToolTip>
@@ -696,7 +694,7 @@
 
                     <RibbonToggleButton Label="{x:Static resources:Strings.Dsm_CompactHeaders_Label}"
                                         LargeImageSource="/Resources/collapse-all_32.png"
-                                        IsChecked="{Binding ActiveDsmTab.Matrix.ActiveMatrix.ColumnNamesVisible, Mode=TwoWay, Converter={StaticResource InvertBooleanConverter}, FallbackValue=False}"
+                                        IsChecked="{Binding ActiveDsmTab.Matrix.ColumnNamesVisible, Mode=TwoWay, Converter={StaticResource InvertBooleanConverter}, FallbackValue=False}"
                                         KeyTip="CH">
                         <RibbonToggleButton.ToolTip>
                             <ToolTip Content="{x:Static resources:Strings.Dsm_CompactHeaders_Tooltip}" />
