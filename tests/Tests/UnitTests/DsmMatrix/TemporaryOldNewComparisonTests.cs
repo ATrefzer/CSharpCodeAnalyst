@@ -121,7 +121,7 @@ public class TemporaryOldNewComparisonTests
                 old.ActiveMatrix.SelectCell(row, column);
                 vm.Select(vm.Layout.Rows[row].Element, vm.Layout.Rows[column].Element);
                 old.ActiveMatrix.ShowCellDetailMatrixCommand.Execute(null);
-                vm.ShowRelationMatrixCommand.Execute(null);
+                vm.FocusOnCellCommand.Execute(null);
                 Check($"step {step} detail {row},{column}");
             }
             else

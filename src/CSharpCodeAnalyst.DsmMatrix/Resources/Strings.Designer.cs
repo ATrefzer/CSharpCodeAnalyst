@@ -88,6 +88,15 @@ namespace CSharpCodeAnalyst.DsmMatrix.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Focus on this cell.
+        /// </summary>
+        public static string FocusOnCell {
+            get {
+                return ResourceManager.GetString("FocusOnCell", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Name.
         /// </summary>
         public static string Name {
@@ -111,15 +120,6 @@ namespace CSharpCodeAnalyst.DsmMatrix.Resources {
         public static string Root {
             get {
                 return ResourceManager.GetString("Root", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Show relation matrix.
-        /// </summary>
-        public static string ShowRelationMatrix {
-            get {
-                return ResourceManager.GetString("ShowRelationMatrix", resourceCulture);
             }
         }
         

@@ -93,13 +93,13 @@ public class DsmMatrixViewModelTests
     }
 
     [Test]
-    public void ShowRelationMatrix_ReducesToTheCellAndBack()
+    public void FocusOnCell_ReducesToTheCellAndBack()
     {
-        Assert.That(_viewModel.ShowRelationMatrixCommand.CanExecute(null), Is.False);
+        Assert.That(_viewModel.FocusOnCellCommand.CanExecute(null), Is.False);
 
         _viewModel.ZoomBy(-1);
         _viewModel.Select(_lib, _app);
-        _viewModel.ShowRelationMatrixCommand.Execute(null);
+        _viewModel.FocusOnCellCommand.Execute(null);
 
         Assert.Multiple(() =>
         {

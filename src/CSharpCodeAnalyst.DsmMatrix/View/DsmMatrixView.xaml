@@ -110,8 +110,8 @@
             <view:DsmCellsSurface x:Name="Cells">
                 <view:DsmCellsSurface.ContextMenu>
                     <ContextMenu>
-                        <MenuItem Header="{x:Static resources:Strings.ShowRelationMatrix}"
-                                  Command="{Binding ShowRelationMatrixCommand}" />
+                        <MenuItem Header="{x:Static resources:Strings.FocusOnCell}"
+                                  Command="{Binding FocusOnCellCommand}" />
                     </ContextMenu>
                 </view:DsmCellsSurface.ContextMenu>
             </view:DsmCellsSurface>

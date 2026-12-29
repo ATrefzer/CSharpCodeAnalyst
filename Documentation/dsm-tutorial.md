@@ -59,7 +59,7 @@ In the Code Graph Explorer, answering the same question takes two steps: add bot
 
 Both views tell the same story. The numbers differ, because the graph counts individual relationships while a DSM cell counts type-to-type dependencies. The matrix is faster for *"what touches what across the system?"*; the graph is better for *"how does A reach B through C?"*.
 
-**Tip:** to inspect the coupling between just two modules without reading the whole tree, **right-click the cell** where they meet and choose **Show relation matrix**. The view narrows to those two subtrees. **Full matrix** on the **DSM Tools → DSM** ribbon tab brings you back.
+**Tip:** to inspect the coupling between just two modules without reading the whole tree, **right-click the cell** where they meet and choose **Focus on this cell**. The view narrows to those two subtrees. **Full matrix** on the **DSM Tools → DSM** ribbon tab brings you back.
 
 ---
 
@@ -315,7 +315,7 @@ The analyzers talk only to the SDK contract and the graph model, not to the host
 <details>
 <summary>Answer</summary>
 
-`Common.Util` is de facto a `DsmSuite`-internal library. Only a single type dependency ties the `CSharpCodeAnalyst` side to it, so for this library there is just one spot to touch (right-click the cell, then **Show relation matrix**).
+`Common.Util` is de facto a `DsmSuite`-internal library. Only a single type dependency ties the `CSharpCodeAnalyst` side to it, so for this library there is just one spot to touch (right-click the cell, then **Focus on this cell**).
 
 </details>
 
@@ -411,9 +411,9 @@ It needs a **row** selection. Clicking a column header draws the crosshair but c
 * **Click a row header** to select it and light up the indicator bars.
 * **Click the arrow on a row header** to expand or collapse; hold **Shift** to do it recursively.
 * **Hover a cell** for consumer, provider, and weight; **hover a header** for the element's full name and type.
-* **Right-click a cell → Show relation matrix** narrows the view to that cell's consumer and provider subtrees.
+* **Right-click a cell → Focus on this cell** narrows the view to that cell's consumer and provider subtrees.
 * **DSM Tools → DSM** ribbon tab:
-  * **Full matrix** restores the full matrix (undoes *Show relation matrix*) and resets the zoom to 100%.
+  * **Full matrix** restores the full matrix (undoes *Focus on this cell*) and resets the zoom to 100%.
   * **Compact headers** switches column headers between name plus number and number alone.
   * **Open DSM/DSI** and **Export DSI** load or export DsmSuite files.
 

@@ -27,6 +27,9 @@
   <data name="DsiInvalid_Message" xml:space="preserve">
     <value>The file is not a valid DSI file.</value>
   </data>
+  <data name="FocusOnCell" xml:space="preserve">
+    <value>Focus on this cell</value>
+  </data>
   <data name="Name" xml:space="preserve">
     <value>Name</value>
   </data>
@@ -35,9 +38,6 @@
   </data>
   <data name="Root" xml:space="preserve">
     <value>Root</value>
-  </data>
-  <data name="ShowRelationMatrix" xml:space="preserve">
-    <value>Show relation matrix</value>
   </data>
   <data name="ToolTip_ElementTitle" xml:space="preserve">
     <value>Element {0}</value>

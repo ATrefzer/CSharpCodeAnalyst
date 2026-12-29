@@ -37,9 +37,9 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
 
     private readonly HashSet<DsmElement> _expanded = [];
     private readonly DsmModel _model;
-    private readonly RelayCommand _showRelationMatrixCommand;
+    private readonly RelayCommand _focusOnCellCommand;
 
-    /// <summary>The elements of the relation matrix, or null while the full matrix is shown.</summary>
+    /// <summary>The elements of the cell in focus, or null while the full matrix is shown.</summary>
     private HashSet<DsmElement>? _included;
 
     public DsmMatrixViewModel(DsmModel model)
@@ -49,7 +49,7 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
         Layout = DsmLayout.Create(model, _expanded);
 
         ShowFullMatrixCommand = new RelayCommand(ShowFullMatrix);
-        _showRelationMatrixCommand = new RelayCommand(ShowRelationMatrix, () => SelectedRow is not null && SelectedColumn is not null);
+        _focusOnCellCommand = new RelayCommand(FocusOnCell, () => SelectedRow is not null && SelectedColumn is not null);
     }
 
     public DsmLayout Layout { get; private set; }
@@ -84,13 +84,13 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
 
     public int? HoveredColumn { get; private set; }
 
-    /// <summary>Leaves the relation matrix and resets the zoom.</summary>
+    /// <summary>Shows all elements again and resets the zoom.</summary>
     public ICommand ShowFullMatrixCommand { get; }
 
     /// <summary>Reduces the matrix to the two elements of the selected cell and everything inside them.</summary>
-    public ICommand ShowRelationMatrixCommand
+    public ICommand FocusOnCellCommand
     {
-        get => _showRelationMatrixCommand;
+        get => _focusOnCellCommand;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -117,7 +117,7 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SelectedRow));
         OnPropertyChanged(nameof(SelectedColumn));
         OnPropertyChanged(nameof(SelectionText));
-        _showRelationMatrixCommand.RaiseCanExecuteChanged();
+        _focusOnCellCommand.RaiseCanExecuteChanged();
     }
 
     public void Hover(int? row, int? column)
@@ -210,7 +210,7 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
         Zoom = 1.0;
     }
 
-    private void ShowRelationMatrix()
+    private void FocusOnCell()
     {
         if (SelectedRow is null || SelectedColumn is null)
         {
@@ -222,7 +222,7 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
         Include(SelectedColumn);
         UpdateLayout();
 
-        // The relation matrix is small. Opened from a zoomed out overview it would be tiny.
+        // What is left is small. Opened from a zoomed out overview it would be tiny.
         Zoom = 1.0;
     }
 
