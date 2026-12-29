@@ -75,9 +75,9 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
 
     public string SelectionText
     {
-        get => SelectedRow is null && SelectedColumn is null
-            ? string.Empty
-            : $"{GetDisplayName(SelectedColumn)} - {GetDisplayName(SelectedRow)}";
+        get => SelectedRow is null || SelectedColumn is null
+            ? GetDisplayName(SelectedRow ?? SelectedColumn)
+            : $"{GetDisplayName(SelectedColumn)} → {GetDisplayName(SelectedRow)}";
     }
 
     public int? HoveredRow { get; private set; }
@@ -145,10 +145,10 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
         UpdateLayout();
     }
 
-    /// <param name="direction">Positive zooms in, negative zooms out.</param>
-    public void ZoomBy(int direction)
+    /// <param name="steps">Positive zooms in, negative zooms out. Touchpads send fractions of a step.</param>
+    public void ZoomBy(double steps)
     {
-        Zoom *= Math.Pow(ZoomStep, Math.Sign(direction));
+        Zoom *= Math.Pow(ZoomStep, steps);
     }
 
     /// <summary>How <paramref name="element" /> relates to the selected row.</summary>

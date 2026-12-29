@@ -209,7 +209,8 @@ What is easy to break:
 - **The surfaces draw only the visible section, and scale while drawing.** A layout transform instead would shrink the scroll bars with the matrix.
 - **Hovering must not redraw the cells.** The crosshair is a separate layer whose bands are only moved. Drawing it into the cells makes large matrices stutter.
 - **The scroll offsets of the surfaces are whole cells** (`DsmGeometry.SnapToCell`), set in `DsmMatrixView.OnScrolled`. Do not bind them to the scroll bars directly, or the first row is cut off again.
-- **A surface needs a `ToolTip` before the mouse enters it**, and `UpdateHover` after everything that moves the content below a mouse that stands still. WPF raises no mouse move in that case.
+- **A surface needs a `ToolTip` before the mouse enters it**, and `UpdateHover` after everything that moves the content below a mouse that stands still. WPF raises no mouse move in that case. It also positions a tooltip only when it opens, so `DsmSurface` owns its `ToolTip` and moves it from item to item.
+- **The headers grow with the zoom and are limited to half of the view** (`DsmMatrixView.UpdateHeaderSizes`). Without the limit there is no room left for the cells.
 
 The matrix is modelled on [DsmSuite](https://github.com/ernstaii/dsmsuite.sourcecode), of which this repository contained a modified copy before. Do not copy code from there again: it is under the GPL as well, but would bring back the duty to record every change.
 

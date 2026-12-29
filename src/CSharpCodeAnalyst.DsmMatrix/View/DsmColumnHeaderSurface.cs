@@ -10,10 +10,8 @@ namespace CSharpCodeAnalyst.DsmMatrix.View;
 ///     The column headers. Number and name are set like a numbered list, read from top to bottom: the numbers
 ///     right aligned, all names starting at the same height.
 /// </summary>
-internal sealed class DsmColumnHeaderSurface() : DsmSurface(FontSize)
+internal sealed class DsmColumnHeaderSurface() : DsmSurface(HeaderFontSize)
 {
-    private const double FontSize = 14;
-
     /// <summary>Height with names. Fits the usual assembly names, longer ones are shortened at the end.</summary>
     private const double FullHeight = 240;
 
@@ -54,14 +52,18 @@ internal sealed class DsmColumnHeaderSurface() : DsmSurface(FontSize)
             return new Size(0, 0);
         }
 
-        return new Size(0, (GetHeaderHeight(ViewModel) + BottomMargin) * ViewModel.Zoom);
+        // The view limits the height, a high zoom would leave no room for the cells.
+        return new Size(0, Math.Min((GetHeaderHeight(ViewModel) + BottomMargin) * ViewModel.Zoom, availableSize.Height));
     }
 
     protected override void Render(DrawingContext dc, DsmMatrixViewModel viewModel)
     {
         var rows = viewModel.Layout.Rows;
         var (first, end) = DsmGeometry.VisibleRange(HorizontalOffset, VisibleWidth, rows.Count);
-        var height = GetHeaderHeight(viewModel);
+
+        // Less than the full height when the view limits it.
+        var height = Math.Max(0, Math.Min(GetHeaderHeight(viewModel), Math.Round(VisibleHeight - BottomMargin, 3)));
+        var showText = IsHeaderTextReadable(viewModel);
         var orderWidth = GetOrderWidth(viewModel.Layout);
         var nameTop = TextMargin + orderWidth + OrderNameGap;
 
@@ -71,14 +73,20 @@ internal sealed class DsmColumnHeaderSurface() : DsmSurface(FontSize)
             var rect = new Rect(DsmGeometry.CellStart(column), 0, DsmGeometry.CellSize, height);
             var center = rect.X + rect.Width / 2;
 
-            dc.DrawRectangle(DsmPalette.GetDepthBrush(element.Level, viewModel.SelectedColumn == element), null, rect);
+            var isSelected = viewModel.SelectedColumn == element;
+            dc.DrawRectangle(DsmPalette.GetDepthBrush(element.Level, isSelected), null, rect);
+            if (!showText)
+            {
+                continue;
+            }
 
-            var order = Texts.Get(element.Order.ToString(CultureInfo.InvariantCulture));
+            var textBrush = DsmPalette.GetDepthTextBrush(element.Level, isSelected);
+            var order = Texts.Get(element.Order.ToString(CultureInfo.InvariantCulture), textBrush);
             order.DrawRotated(dc, center, TextMargin + orderWidth - order.Width);
 
             if (viewModel.ColumnNamesVisible)
             {
-                Texts.Get(DsmMatrixViewModel.GetDisplayName(element), height - nameTop - DsmGeometry.Gap)
+                Texts.Get(DsmMatrixViewModel.GetDisplayName(element), height - nameTop - DsmGeometry.Gap, textBrush)
                     ?.DrawRotated(dc, center, nameTop);
             }
         }

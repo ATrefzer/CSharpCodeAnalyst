@@ -93,6 +93,21 @@ public class DsmMatrixViewModelTests
     }
 
     [Test]
+    public void SelectionText_NamesOnlyWhatIsSelected()
+    {
+        Assert.That(_viewModel.SelectionText, Is.Empty);
+
+        _viewModel.Select(_lib, null);
+        Assert.That(_viewModel.SelectionText, Is.EqualTo("Lib"));
+
+        _viewModel.Select(null, _app);
+        Assert.That(_viewModel.SelectionText, Is.EqualTo("App"));
+
+        _viewModel.Select(_lib, _app);
+        Assert.That(_viewModel.SelectionText, Is.EqualTo("App → Lib"), "consumer first, like in the tooltip");
+    }
+
+    [Test]
     public void FocusOnCell_ReducesToTheCellAndBack()
     {
         Assert.That(_viewModel.FocusOnCellCommand.CanExecute(null), Is.False);

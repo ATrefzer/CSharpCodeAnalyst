@@ -42,22 +42,22 @@ internal sealed class DsmTextCache(double fontSize, double pixelsPerDip)
     private const int MaxEntries = 50_000;
 
     private static readonly Typeface Typeface = new("Segoe UI");
-    private readonly Dictionary<(string Text, double MaxWidth), DsmText> _texts = [];
+    private readonly Dictionary<(string Text, double MaxWidth, Brush Brush), DsmText> _texts = [];
 
-    public DsmText Get(string text)
+    public DsmText Get(string text, Brush? brush = null)
     {
-        return GetOrCreate(text, double.PositiveInfinity);
+        return GetOrCreate((text, double.PositiveInfinity, brush ?? DsmPalette.Text));
     }
 
     /// <summary>Shortens the text with an ellipsis if necessary. Null if there is no room for any text.</summary>
-    public DsmText? Get(string text, double maxWidth)
+    public DsmText? Get(string text, double maxWidth, Brush? brush = null)
     {
-        return maxWidth < MinWidth ? null : GetOrCreate(text, maxWidth);
+        return maxWidth < MinWidth ? null : GetOrCreate((text, maxWidth, brush ?? DsmPalette.Text));
     }
 
-    private DsmText GetOrCreate(string text, double maxWidth)
+    private DsmText GetOrCreate((string Text, double MaxWidth, Brush Brush) key)
     {
-        if (_texts.TryGetValue((text, maxWidth), out var cached))
+        if (_texts.TryGetValue(key, out var cached))
         {
             return cached;
         }
@@ -67,13 +67,13 @@ internal sealed class DsmTextCache(double fontSize, double pixelsPerDip)
             _texts.Clear();
         }
 
-        return _texts[(text, maxWidth)] = Create(text, maxWidth);
+        return _texts[key] = Create(key.Text, key.MaxWidth, key.Brush);
     }
 
-    private DsmText Create(string text, double maxWidth)
+    private DsmText Create(string text, double maxWidth, Brush brush)
     {
         var formatted = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Typeface,
-            fontSize, DsmPalette.Text, pixelsPerDip);
+            fontSize, brush, pixelsPerDip);
 
         if (!double.IsPositiveInfinity(maxWidth))
         {

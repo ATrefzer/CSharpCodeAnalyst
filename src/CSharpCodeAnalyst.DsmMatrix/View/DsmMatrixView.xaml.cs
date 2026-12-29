@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using CSharpCodeAnalyst.DsmMatrix.Layout;
+using CSharpCodeAnalyst.DsmMatrix.Model;
 
 namespace CSharpCodeAnalyst.DsmMatrix.View;
 
@@ -16,6 +17,12 @@ public partial class DsmMatrixView
     private const double DefaultRowHeaderWidth = 400;
 
     /// <summary>
+    ///     How much of the view a header may take at most. The headers grow with the zoom, and without a limit
+    ///     they would leave no room for the cells.
+    /// </summary>
+    private const double MaxHeaderShare = 0.5;
+
+    /// <summary>
     ///     How much of the visible area one notch of the wheel scrolls. A fixed number of rows would hardly move
     ///     a matrix that is zoomed out.
     /// </summary>
@@ -26,10 +33,19 @@ public partial class DsmMatrixView
 
     private DsmMatrixViewModel? _viewModel;
 
+    /// <summary>
+    ///     The part of a cell that was scrolled but not shown yet. Touchpads send many events that are much
+    ///     smaller than the notch of a mouse wheel.
+    /// </summary>
+    private double _wheelRemainder;
+
+    private ScrollBar? _wheelBar;
+
     public DsmMatrixView()
     {
         InitializeComponent();
         DataContextChanged += OnDataContextChanged;
+        SizeChanged += OnSizeChanged;
     }
 
     /// <summary>
@@ -44,28 +60,58 @@ public partial class DsmMatrixView
             return;
         }
 
-        var direction = Math.Sign(e.Delta);
+        // Not always exactly one: Windows combines fast notches into one event, touchpads send fractions.
+        var notches = (double)e.Delta / Mouse.MouseWheelDeltaForOneLine;
         switch (Keyboard.Modifiers)
         {
             case ModifierKeys.Control:
-                _viewModel.ZoomBy(direction);
+                _viewModel.ZoomBy(notches);
                 break;
             case ModifierKeys.Shift:
-                Scroll(HorizontalBar, -direction);
+                Scroll(HorizontalBar, -notches);
                 break;
             default:
-                Scroll(VerticalBar, -direction);
+                Scroll(VerticalBar, -notches);
                 break;
         }
 
         e.Handled = true;
     }
 
-    /// <summary>One notch of the wheel, always a whole number of cells.</summary>
-    private static void Scroll(ScrollBar bar, int direction)
+    /// <summary>Always scrolls a whole number of cells and keeps the rest for the next event.</summary>
+    private void Scroll(ScrollBar bar, double notches)
     {
-        var step = Math.Max(DsmGeometry.Pitch, DsmGeometry.SnapToCell(WheelStep * bar.ViewportSize));
-        bar.Value = DsmGeometry.SnapToCell(bar.Value) + direction * step;
+        if (_wheelBar != bar || Math.Sign(_wheelRemainder) != Math.Sign(notches))
+        {
+            _wheelBar = bar;
+            _wheelRemainder = 0;
+        }
+
+        var cellsPerNotch = Math.Max(1, Math.Round(WheelStep * bar.ViewportSize / DsmGeometry.Pitch));
+        var cells = _wheelRemainder + notches * cellsPerNotch;
+        var wholeCells = Math.Truncate(cells);
+        _wheelRemainder = cells - wholeCells;
+        bar.Value = DsmGeometry.SnapToCell(bar.Value) + wholeCells * DsmGeometry.Pitch;
+    }
+
+    /// <summary>
+    ///     An element can be collapsed far below its first row, because its arrow stays visible. Its only row
+    ///     would then be somewhere above.
+    /// </summary>
+    private void OnElementToggled(DsmElement element)
+    {
+        if (_viewModel?.Layout.FindHeader(element) is { } header)
+        {
+            VerticalBar.Value = Math.Min(VerticalBar.Value, header.FirstRow * DsmGeometry.Pitch);
+        }
+    }
+
+    private void OnSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_viewModel is not null)
+        {
+            UpdateHeaderSizes();
+        }
     }
 
     private void OnDataContextChanged(object sender, DependencyPropertyChangedEventArgs e)
@@ -84,7 +130,7 @@ public partial class DsmMatrixView
         PropertyChangedEventManager.AddHandler(_viewModel, OnViewModelPropertyChanged, string.Empty);
         HorizontalBar.Value = 0;
         VerticalBar.Value = 0;
-        UpdateRowHeaderWidth();
+        UpdateHeaderSizes();
         UpdateScrollBars();
         UpdateCrosshair();
     }
@@ -94,7 +140,7 @@ public partial class DsmMatrixView
         switch (e.PropertyName)
         {
             case nameof(DsmMatrixViewModel.Zoom):
-                UpdateRowHeaderWidth();
+                UpdateHeaderSizes();
                 UpdateScrollBars();
                 UpdateCrosshair();
                 break;
@@ -138,11 +184,22 @@ public partial class DsmMatrixView
 
     private void OnSplitterDragCompleted(object sender, DragCompletedEventArgs e)
     {
-        _rowHeaderWidth = RowHeaderColumn.Width.Value / (_viewModel?.Zoom ?? 1.0);
+        // A click without a movement must not take over a width that is only smaller because of the limit.
+        if (!e.Canceled && e.HorizontalChange != 0)
+        {
+            _rowHeaderWidth = RowHeaderColumn.Width.Value / (_viewModel?.Zoom ?? 1.0);
+        }
     }
 
-    private void UpdateRowHeaderWidth()
+    private void UpdateHeaderSizes()
     {
+        // Zero before the first layout.
+        if (ActualWidth > 0 && ActualHeight > 0)
+        {
+            RowHeaderColumn.MaxWidth = ActualWidth * MaxHeaderShare;
+            ColumnHeaders.MaxHeight = ActualHeight * MaxHeaderShare;
+        }
+
         RowHeaderColumn.Width = new GridLength(_rowHeaderWidth * _viewModel!.Zoom);
     }
 
@@ -162,11 +219,12 @@ public partial class DsmMatrixView
             return;
         }
 
-        // A scroll bar takes away space, which can make the other one necessary.
+        // The space for the cells and the scroll bars together does not depend on which bars are visible now. A
+        // scroll bar takes away space, which can make the other one necessary.
         var zoom = _viewModel.Zoom;
         var extent = DsmGeometry.Extent(_viewModel.Layout.Size);
-        var width = CellsArea.ActualWidth;
-        var height = CellsArea.ActualHeight;
+        var width = CellsArea.ActualWidth + VerticalBarColumn.ActualWidth;
+        var height = CellsArea.ActualHeight + HorizontalBarRow.ActualHeight;
         var needsVertical = extent * zoom > height;
         var needsHorizontal = extent * zoom > width - (needsVertical ? SystemParameters.VerticalScrollBarWidth : 0);
         needsVertical = needsVertical || (needsHorizontal && extent * zoom > height - SystemParameters.HorizontalScrollBarHeight);

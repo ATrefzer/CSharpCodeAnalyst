@@ -38,10 +38,16 @@
                     </Grid.RowDefinitions>
                     <TextBlock Grid.Row="0" Style="{StaticResource ToolTipLabel}" Text="{x:Static resources:Strings.Name}" />
                     <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Name}" />
-                    <TextBlock Grid.Row="1" Style="{StaticResource ToolTipLabel}" Text="{x:Static resources:Strings.Type}" />
+                    <TextBlock x:Name="TypeLabel" Grid.Row="1" Style="{StaticResource ToolTipLabel}" Text="{x:Static resources:Strings.Type}" />
                     <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Type}" />
                 </Grid>
             </StackPanel>
+            <DataTemplate.Triggers>
+                <!-- The root and the levels that a DSI file only implies have no type. -->
+                <DataTrigger Binding="{Binding Type}" Value="">
+                    <Setter TargetName="TypeLabel" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type view:DsmCellToolTip}">
@@ -76,21 +82,23 @@
 
     <Grid Margin="5" Background="{x:Static view:DsmPalette.Background}">
         <Grid.ColumnDefinitions>
-            <!-- Set by the code-behind, the row header scales with the zoom. -->
+            <!-- Set by the code-behind, the headers scale with the zoom. -->
             <ColumnDefinition x:Name="RowHeaderColumn" Width="400" />
             <ColumnDefinition Width="5" />
             <ColumnDefinition Width="*" />
+            <ColumnDefinition x:Name="VerticalBarColumn" Width="Auto" />
         </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition x:Name="HorizontalBarRow" Height="Auto" />
             <RowDefinition Height="16" />
         </Grid.RowDefinitions>
 
         <!-- The code-behind sets the scroll offsets of the three surfaces. -->
         <view:DsmColumnHeaderSurface x:Name="ColumnHeaders" Grid.Row="0" Grid.Column="2" />
 
-        <view:DsmRowHeaderSurface x:Name="RowHeaders" Grid.Row="1" Grid.Column="0" />
+        <view:DsmRowHeaderSurface x:Name="RowHeaders" Grid.Row="1" Grid.Column="0" Toggled="OnElementToggled" />
 
         <GridSplitter x:Name="Splitter" Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Width="5"
                       HorizontalAlignment="Center" VerticalAlignment="Stretch"
@@ -98,15 +106,6 @@
                       DragCompleted="OnSplitterDragCompleted" />
 
         <Grid x:Name="CellsArea" Grid.Row="1" Grid.Column="2" SizeChanged="OnCellsAreaSizeChanged">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-
             <view:DsmCellsSurface x:Name="Cells">
                 <view:DsmCellsSurface.ContextMenu>
                     <ContextMenu>
@@ -117,12 +116,13 @@
             </view:DsmCellsSurface>
 
             <view:DsmCrosshair x:Name="Crosshair" SizeChanged="OnCrosshairSizeChanged" />
-
-            <ScrollBar x:Name="VerticalBar" Grid.Column="1" Orientation="Vertical" ValueChanged="OnScrolled" />
-            <ScrollBar x:Name="HorizontalBar" Grid.Row="1" Orientation="Horizontal" ValueChanged="OnScrolled" />
         </Grid>
 
-        <StackPanel Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Orientation="Horizontal">
+        <!-- Outside of the cells, so that both headers end exactly where the cells end. -->
+        <ScrollBar x:Name="VerticalBar" Grid.Row="1" Grid.Column="3" Orientation="Vertical" ValueChanged="OnScrolled" />
+        <ScrollBar x:Name="HorizontalBar" Grid.Row="2" Grid.Column="2" Orientation="Horizontal" ValueChanged="OnScrolled" />
+
+        <StackPanel Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="4" Orientation="Horizontal">
             <Rectangle Style="{StaticResource LegendMarker}" Fill="{x:Static view:DsmPalette.Consumer}" />
             <TextBlock Style="{StaticResource LegendText}" Text="{x:Static resources:Strings.Consumer}" />
             <Rectangle Style="{StaticResource LegendMarker}" Fill="{x:Static view:DsmPalette.Provider}" />

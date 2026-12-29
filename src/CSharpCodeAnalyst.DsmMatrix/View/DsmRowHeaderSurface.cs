@@ -10,10 +10,8 @@ namespace CSharpCodeAnalyst.DsmMatrix.View;
 /// <summary>
 ///     The tree at the left: a row for every collapsed element, a vertical strip for every expanded one.
 /// </summary>
-internal sealed class DsmRowHeaderSurface() : DsmSurface(FontSize)
+internal sealed class DsmRowHeaderSurface() : DsmSurface(HeaderFontSize)
 {
-    private const double FontSize = 14;
-
     /// <summary>Space for the arrow, before the name begins.</summary>
     private const double ArrowSpace = 20;
 
@@ -28,6 +26,9 @@ internal sealed class DsmRowHeaderSurface() : DsmSurface(FontSize)
     private static readonly Geometry CollapsedArrow = Geometry.Parse("M 4,4 L 12,8.5 L 4,13 Z");
 
     private static readonly Geometry ExpandedArrow = Geometry.Parse("M 3,5 L 12,5 L 7.5,13 Z");
+
+    /// <summary>An element was expanded or collapsed with its arrow.</summary>
+    public event Action<DsmElement>? Toggled;
 
     protected override void OnViewModelChanged(string? propertyName)
     {
@@ -46,6 +47,7 @@ internal sealed class DsmRowHeaderSurface() : DsmSurface(FontSize)
     {
         var layout = viewModel.Layout;
         var (firstRow, endRow) = DsmGeometry.VisibleRange(VerticalOffset, VisibleHeight, layout.Size);
+        var showText = IsHeaderTextReadable(viewModel);
 
         foreach (var header in layout.Headers)
         {
@@ -62,20 +64,30 @@ internal sealed class DsmRowHeaderSurface() : DsmSurface(FontSize)
 
             var isSelected = viewModel.SelectedRow == header.Element;
             dc.DrawRectangle(DsmPalette.GetDepthBrush(header.Element.Level, isSelected), null, rect);
+            if (!header.IsExpanded)
+            {
+                DrawIndicator(dc, rect, viewModel.GetRelationToSelectedRow(header.Element));
+            }
 
+            if (!showText)
+            {
+                continue;
+            }
+
+            var textBrush = DsmPalette.GetDepthTextBrush(header.Element.Level, isSelected);
             if (header.IsExpanded)
             {
-                DrawStrip(dc, header, rect);
+                DrawStripText(dc, header, rect, textBrush);
             }
             else
             {
-                DrawRow(dc, header, rect, viewModel.GetRelationToSelectedRow(header.Element));
+                DrawRowText(dc, header, rect, textBrush);
             }
 
             if (header.IsExpandable)
             {
-                dc.PushTransform(new TranslateTransform(rect.X, rect.Y));
-                dc.DrawGeometry(DsmPalette.Text, null, header.IsExpanded ? ExpandedArrow : CollapsedArrow);
+                dc.PushTransform(new TranslateTransform(rect.X, GetLabelTop(rect)));
+                dc.DrawGeometry(textBrush, null, header.IsExpanded ? ExpandedArrow : CollapsedArrow);
                 dc.Pop();
             }
         }
@@ -85,54 +97,74 @@ internal sealed class DsmRowHeaderSurface() : DsmSurface(FontSize)
     {
         var element = FindHeader(position)?.Element;
         viewModel.Hover(viewModel.Layout.FindIndex(element), null);
-        UpdateToolTip(element, () => new DsmElementToolTip(element!));
+
+        if (element is not null)
+        {
+            UpdateToolTip(element, () => new DsmElementToolTip(element));
+        }
     }
 
     protected override void OnMouseDown(MouseButtonEventArgs e)
     {
         base.OnMouseDown(e);
+        Click(GetContentPosition(e), e.ChangedButton == MouseButton.Left, Keyboard.Modifiers == ModifierKeys.Shift);
+    }
 
-        var position = GetContentPosition(e);
+    /// <summary>Selects the element at a position, and toggles it if the left button hit its arrow.</summary>
+    internal void Click(Point position, bool isLeftButton, bool recursive)
+    {
         if (ViewModel is null || FindHeader(position) is not { } header)
         {
             return;
         }
 
         var rect = GetHeaderRect(header);
-        var isOnArrow = position.X < rect.X + ArrowSpace && position.Y < rect.Y + DsmGeometry.CellSize;
-        if (e.ChangedButton == MouseButton.Left && isOnArrow)
+        var arrowTop = GetLabelTop(rect);
+        var isOnArrow = position.X < rect.X + ArrowSpace && position.Y >= arrowTop && position.Y < arrowTop + DsmGeometry.CellSize;
+        if (isLeftButton && isOnArrow && header.IsExpandable)
         {
-            ViewModel.ToggleExpanded(header.Element, Keyboard.Modifiers == ModifierKeys.Shift);
+            ViewModel.ToggleExpanded(header.Element, recursive);
+            Toggled?.Invoke(header.Element);
         }
 
         ViewModel.Select(header.Element, null);
     }
 
-    private static void DrawText(DrawingContext dc, DsmText? text, double left, double centerY)
+    /// <summary>
+    ///     Where the arrow and the name begin. They stay at the upper border when the first row of an expanded
+    ///     element is scrolled out of view, otherwise only an empty strip would be left of a large one.
+    /// </summary>
+    private double GetLabelTop(Rect rect)
     {
-        text?.Draw(dc, left, centerY);
+        var firstVisible = VerticalOffset + DsmGeometry.CellStart(0);
+        return Math.Clamp(firstVisible, rect.Y, rect.Bottom - DsmGeometry.CellSize);
     }
 
-    private void DrawStrip(DrawingContext dc, DsmHeader header, Rect rect)
+    private void DrawStripText(DrawingContext dc, DsmHeader header, Rect rect, Brush textBrush)
     {
-        var name = Texts.Get(DsmMatrixViewModel.GetDisplayName(header.Element), rect.Height - ArrowSpace);
-        name?.DrawRotated(dc, rect.X + rect.Width / 2, rect.Y + ArrowSpace);
+        var top = GetLabelTop(rect) + ArrowSpace;
+        var name = Texts.Get(DsmMatrixViewModel.GetDisplayName(header.Element), rect.Bottom - top, textBrush);
+        name?.DrawRotated(dc, rect.X + DsmGeometry.CellSize / 2, top);
     }
 
-    private void DrawRow(DrawingContext dc, DsmHeader header, Rect rect, DsmRelation relation)
+    private void DrawRowText(DrawingContext dc, DsmHeader header, Rect rect, Brush textBrush)
     {
         var centerY = rect.Y + rect.Height / 2;
 
-        var order = Texts.Get(header.Element.Order.ToString(CultureInfo.InvariantCulture));
+        var order = Texts.Get(header.Element.Order.ToString(CultureInfo.InvariantCulture), textBrush);
         var orderLeft = rect.Right - OrderMargin - order.Width;
-        if (orderLeft > rect.X)
+        if (orderLeft > rect.X + ArrowSpace)
         {
             order.Draw(dc, orderLeft, centerY);
         }
 
         var nameLeft = rect.X + ArrowSpace;
-        DrawText(dc, Texts.Get(DsmMatrixViewModel.GetDisplayName(header.Element), orderLeft - NameOrderGap - nameLeft), nameLeft, centerY);
+        Texts.Get(DsmMatrixViewModel.GetDisplayName(header.Element), orderLeft - NameOrderGap - nameLeft, textBrush)
+            ?.Draw(dc, nameLeft, centerY);
+    }
 
+    private static void DrawIndicator(DrawingContext dc, Rect rect, DsmRelation relation)
+    {
         var indicator = relation switch
         {
             DsmRelation.Consumer => DsmPalette.Consumer,

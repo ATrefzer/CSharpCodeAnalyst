@@ -18,6 +18,12 @@ internal sealed class DsmCellsSurface() : DsmSurface(FontSize)
     /// <summary>Below this size on screen the numbers are illegible and the cells are filled instead.</summary>
     private const double MinReadableFontSize = 7;
 
+    /// <summary>
+    ///     Below this width on screen the lines between the cells are no longer visible as lines. They would only
+    ///     make the filled cells paler.
+    /// </summary>
+    private const double MinVisibleGap = 0.5;
+
     private const int LargestWeight = 9999;
     private const string LargerWeightText = ">9K";
 
@@ -56,7 +62,10 @@ internal sealed class DsmCellsSurface() : DsmSurface(FontSize)
             }
         }
 
-        DrawGrid(dc, visible, firstRow, endRow, firstColumn, endColumn);
+        if (viewModel.Zoom * DsmGeometry.Gap >= MinVisibleGap)
+        {
+            DrawGrid(dc, visible, firstRow, endRow, firstColumn, endColumn);
+        }
 
         if (!showNumbers)
         {

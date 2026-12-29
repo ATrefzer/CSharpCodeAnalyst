@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using CSharpCodeAnalyst.DsmMatrix.Layout;
@@ -27,8 +29,31 @@ internal abstract class DsmSurface : FrameworkElement
         nameof(VerticalOffset), typeof(double), typeof(DsmSurface),
         new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender, OnOffsetChanged));
 
+    /// <summary>Font size of both headers.</summary>
+    protected const double HeaderFontSize = 14;
+
+    /// <summary>
+    ///     Below this size on screen the headers are drawn without text. It would only be noise, and thousands of
+    ///     texts are what takes the most time in a matrix that is zoomed out.
+    /// </summary>
+    private const double MinHeaderFontSize = 4;
+
+    /// <summary>Distance from the mouse to the tooltip below it.</summary>
+    private const double ToolTipDistance = 20;
+
     private readonly double _fontSize;
+
+    /// <summary>
+    ///     A tooltip of our own instead of a new content for the property. WPF only positions a tooltip when it
+    ///     opens, so it would stay where it is while the mouse moves on to other cells.
+    /// </summary>
+    private readonly ToolTip _toolTip;
+
     private DsmTextCache? _texts;
+
+    /// <summary>Relative to the surface, on screen and not in content units.</summary>
+    private Point _mousePosition;
+
     private object? _toolTipKey;
 
     protected DsmSurface(double fontSize)
@@ -37,10 +62,10 @@ internal abstract class DsmSurface : FrameworkElement
         ClipToBounds = true;
         DataContextChanged += OnDataContextChanged;
 
-        // WPF looks for a tooltip only when the mouse enters the surface, before OnMouseMove can provide one.
-        // Without a value at this point no tooltip appears until the mouse leaves and comes back. This one is
-        // never shown.
-        ToolTip = new object();
+        // Has to be set before the mouse enters the surface, WPF does not look for a tooltip later on.
+        _toolTip = new ToolTip { Placement = PlacementMode.Relative, PlacementTarget = this };
+        ToolTip = _toolTip;
+        ToolTipOpening += (_, e) => e.Handled = !PrepareToolTip(Mouse.GetPosition(this));
     }
 
     public double HorizontalOffset
@@ -133,6 +158,9 @@ internal abstract class DsmSurface : FrameworkElement
     {
         base.OnMouseLeave(e);
         ViewModel?.Hover(null, null);
+
+        // The mouse can come back to the same item, but at another position.
+        _toolTipKey = null;
     }
 
     /// <summary>The mouse position in content units.</summary>
@@ -141,14 +169,24 @@ internal abstract class DsmSurface : FrameworkElement
         return ToContent(e.GetPosition(this));
     }
 
-    /// <summary>Replaces the tooltip if <paramref name="key" /> is not the item it was created for.</summary>
-    protected void UpdateToolTip(object? key, Func<object> createContent)
+    /// <summary>
+    ///     Shows another content next to the mouse if <paramref name="key" /> is not the item the tooltip was
+    ///     created for.
+    /// </summary>
+    protected void UpdateToolTip(object key, Func<object> createContent)
     {
-        if (key is not null && !key.Equals(_toolTipKey))
+        if (!key.Equals(_toolTipKey))
         {
             _toolTipKey = key;
-            ToolTip = createContent();
+            _toolTip.Content = createContent();
+            _toolTip.HorizontalOffset = _mousePosition.X;
+            _toolTip.VerticalOffset = _mousePosition.Y + ToolTipDistance;
         }
+    }
+
+    protected static bool IsHeaderTextReadable(DsmMatrixViewModel viewModel)
+    {
+        return viewModel.Zoom * HeaderFontSize >= MinHeaderFontSize;
     }
 
     protected static Rect GetCellRect(int column, int row)
@@ -168,10 +206,31 @@ internal abstract class DsmSurface : FrameworkElement
     /// </summary>
     private void UpdateHover()
     {
-        if (ViewModel is not null && IsMouseOver)
+        if (IsMouseOver)
         {
-            HoverAt(ViewModel, ToContent(Mouse.GetPosition(this)));
+            MoveMouse(Mouse.GetPosition(this));
         }
+    }
+
+    /// <param name="position">Relative to the surface, on screen and not in content units.</param>
+    internal void MoveMouse(Point position)
+    {
+        if (ViewModel is not null)
+        {
+            _mousePosition = position;
+            HoverAt(ViewModel, ToContent(position));
+        }
+    }
+
+    /// <summary>
+    ///     When the mouse comes from another surface whose tooltip is open, WPF opens the next one at once, before
+    ///     the first mouse move has arrived here. It does not try again if there is nothing to show at this point.
+    /// </summary>
+    /// <returns>False if there is nothing to show.</returns>
+    internal bool PrepareToolTip(Point position)
+    {
+        MoveMouse(position);
+        return _toolTipKey is not null;
     }
 
     private Point ToContent(Point position)
@@ -188,6 +247,9 @@ internal abstract class DsmSurface : FrameworkElement
         {
             PropertyChangedEventManager.RemoveHandler(ViewModel, OnViewModelPropertyChanged, string.Empty);
         }
+
+        // The key holds an element, and with it the whole previous model.
+        _toolTipKey = null;
 
         ViewModel = e.NewValue as DsmMatrixViewModel;
         if (ViewModel is not null)

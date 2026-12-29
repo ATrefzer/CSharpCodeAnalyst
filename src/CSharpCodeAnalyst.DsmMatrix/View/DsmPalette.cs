@@ -35,6 +35,9 @@ internal static class DsmPalette
     /// <summary>Near-black. Also fills populated cells that are too small for their number.</summary>
     public static SolidColorBrush Text { get; } = Frozen(Color.FromRgb(0x1F, 0x29, 0x33));
 
+    /// <summary>For text on a background that is too dark for <see cref="Text" />.</summary>
+    public static SolidColorBrush LightText { get; } = Frozen(Colors.White);
+
     /// <summary>What you hunt for in a matrix, so it is the only warm color.</summary>
     public static SolidColorBrush Cycle { get; } = Frozen(Color.FromRgb(0xCF, 0x5C, 0x3C));
 
@@ -52,6 +55,12 @@ internal static class DsmPalette
     public static SolidColorBrush GetDepthBrush(int level, bool isSelected = false)
     {
         return (isSelected ? SelectedDepthBrushes : DepthBrushes)[level % DepthColors.Length];
+    }
+
+    /// <summary>The color for text on <see cref="GetDepthBrush" />. Only the two darkest selected levels need light text.</summary>
+    public static SolidColorBrush GetDepthTextBrush(int level, bool isSelected)
+    {
+        return isSelected && level % DepthColors.Length >= 2 ? LightText : Text;
     }
 
     private static Color Darken(Color color)

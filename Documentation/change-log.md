@@ -6,9 +6,17 @@
 - **New implementation of the matrix:** The DSM tab no longer uses a modified copy of the DsmSuite viewer. Colours, sorting and controls stay the same. Large matrices open and expand faster.
 - **Scroll bars keep their size:** They used to shrink together with the matrix when zooming out.
 - **Always a complete first row and column:** Scrolling now moves by whole rows and columns, so nothing is cut off at the top or on the left.
+- **Names stay visible:** The name and the arrow of an expanded element no longer scroll out of view.
+- **Zooming:** The headers never take more than half of the view. Far zoomed out, the matrix is drawn faster and more clearly.
+- **Tooltips follow the mouse** from cell to cell.
+- **Touchpads** scroll and zoom smoothly instead of in large steps.
 - **Focus on this cell:** New name for *Show relation matrix* in the context menu of a cell. It still narrows the matrix to the consumer and the provider of that cell.
 
 > Files in the native DsmSuite format `.dsm` can no longer be opened. `.dsi` files can still be opened and exported.
+
+## Fixes
+- **Crash with very large projects:** The DSM, the cycle search and the system metrics could end the application when several thousand elements depend on each other in a row.
+- **DSI files:** Constructors no longer appear below an element without a name.
 
 # Version v1.0.152
 
