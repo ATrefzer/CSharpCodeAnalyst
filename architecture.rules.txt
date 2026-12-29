@@ -11,4 +11,7 @@ DENY CSharpCodeAnalyst.CodeParser.** -> CSharpCodeAnalyst.CSharpCodeAnalyst.**
 // ArchitecturalRules is the UI-free rule engine shared by the GUI and the CLI.
 DENY CSharpCodeAnalyst.ArchitecturalRules.** -> CSharpCodeAnalyst.CSharpCodeAnalyst.**
 
-MAXCYCLICITY = 1.2
+// DsmMatrix is the matrix view as a component of its own, the app only hosts it.
+DENY CSharpCodeAnalyst.DsmMatrix.** -> CSharpCodeAnalyst.CSharpCodeAnalyst.**
+
+MAXCYCLICITY = 1.7

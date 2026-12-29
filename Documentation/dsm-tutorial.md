@@ -15,7 +15,7 @@ That makes the DSM and the **Code Graph Explorer** complementary rather than com
 * **Use the DSM to scan the whole system**: spot cycles, oversized modules, leaking internals, misplaced classes, and stray dependencies.
 * **Use the Code Graph Explorer to inspect a small slice**: once the DSM points to 5 or 15 suspicious types, trace exact call chains, inheritance paths, or explicit layers in the graph.
 
-All matrix screenshots come from the **DSM** tab of **C# Code Analyst**. **Appendix A** documents what is in the matrix, what its colours mean, and how to navigate it.
+All matrix screenshots come from the **DSM** tab of **C# Code Analyst** and show an earlier version of its own source code. At that time it still contained parts of the DsmSuite viewer, so assemblies named `DsmSuite.*` appear in the examples. **Appendix A** documents what is in the matrix, what its colours mean, and how to navigate it.
 
 ---
 
@@ -59,7 +59,7 @@ In the Code Graph Explorer, answering the same question takes two steps: add bot
 
 Both views tell the same story. The numbers differ, because the graph counts individual relationships while a DSM cell counts type-to-type dependencies. The matrix is faster for *"what touches what across the system?"*; the graph is better for *"how does A reach B through C?"*.
 
-**Tip:** to inspect the coupling between just two modules without reading the whole tree, **right-click the cell** where they meet and choose **Show relation matrix**. The view narrows to those two subtrees. **Full matrix** on the **DSM Tools → DSM** ribbon tab brings you back.
+**Tip:** to inspect the coupling between just two modules without reading the whole tree, **right-click the cell** where they meet and choose **Focus on this cell**. The view narrows to those two subtrees. **Full matrix** on the **DSM Tools → DSM** ribbon tab brings you back.
 
 ---
 
@@ -315,7 +315,7 @@ The analyzers talk only to the SDK contract and the graph model, not to the host
 <details>
 <summary>Answer</summary>
 
-`Common.Util` is de facto a `DsmSuite`-internal library. Only a single type dependency ties the `CSharpCodeAnalyst` side to it, so for this library there is just one spot to touch (right-click the cell, then **Show relation matrix**).
+`Common.Util` is de facto a `DsmSuite`-internal library. Only a single type dependency ties the `CSharpCodeAnalyst` side to it, so for this library there is just one spot to touch (right-click the cell, then **Focus on this cell**).
 
 </details>
 
@@ -346,6 +346,7 @@ What is in the matrix on the **DSM** tab, what its colours mean, and how to oper
 * **One row per type.** Methods, fields, and properties are not shown; their dependencies count towards the containing type. Types from outside the solution are left out.
 * **Namespaces that hold nothing but a single other namespace are merged into one row**, so a row can read `CSharpCodeAnalyst.CodeGraph` instead of forcing two expands that each reveal one line. A row label is always the namespace path relative to its parent (which is why an assembly and its merged root namespace can show the same label side by side, as `CSharpCodeAnalyst.AnalyzerSdk` does in chapter 1).
 * **Rows and columns are sorted automatically within each parent** so dependencies fall below the diagonal, and every cycle cluster on that level is kept as one contiguous block. Section 3.3 relies on that.
+* **An expanded type has no row of its own.** If a type contains nested types, expanding it shows only those. Its own dependencies are visible again once you collapse it.
 
 Every dependency appears **once**: read from a column at the top to a row on the left.
 
@@ -406,15 +407,15 @@ It needs a **row** selection. Clicking a column header draws the crosshair but c
 
 ### Controls
 
-* **Ctrl + mouse wheel** zooms the matrix, up to 400%.
-* **Wheel / Shift + wheel** scrolls vertically / horizontally from anywhere in the matrix, headers included. The scroll bars get thin when zoomed out, so the wheel is usually easier.
+* **Ctrl + mouse wheel** zooms the matrix, up to 400%. The headers grow as well, but never take more than half of the view.
+* **Wheel / Shift + wheel** scrolls vertically / horizontally from anywhere in the matrix, headers included. The matrix always starts with a complete row and column.
 * **Click a row header** to select it and light up the indicator bars.
-* **Click the arrow on a row header** to expand or collapse; hold **Shift** to do it recursively.
+* **Click the arrow on a row header** to expand or collapse; hold **Shift** to do it recursively. The arrow and the name of an expanded element stay visible while you scroll through its content.
 * **Hover a cell** for consumer, provider, and weight; **hover a header** for the element's full name and type.
-* **Right-click a cell → Show relation matrix** narrows the view to that cell's consumer and provider subtrees.
+* **Right-click a cell → Focus on this cell** narrows the view to that cell's consumer and provider subtrees.
 * **DSM Tools → DSM** ribbon tab:
-  * **Full matrix** restores the full matrix (undoes *Show relation matrix*) and resets the zoom to 100%.
+  * **Full matrix** restores the full matrix (undoes *Focus on this cell*) and resets the zoom to 100%.
   * **Compact headers** switches column headers between name plus number and number alone.
-  * **Open DSM/DSI** and **Export DSI** load or export DsmSuite files.
+  * **Open DSI** and **Export DSI** load or save a matrix as a `.dsi` file, the exchange format of [DsmSuite](https://github.com/ernstaii/dsmsuite.sourcecode).
 
 The view is **read-only**: it is a projection of the parsed code, so there is nothing to edit here. Metrics are computed on the application's own tabs rather than shown beside the rows.

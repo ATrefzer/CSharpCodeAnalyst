@@ -19,12 +19,13 @@ using CSharpCodeAnalyst.CodeGraph.Declarations;
 using CSharpCodeAnalyst.CodeGraph.Metrics;
 using CSharpCodeAnalyst.CodeParser.Parser.Config;
 using CSharpCodeAnalyst.Configuration;
+using CSharpCodeAnalyst.DsmMatrix.Model;
+using CSharpCodeAnalyst.DsmMatrix.View;
 using CSharpCodeAnalyst.Features.AdvancedSearch;
 using CSharpCodeAnalyst.Features.Ai;
 using CSharpCodeAnalyst.Features.Analyzers;
 using CSharpCodeAnalyst.Features.ArchitecturalRules;
 using CSharpCodeAnalyst.Features.CycleGroups;
-using CSharpCodeAnalyst.Features.DsmMatrix;
 using CSharpCodeAnalyst.Features.Export;
 using CSharpCodeAnalyst.Features.Gallery;
 using CSharpCodeAnalyst.Features.Graph;
@@ -48,8 +49,6 @@ using CSharpCodeAnalyst.Shared.Tabs;
 using CSharpCodeAnalyst.Shared.UI;
 using CSharpCodeAnalyst.Shared.Wpf;
 using CSharpCodeAnalyst.TreeMap;
-// Both this application and DsmSuite have a MainViewModel.
-using DsmMainViewModel = DsmSuite.DsmViewer.ViewModel.Main.MainViewModel;
 
 namespace CSharpCodeAnalyst;
 
@@ -860,7 +859,7 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     ///     Same as <see cref="ShowTabularDataTab" />, but for the dependency structure matrix. There is only ever
     ///     one of it — it always shows the whole graph — so the id is fixed.
     /// </summary>
-    private void ShowDsmTab(string id, string title, DsmMainViewModel matrix)
+    private void ShowDsmTab(string id, string title, DsmMatrixViewModel matrix)
     {
         var tab = DynamicTabs.OfType<DsmTabViewModel>().FirstOrDefault(t => t.Id == id);
         if (tab is null)
@@ -890,13 +889,13 @@ internal sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        DsmMainViewModel? matrix = null;
+        DsmMatrixViewModel? matrix = null;
         var codeGraph = _codeGraph;
         try
         {
             IsLoading = true;
             LoadMessage = Strings.BuildingDsm_Message;
-            await Task.Run(() => { matrix = DsmMatrixFactory.Create(codeGraph); });
+            matrix = await Task.Run(() => new DsmMatrixViewModel(CodeGraphDsmBuilder.Build(codeGraph)));
         }
         catch (Exception ex)
         {
@@ -990,26 +989,26 @@ internal sealed class MainViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    ///     Opens a DsmSuite model file (.dsm) or analyzer intermediate (.dsi) into the given DSM tab,
-    ///     replacing its matrix. The file dialog and the loading indicator live here, which is why the tab
-    ///     delegates back to this via its <see cref="DsmTabViewModel.OpenFileCommand" />.
+    ///     Opens a DSI file, for example one written by our own export, into the given DSM tab, replacing its
+    ///     matrix. The file dialog and the loading indicator live here, which is why the tab delegates back to
+    ///     this via its <see cref="DsmTabViewModel.OpenFileCommand" />.
     /// </summary>
     private async void OnOpenDsmFile(DsmTabViewModel tab)
     {
         var path = _ui.ShowOpenFileDialog(
-            "DSM/DSI files (*.dsm;*.dsi)|*.dsm;*.dsi|All files (*.*)|*.*",
-            "Open DSM or DSI file");
+            "DSI files (*.dsi)|*.dsi|All files (*.*)|*.*",
+            "Open DSI file");
         if (string.IsNullOrEmpty(path))
         {
             return;
         }
 
-        DsmMainViewModel? matrix = null;
+        DsmMatrixViewModel? matrix = null;
         try
         {
             IsLoading = true;
             LoadMessage = Strings.BuildingDsm_Message;
-            await Task.Run(() => { matrix = DsmMatrixFactory.CreateFromFile(path); });
+            matrix = await Task.Run(() => new DsmMatrixViewModel(DsiReader.Read(path)));
         }
         catch (Exception ex)
         {

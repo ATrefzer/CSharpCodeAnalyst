@@ -1,9 +1,7 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
-
-// Both this application and DsmSuite have a MainViewModel.
-using DsmMainViewModel = DsmSuite.DsmViewer.ViewModel.Main.MainViewModel;
+using CSharpCodeAnalyst.DsmMatrix.View;
 
 namespace CSharpCodeAnalyst.Shared.Tabs;
 
@@ -13,13 +11,9 @@ namespace CSharpCodeAnalyst.Shared.Tabs;
 ///     <see cref="System.Collections.ObjectModel.ObservableCollection{T}" /> on MainViewModel;
 ///     MainWindow's code-behind projects that collection onto the working-area TabControl.
 /// </summary>
-/// <remarks>
-///     Unlike the other tabs this one carries a whole view model rather than data: the matrix is DsmSuite's
-///     own MainViewModel, and their MatrixView expects to find it as its DataContext.
-/// </remarks>
-public sealed class DsmTabViewModel(string id, string title, DsmMainViewModel matrix) : ITabViewModel
+public sealed class DsmTabViewModel(string id, string title, DsmMatrixViewModel matrix) : ITabViewModel
 {
-    public DsmMainViewModel Matrix
+    public DsmMatrixViewModel Matrix
     {
         get;
         set
@@ -55,9 +49,9 @@ public sealed class DsmTabViewModel(string id, string title, DsmMainViewModel ma
     public ICommand? CloseCommand { get; set; }
 
     /// <summary>
-    ///     Opens a DSM or DSI file into this tab, replacing <see cref="Matrix" />. Set by the owner
+    ///     Opens a DSI file into this tab, replacing <see cref="Matrix" />. Set by the owner
     ///     (MainViewModel) right after construction, since the load needs the file dialog and the loading
-    ///     indicator that live there. Bound from the toolbar in DsmMatrixView.
+    ///     indicator that live there. Bound from the DSM ribbon tab.
     /// </summary>
     public ICommand? OpenFileCommand { get; set; }
 

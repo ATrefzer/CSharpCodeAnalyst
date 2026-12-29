@@ -2051,10 +2051,10 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
     <value>View</value>
   </data>
   <data name="Dsm_OpenFile_Label" xml:space="preserve">
-    <value>Open DSM/DSI</value>
+    <value>Open DSI</value>
   </data>
   <data name="Dsm_OpenFile_Tooltip" xml:space="preserve">
-    <value>Open a DSM (.dsm) or DSI (.dsi) file into this tab</value>
+    <value>Open a DSI (.dsi) file into this tab</value>
   </data>
   <data name="Dsm_ExportDsi_Label" xml:space="preserve">
     <value>Export DSI</value>

@@ -28,6 +28,7 @@
         <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Analyzers\CSharpCodeAnalyst.Analyzers.csproj" />
         <ProjectReference Include="..\..\src\CSharpCodeAnalyst.ArchitecturalRules\CSharpCodeAnalyst.ArchitecturalRules.csproj" />
         <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Cli\CSharpCodeAnalyst.Cli.csproj" />
+        <ProjectReference Include="..\..\src\CSharpCodeAnalyst.DsmMatrix\CSharpCodeAnalyst.DsmMatrix.csproj" />
         <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Importers\CSharpCodeAnalyst.Importers.csproj" />
         <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Importers.Clangd\CSharpCodeAnalyst.Importers.Clangd.csproj" />
         <ProjectReference Include="..\..\src\CSharpCodeAnalyst.Importers.Doxygen\CSharpCodeAnalyst.Importers.Doxygen.csproj" />

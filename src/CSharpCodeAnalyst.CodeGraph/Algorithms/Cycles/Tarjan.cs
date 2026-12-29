@@ -37,54 +37,86 @@ public static class Tarjan
         return sccs;
     }
 
+    /// <summary>
+    ///     Keeps the path to the current vertex in a stack of its own instead of calling itself. The path can be
+    ///     as long as the number of vertices, and some thousand nested calls overflow the stack of the thread,
+    ///     which ends the process.
+    /// </summary>
     private static void Dfs<TVertex>(IGraphRepresentation<TVertex> graph,
-        TVertex u,
+        TVertex start,
         Dictionary<TVertex, int> idMap,
         Dictionary<TVertex, int> lowMap,
         Stack<TVertex> stack,
         HashSet<TVertex> inStack, // visited
         List<Scc<TVertex>> sccs) where TVertex : notnull
-
-
     {
-        // Next available Id
-        idMap[u] = idMap.Count;
-        lowMap[u] = idMap[u];
-        stack.Push(u);
-        inStack.Add(u);
+        // The vertices from start to the current one, each with the neighbors that are still to be visited.
+        var path = new Stack<(TVertex Vertex, IEnumerator<TVertex> Neighbors)>();
+        Enter(start);
 
-        foreach (var v in graph.GetNeighbors(u))
+        while (path.Count > 0)
         {
-            if (!idMap.ContainsKey(v))
+            var (u, neighbors) = path.Peek();
+            if (neighbors.MoveNext())
             {
-                // Unvisited vertex
-                Dfs(graph, v, idMap, lowMap, stack, inStack, sccs);
-                lowMap[u] = Math.Min(lowMap[u], lowMap[v]);
+                var v = neighbors.Current;
+                if (!idMap.ContainsKey(v))
+                {
+                    // Unvisited vertex
+                    Enter(v);
+                }
+                else if (inStack.Contains(v))
+                {
+                    // Back edge, nothing to visit but update low link id.
+                    lowMap[u] = Math.Min(lowMap[u], lowMap[v]);
+                }
+
+                // Otherwise a cross edge, the vertex already belongs to an SCC.
+                continue;
             }
-            else if (inStack.Contains(v))
+
+            // All neighbors are done.
+            path.Pop();
+            neighbors.Dispose();
+
+            if (lowMap[u] == idMap[u])
             {
-                // Back edge, don't call dfs but update low link id.
-                lowMap[u] = Math.Min(lowMap[u], lowMap[v]);
+                // Vertex is root of SCC.
+                sccs.Add(PopScc(u));
             }
-            // Cross edge. Vertex already belongs to an SCC.
+
+            if (path.TryPeek(out var previous))
+            {
+                lowMap[previous.Vertex] = Math.Min(lowMap[previous.Vertex], lowMap[u]);
+            }
         }
 
-        if (lowMap[u] == idMap[u])
+        return;
+
+        void Enter(TVertex vertex)
         {
-            // Vertex is root of SCC.
+            // Next available Id
+            idMap[vertex] = idMap.Count;
+            lowMap[vertex] = idMap[vertex];
+            stack.Push(vertex);
+            inStack.Add(vertex);
+            path.Push((vertex, graph.GetNeighbors(vertex).GetEnumerator()));
+        }
+
+        Scc<TVertex> PopScc(TVertex root)
+        {
             var scc = new Scc<TVertex>();
-            while (stack.Any())
+            while (stack.TryPop(out var popped))
             {
-                var popped = stack.Pop();
                 inStack.Remove(popped);
                 scc.Vertices.Add(popped);
-                if (popped.Equals(u))
+                if (popped.Equals(root))
                 {
                     break;
                 }
             }
 
-            sccs.Add(scc);
+            return scc;
         }
     }
 }
