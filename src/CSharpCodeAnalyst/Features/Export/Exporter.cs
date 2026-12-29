@@ -178,24 +178,6 @@ public class Exporter
         }
     }
 
-    private static void RunDsiViewer(string filePath)
-    {
-        var executablePath = @"ExternalApplications\\DsmSuite.DsmViewer.View.exe";
-
-        using var process = new Process();
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = executablePath,
-            Arguments = filePath,
-            UseShellExecute = false,
-            RedirectStandardOutput = false,
-            CreateNoWindow = true
-        };
-
-        process.StartInfo = startInfo;
-        process.Start();
-    }
-
     public void ToPlainText(CodeGraph.Graph.CodeGraph? graph)
     {
         if (graph is null)
