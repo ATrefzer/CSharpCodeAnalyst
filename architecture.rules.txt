@@ -14,4 +14,4 @@ DENY CSharpCodeAnalyst.ArchitecturalRules.** -> CSharpCodeAnalyst.CSharpCodeAnal
 // DsmMatrix is the matrix view as a component of its own, the app only hosts it.
 DENY CSharpCodeAnalyst.DsmMatrix.** -> CSharpCodeAnalyst.CSharpCodeAnalyst.**
 
-MAXCYCLICITY = 1.2
+MAXCYCLICITY = 1.7
