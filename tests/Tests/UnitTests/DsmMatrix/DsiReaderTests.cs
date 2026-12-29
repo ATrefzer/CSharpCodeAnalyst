@@ -114,6 +114,23 @@ public class DsiReaderTests
         }
     }
 
+    [TestCase("A.B..ctor", "A|B|.ctor")]
+    [TestCase("A.B.", "A|B")]
+    [TestCase(".A.B", "A|B")]
+    [TestCase("A", "A")]
+    public void Read_DotsInTheName_CreateNoNamelessElements(string name, string expected)
+    {
+        var model = Read($"<dsimodel><elements><element id='1' name='{name}' type='Method' /></elements></dsimodel>");
+
+        var names = new List<string>();
+        for (var element = model.Root; element.Children.Count > 0; element = element.Children.Single())
+        {
+            names.Add(element.Children.Single().Name);
+        }
+
+        Assert.That(string.Join("|", names), Is.EqualTo(expected));
+    }
+
     [TestCase("")]
     [TestCase("no xml")]
     [TestCase("<other />")]

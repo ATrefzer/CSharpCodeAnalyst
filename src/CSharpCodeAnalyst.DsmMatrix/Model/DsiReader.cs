@@ -98,11 +98,10 @@ public static class DsiReader
     private static DsmElement AddElement(DsmModelBuilder builder, Dictionary<string, DsmElement> elementsByPath,
         string name, string typeName)
     {
-        var fullName = name.TrimStart(' ', '.');
         DsmElement? parent = null;
         var path = string.Empty;
 
-        foreach (var part in fullName.Split('.'))
+        foreach (var part in SplitName(name.TrimStart(' ', '.')))
         {
             path = path.Length == 0 ? part : $"{path}.{part}";
             if (!elementsByPath.TryGetValue(path, out var element))
@@ -117,6 +116,33 @@ public static class DsiReader
         // The element may already exist because one of its children came first.
         parent!.TypeName = typeName;
         return parent;
+    }
+
+    /// <summary>
+    ///     Splits a name into its levels. A dot can also be part of a name: our own export writes the
+    ///     constructor of A.B as "A.B..ctor".
+    /// </summary>
+    private static IEnumerable<string> SplitName(string fullName)
+    {
+        var dots = string.Empty;
+        var hasParts = false;
+        foreach (var part in fullName.Split('.'))
+        {
+            if (part.Length == 0)
+            {
+                dots += '.';
+                continue;
+            }
+
+            hasParts = true;
+            yield return dots + part;
+            dots = string.Empty;
+        }
+
+        if (!hasParts)
+        {
+            yield return fullName;
+        }
     }
 
     private static string Required(XmlReader reader, string attribute)
