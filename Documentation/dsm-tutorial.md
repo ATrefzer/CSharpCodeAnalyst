@@ -69,9 +69,9 @@ Before reading individual cells, zoom out and look at the matrix as a picture. T
 
 **The lower-left triangle.** In this convention, tools sort consumers toward the top and foundations toward the bottom. In a cycle-free, layered system, every entry lands in the **lower-left triangle**: elements higher up use elements further down. Dependencies flow downhill like water.
 
-![](Images/full.png)
+![](Images/big-picture.png)
 
-In this screenshot, every single number sits below the diagonal. At the assembly level, the system is cycle-free. You can also see two largely separate subsystems (`CSharpCodeAnalyst.*`, labeled 1–536, and `DsmSuite.*`, labeled 540–826): the space where their rows and columns cross is completely empty except for column 1, where the application wires the viewer in.
+In this screenshot, every single number sits below the diagonal (orange). At the assembly level, the system is cycle-free. You can also see two largely separate subsystems (blue): `CSharpCodeAnalyst.*`, labeled 1–536, and `DsmSuite.*`, labeled 540–826. The space where their rows and columns cross is completely empty (green) except for column 1 (violet), where the application wires the viewer in.
 
 **The block diagonal.** To see the second healthy pattern, expand the modules. A collapsed module is just one cell on the diagonal, so you cannot see what happens inside it. An expanded module becomes a square. In a healthy system, these squares contain many entries (lots of interaction *within* a module), and the space between them is mostly empty (little interaction *between* modules). **That is the visual definition of high cohesion and loose coupling.** For example, inside `DsmViewer.ViewModel` things may be busy, while the area between `ViewModel` and `CodeParser` stays empty.
 
@@ -108,19 +108,29 @@ Expand the tree (or zoom out on the full matrix) and look at row and column dens
 * **The orchestrator (empty row, full column).** Uses everything, used by no one, for example `CSharpCodeAnalyst` (column 1: 14, 9, 89, 153, …). **Read this second** to see how the pieces are wired together. At the application root, this shape is expected. In the middle of domain logic, an orchestrator "service" often holds logic that belongs in the modules it calls.
 * **The interface package (a few targeted cells in its row, almost empty column).** `AnalyzerSdk` fits this pattern: it is used by `CSharpCodeAnalyst` (89) and `Analyzers` (87). High numbers are healthy here because they sit exactly where the architecture intends them.
 * **The god class (full row AND full column, a cross).** Used by many *and* uses many. Horizontal and vertical entries cross on the diagonal. This is a **change amplifier**: the full column gives it many reasons to change, and the full row radiates every change upward to many callers. Rarely visible at the assembly level; look for it at the class level behind names like `Manager`, `Context`, `Engine`, or `Helper`.
-* **The island (empty row, empty column).** Used by nobody, uses nothing *within the solution*. Usually dead code, a standalone data type, or a type that only talks to external/framework libraries (which are omitted from the matrix). By contrast, a plugin loaded via reflection or a missed entry point typically shows an **empty row** but a **populated column**: nothing calls it statically, yet it still calls into the rest of the codebase.
+* **The island (empty row, empty column).** Used by nobody, uses nothing *within the solution*. Usually dead code, a standalone data type, or a type that only talks to external/framework libraries (which are omitted from the matrix). By contrast, a plugin loaded via reflection typically shows an **empty row** but a **populated column**: nothing calls it statically, yet it still calls into the rest of the codebase.
 
 ### 3.2 "What is this module's *real* public interface?"
 
 `public` modifiers define what *can* be called from outside; the DSM shows what actually *is* called.
 
-In chapter 1, we scanned a single column (`1 CSharpCodeAnalyst`) to see what one consumer uses from `AnalyzerSdk`. To see a module's **de facto interface** across the entire system, widen that view from one column to **all columns outside the module's own diagonal block** (everything inside the block is internal traffic). In the screenshot from chapter 1, that means looking across both `1 CSharpCodeAnalyst` and `245 CSharpCodeAnalyst.Analyzers` — plus any other external column, on either side of the diagonal. Every row with an entry outside the block is part of the real interface.
+In chapter 1, we looked at a single column to see what one consumer uses from `AnalyzerSdk`. Now we want to know what the **whole system** uses. This is the module's **de facto interface**. Expand the module and look at its rows:
 
-Once you see which rows are touched from outside, three checks tell you how well the module is encapsulated:
+![](Images/module-interface.png)
 
-* **De facto vs. intended:** if 15 of 20 classes are used from outside, the namespace boundary is mostly decoration. The smaller the share of externally touched rows, the tighter the encapsulation.
-* **Concrete vs. abstract:** are callers binding to interfaces and data types (like `IAnalyzer`, `IExpression`), or reaching past them into concrete implementation classes? In the chapter 1 screenshot, both `CSharpCodeAnalyst` and `Analyzers` touch `SearchExpressionFactory` and `IExpression`, while the concrete search implementations (`FullNameSearch`, `NameSearch`, `PascalCaseSearch`) stay blank — cleanly hidden behind the factory.
-* **Breadth vs. depth:** five consumers using one facade class is healthy; five consumers each reaching into a different internal class means the module is leaking from five wounds.
+1. **Ignore the blue square.** These entries are inside the module: its own classes use each other.
+2. **Look at the green areas** to the left and to the right of the square. These columns are all the other modules.
+3. **Every row with a number in a green area is part of the real interface.** Somebody outside uses this class.
+
+Here only two modules use `AnalyzerSdk`: `CSharpCodeAnalyst` (column 1) and `CSharpCodeAnalyst.Analyzers` (column 255). Four rows have no number in the green areas. Nobody outside uses these classes, so they are internal details.
+
+Once you know which rows are used from outside, three checks tell you how well the module is encapsulated:
+
+* **De facto vs. intended:** if 15 of 20 classes are used from outside, the namespace boundary is mostly decoration. The smaller the share of rows used from outside, the tighter the encapsulation. `AnalyzerSdk` is an exception: 22 of its 26 rows are used from outside, but being used by others is the whole purpose of an interface package (see 3.1).
+* **Concrete vs. abstract:** are callers binding to interfaces and data types (like `IAnalyzer`, `IExpression`), or reaching past them into concrete implementation classes? In the screenshot, both `CSharpCodeAnalyst` and `Analyzers` touch `SearchExpressionFactory` and `IExpression`, while the concrete search implementations (`FullNameSearch`, `NameSearch`, `PascalCaseSearch`) stay blank — cleanly hidden behind the factory.
+* **One entry point vs. many:** it is healthy if five consumers all use the same facade class. If each of them uses a different internal class, the module has no real boundary.
+
+In the book *A Philosophy of Software Design*, John Ousterhout calls a module **deep** if it hides a lot of functionality behind a small, simple interface. The DSM shows you one part of this: how many types are used from outside. It does not show how complicated these types are to use, or how much functionality is behind them.
 
 ### 3.3 "Where are the cycles, and where do I cut them?"
 
