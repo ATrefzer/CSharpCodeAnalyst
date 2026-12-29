@@ -407,7 +407,7 @@ It needs a **row** selection. Clicking a column header draws the crosshair but c
 
 ### Search
 
-**Ctrl + F**, or **Search** on the **DSM Tools → DSM** ribbon tab, opens a search box above the matrix. The search only marks elements, it never hides any:
+The search box above the matrix (**Ctrl + F**) finds elements. It only marks them, it never hides any:
 
 | Appearance | Meaning |
 |---|---|
@@ -415,7 +415,7 @@ It needs a **row** selection. Clicking a column header draws the crosshair but c
 | Yellow number beside a row, yellow edge below a column header | So many matches are hidden inside this collapsed element |
 
 * **Enter** goes to the next match, **Shift + Enter** to the previous one. The matrix expands whatever hides the match, selects its row, and scrolls there. After the last match it starts again.
-* **Esc** closes the search and removes the marks. The selection and the expanded elements stay.
+* **Esc** clears the search and removes the marks. The selection and the expanded elements stay.
 * The search looks at the **name** of an element, not at its path. Otherwise every type inside a matching assembly would match as well.
 * The syntax is the same as in the other search boxes: a space means *and*, `|` means *or*, a leading `-` excludes, `type:interface` finds a kind of element, and capitals find the parts of a name (`MVM` finds `MainViewModel`).
 * While the matrix is narrowed with *Focus on this cell*, only the visible part is searched. The number of matches then says *in focus*.

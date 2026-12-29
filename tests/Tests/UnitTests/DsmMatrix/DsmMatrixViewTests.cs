@@ -235,10 +235,7 @@ public class DsmMatrixViewTests
     [Test]
     public void Search_Enter_DoesNotWaitForTheDelayAndScrollsToTheMatch()
     {
-        _viewModel.ShowSearchCommand.Execute(null);
-        WaitForLayout();
         var box = (TextBox)_view.FindName("SearchBox")!;
-        Assert.That(box.IsVisible, Is.True);
 
         box.Text = "Type150";
         Press(box, Key.Enter);
@@ -265,10 +262,21 @@ public class DsmMatrixViewTests
     }
 
     [Test]
+    public void RequestSearch_PutsTheCursorIntoTheSearchBox()
+    {
+        var box = (TextBox)_view.FindName("SearchBox")!;
+        box.Text = "Type";
+
+        _viewModel.RequestSearch();
+        WaitForLayout();
+
+        Assert.That(FocusManager.GetFocusedElement(_window), Is.EqualTo(box));
+        Assert.That(box.SelectedText, Is.EqualTo("Type"), "typing replaces the previous search");
+    }
+
+    [Test]
     public async Task Search_EscapeWhileTyping_LeavesNothingBehind()
     {
-        _viewModel.ShowSearchCommand.Execute(null);
-        WaitForLayout();
         var box = (TextBox)_view.FindName("SearchBox")!;
 
         box.Text = "Type1";
@@ -279,7 +287,6 @@ public class DsmMatrixViewTests
         WaitForLayout();
         Assert.Multiple(() =>
         {
-            Assert.That(box.IsVisible, Is.False);
             Assert.That(box.Text, Is.Empty);
             Assert.That(_viewModel.Search.Matches, Is.Empty);
         });

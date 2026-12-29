@@ -170,18 +170,16 @@ public class DsmMatrixViewModelTests
     }
 
     [Test]
-    public void CloseSearch_RemovesTheMarksButKeepsTheSelection()
+    public void ClearSearch_RemovesTheMarksButKeepsTheSelection()
     {
-        _viewModel.ShowSearchCommand.Execute(null);
         _viewModel.SearchText = "x";
         _viewModel.NextMatchCommand.Execute(null);
 
-        _viewModel.CloseSearchCommand.Execute(null);
+        _viewModel.SearchText = string.Empty;
 
         Assert.Multiple(() =>
         {
-            Assert.That(_viewModel.IsSearchVisible, Is.False);
-            Assert.That(_viewModel.SearchText, Is.Empty);
+            Assert.That(_viewModel.SearchResultText, Is.Empty);
             Assert.That(_viewModel.Search.Matches, Is.Empty);
             Assert.That(_viewModel.SelectedRow, Is.EqualTo(_x));
         });

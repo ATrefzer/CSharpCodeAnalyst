@@ -52,8 +52,6 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
 
         ShowFullMatrixCommand = new RelayCommand(ShowFullMatrix);
         _focusOnCellCommand = new RelayCommand(FocusOnCell, () => SelectedRow is not null && SelectedColumn is not null);
-        ShowSearchCommand = new RelayCommand(ShowSearch);
-        CloseSearchCommand = new RelayCommand(() => IsSearchVisible = false);
         _nextMatchCommand = new RelayCommand(() => GoToMatch(1), () => Search.Matches.Count > 0);
         _previousMatchCommand = new RelayCommand(() => GoToMatch(-1), () => Search.Matches.Count > 0);
     }
@@ -89,20 +87,6 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
     public int? HoveredRow { get; private set; }
 
     public int? HoveredColumn { get; private set; }
-
-    /// <summary>Hiding the search also ends it.</summary>
-    public bool IsSearchVisible
-    {
-        get;
-        set
-        {
-            SetField(ref field, value);
-            if (!value)
-            {
-                SearchText = string.Empty;
-            }
-        }
-    }
 
     public string SearchText
     {
@@ -147,11 +131,6 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Opens the search, or returns to it if it is already open.</summary>
-    public ICommand ShowSearchCommand { get; }
-
-    public ICommand CloseSearchCommand { get; }
-
     /// <summary>Goes to the next match and expands everything that hides it. Starts again after the last one.</summary>
     public ICommand NextMatchCommand
     {
@@ -175,6 +154,9 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>The view should put the cursor into the search box.</summary>
+    public event EventHandler? SearchRequested;
+
     public static string GetDisplayName(DsmElement? element)
     {
         return element switch
@@ -183,6 +165,12 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
             { IsRoot: true } => Strings.Root,
             _ => element.Name
         };
+    }
+
+    /// <summary>For the host, which owns the keyboard shortcut.</summary>
+    public void RequestSearch()
+    {
+        SearchRequested?.Invoke(this, EventArgs.Empty);
     }
 
     public void Select(DsmElement? row, DsmElement? column)
@@ -281,17 +269,6 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
                 SetExpanded(child, isExpanded, true);
             }
         }
-    }
-
-    private void ShowSearch()
-    {
-        if (IsSearchVisible)
-        {
-            // The view puts the cursor into the search box.
-            OnPropertyChanged(nameof(IsSearchVisible));
-        }
-
-        IsSearchVisible = true;
     }
 
     private void UpdateSearch()

@@ -346,6 +346,19 @@ public partial class MainWindow
         base.OnClosing(e);
     }
 
+    private void Find_CanExecute(object sender, CanExecuteRoutedEventArgs e)
+    {
+        e.CanExecute = DataContext is MainViewModel { IsDsmTabSelected: true };
+    }
+
+    private void Find_Executed(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (DataContext is MainViewModel mainVm)
+        {
+            mainVm.ActiveDsmTab?.Matrix.RequestSearch();
+        }
+    }
+
     private void WebSearchBox_IsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         // Focus the box (and select its text) when the search row slides open.

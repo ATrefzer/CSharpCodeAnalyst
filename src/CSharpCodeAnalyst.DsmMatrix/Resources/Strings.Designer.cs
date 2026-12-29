@@ -124,11 +124,11 @@ namespace CSharpCodeAnalyst.DsmMatrix.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Close the search (Esc).
+        ///   Looks up a localized string similar to Clear search.
         /// </summary>
-        public static string Search_Close {
+        public static string Search_Clear {
             get {
-                return ResourceManager.GetString("Search_Close", resourceCulture);
+                return ResourceManager.GetString("Search_Clear", resourceCulture);
             }
         }
         
@@ -174,6 +174,15 @@ namespace CSharpCodeAnalyst.DsmMatrix.Resources {
         public static string Search_OneMatch {
             get {
                 return ResourceManager.GetString("Search_OneMatch", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Find by element name... (Ctrl+F).
+        /// </summary>
+        public static string Search_Placeholder {
+            get {
+                return ResourceManager.GetString("Search_Placeholder", resourceCulture);
             }
         }
         

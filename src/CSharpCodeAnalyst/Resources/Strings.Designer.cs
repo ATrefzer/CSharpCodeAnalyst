@@ -1283,24 +1283,6 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Search.
-        /// </summary>
-        public static string Dsm_Search_Label {
-            get {
-                return ResourceManager.GetString("Dsm_Search_Label", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Find elements in the matrix (Ctrl+F).
-        /// </summary>
-        public static string Dsm_Search_Tooltip {
-            get {
-                return ResourceManager.GetString("Dsm_Search_Tooltip", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to DSM.
         /// </summary>
         public static string Dsm_TabHeader {

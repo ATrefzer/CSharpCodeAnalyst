@@ -68,10 +68,10 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <!-- Without an active DSM tab there is no command and the keys do nothing. -->
-    <Window.InputBindings>
-        <KeyBinding Key="F" Modifiers="Control" Command="{Binding ActiveDsmTab.Matrix.ShowSearchCommand}" />
-    </Window.InputBindings>
+    <!-- Ctrl+F puts the cursor into the search box of the selected tab. -->
+    <Window.CommandBindings>
+        <CommandBinding Command="Find" CanExecute="Find_CanExecute" Executed="Find_Executed" />
+    </Window.CommandBindings>
 
     <Grid>
         <Grid.RowDefinitions>
@@ -696,15 +696,6 @@
                             <ToolTip Content="{x:Static resources:Strings.Dsm_FullMatrix_Tooltip}" />
                         </RibbonButton.ToolTip>
                     </RibbonButton>
-
-                    <RibbonToggleButton Label="{x:Static resources:Strings.Dsm_Search_Label}"
-                                        LargeImageSource="/Resources/search_32.png"
-                                        IsChecked="{Binding ActiveDsmTab.Matrix.IsSearchVisible, Mode=TwoWay, FallbackValue=False}"
-                                        KeyTip="SE">
-                        <RibbonToggleButton.ToolTip>
-                            <ToolTip Content="{x:Static resources:Strings.Dsm_Search_Tooltip}" />
-                        </RibbonToggleButton.ToolTip>
-                    </RibbonToggleButton>
 
                     <RibbonToggleButton Label="{x:Static resources:Strings.Dsm_CompactHeaders_Label}"
                                         LargeImageSource="/Resources/collapse-all_32.png"

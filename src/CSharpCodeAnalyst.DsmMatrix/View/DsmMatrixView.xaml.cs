@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Threading;
 using CSharpCodeAnalyst.DsmMatrix.Layout;
 using CSharpCodeAnalyst.DsmMatrix.Model;
 
@@ -120,6 +119,7 @@ public partial class DsmMatrixView
         if (_viewModel is not null)
         {
             PropertyChangedEventManager.RemoveHandler(_viewModel, OnViewModelPropertyChanged, string.Empty);
+            WeakEventManager<DsmMatrixViewModel, EventArgs>.RemoveHandler(_viewModel, nameof(DsmMatrixViewModel.SearchRequested), OnSearchRequested);
         }
 
         _viewModel = e.NewValue as DsmMatrixViewModel;
@@ -129,6 +129,7 @@ public partial class DsmMatrixView
         }
 
         PropertyChangedEventManager.AddHandler(_viewModel, OnViewModelPropertyChanged, string.Empty);
+        WeakEventManager<DsmMatrixViewModel, EventArgs>.AddHandler(_viewModel, nameof(DsmMatrixViewModel.SearchRequested), OnSearchRequested);
         HorizontalBar.Value = 0;
         VerticalBar.Value = 0;
         UpdateHeaderSizes();
@@ -158,27 +159,25 @@ public partial class DsmMatrixView
             case nameof(DsmMatrixViewModel.CurrentMatch):
                 ScrollToCurrentMatch();
                 break;
-            case nameof(DsmMatrixViewModel.IsSearchVisible):
-                OnSearchVisibilityChanged();
-                break;
         }
     }
 
-    private void OnSearchVisibilityChanged()
+    private void OnSearchRequested(object? sender, EventArgs e)
     {
-        if (!_viewModel!.IsSearchVisible)
-        {
-            // Text that still waits for the delay would arrive after the search was cleared.
-            CommitSearchText();
-            return;
-        }
+        SearchBox.Focus();
+        SearchBox.SelectAll();
+    }
 
-        // Only possible after the box became visible.
-        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
-        {
-            SearchBox.Focus();
-            SearchBox.SelectAll();
-        });
+    private void OnClearSearch(object sender, RoutedEventArgs e)
+    {
+        ClearSearch();
+    }
+
+    /// <summary>Starts with the box and not with the view model, which does not know text that still waits for the delay.</summary>
+    private void ClearSearch()
+    {
+        SearchBox.Clear();
+        CommitSearchText();
     }
 
     private void CommitSearchText()
@@ -197,7 +196,7 @@ public partial class DsmMatrixView
                 e.Handled = true;
                 break;
             case Key.Escape:
-                _viewModel?.CloseSearchCommand.Execute(null);
+                ClearSearch();
                 e.Handled = true;
                 break;
         }
