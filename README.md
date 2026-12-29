@@ -359,9 +359,10 @@ https://github.com/Kryptos-FR/markdig.wpf / https://github.com/xoofx/markdig
 - The optional MCP server, which lets an AI assistant query the loaded code graph, is built on the
 **Model Context Protocol C# SDK** (`ModelContextProtocol.Core`), licensed under Apache-2.0.
 https://github.com/modelcontextprotocol/csharp-sdk
-- The dependency structure matrix on the DSM tab is the viewer from **DsmSuite**, licensed under
-GPL-3.0-or-later (same as this project) and originally MIT-licensed by jmuijsenberg. A modified
-subset of it is vendored under [ThirdParty/DsmSuite](ThirdParty/DsmSuite/).
+- The dependency structure matrix on the DSM tab is modelled on the viewer from **DsmSuite**
+(GPL-3.0-or-later, originally MIT-licensed by jmuijsenberg). Its layout, colours and controls follow that
+viewer. Earlier versions of this application contained a modified subset of its source code; the current matrix
+is an implementation of our own.
 https://github.com/ernstaii/dsmsuite.sourcecode / https://github.com/dsmsuite/dsmsuite.sourcecode
 
 For complete third-party license information, see the [ThirdParty/Notices](ThirdParty/Notices/) folder.

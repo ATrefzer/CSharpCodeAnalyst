@@ -1,5 +1,15 @@
 # What's New
 
+# Unreleased
+
+## DSM
+- **New implementation of the matrix:** The DSM tab no longer uses a modified copy of the DsmSuite viewer. Colours, sorting and controls stay the same. Large matrices open and expand faster.
+- **Scroll bars keep their size:** They used to shrink together with the matrix when zooming out.
+- **Always a complete first row and column:** Scrolling now moves by whole rows and columns, so nothing is cut off at the top or on the left.
+- **Focus on this cell:** New name for *Show relation matrix* in the context menu of a cell. It still narrows the matrix to the consumer and the provider of that cell.
+
+> Files in the native DsmSuite format `.dsm` can no longer be opened. `.dsi` files can still be opened and exported.
+
 # Version v1.0.152
 
 ## C# Parser

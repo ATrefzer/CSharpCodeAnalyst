@@ -48,7 +48,7 @@ jobs:
 
       # Restore alone is not enough: MSBuildWorkspace's design-time build for the WPF
       # projects needs referenced projects' DLLs to physically exist (e.g.
-      # ThirdParty/DsmSuite/DsmSuite.DsmViewer.View). Without a real build first, -validate
+      # src/CSharpCodeAnalyst.DsmMatrix). Without a real build first, -validate
       # logs "Parser failures" for those projects but still exits 0 on an incomplete graph -
       # confirmed by reproducing it locally.
       - name: Build
