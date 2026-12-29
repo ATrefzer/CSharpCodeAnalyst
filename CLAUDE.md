@@ -203,11 +203,12 @@ The server is opened from **Home → MCP → Start MCP server**; nothing listens
 - **`Layout/`** — `DsmLayout.Create` turns the model, the expanded elements and the focus into a snapshot of the visible rows, headers and populated cells. It is replaced as a whole, never changed. `DsmGeometry` holds the measures.
 - **`View/`** — `DsmMatrixViewModel` and `DsmMatrixView`. The app sets the view model as `DataContext` and binds its ribbon commands to it (`Shared/Tabs/DsmTabViewModel`, `MainWindow.xaml`).
 
-**Appendix A of `Documentation/dsm-tutorial.md` describes what the user sees and how to operate it** (row = provider, column = consumer, the colours, the indicator bars, the fills when zoomed out, keyboard and wheel). Read it before changing the semantics of the view and keep it in sync, because most of it is not labelled in the UI.
+**Appendix A of `Documentation/dsm-tutorial.md` describes what the user sees and how to operate it** (row = provider, column = consumer, the colours, the indicator bars, the fills when zoomed out, the search, keyboard and wheel). Read it before changing the semantics of the view and keep it in sync, because most of it is not labelled in the UI.
 
 What is easy to break:
 - **The surfaces draw only the visible section, and scale while drawing.** A layout transform instead would shrink the scroll bars with the matrix.
 - **Hovering must not redraw the cells.** The crosshair is a separate layer whose bands are only moved. Drawing it into the cells makes large matrices stutter.
+- **The search marks, it never hides** (`Model/DsmSearch`, state in `DsmMatrixViewModel`). It is redrawn in the headers only, not in the cells. The delay while typing is in the binding of the search box, because the view model has no dispatcher.
 - **The scroll offsets of the surfaces are whole cells** (`DsmGeometry.SnapToCell`), set in `DsmMatrixView.OnScrolled`. Do not bind them to the scroll bars directly, or the first row is cut off again.
 - **A surface needs a `ToolTip` before the mouse enters it**, and `UpdateHover` after everything that moves the content below a mouse that stands still. WPF raises no mouse move in that case. It also positions a tooltip only when it opens, so `DsmSurface` owns its `ToolTip` and moves it from item to item.
 - **The headers grow with the zoom and are limited to half of the view** (`DsmMatrixView.UpdateHeaderSizes`). Without the limit there is no room left for the cells.

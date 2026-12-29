@@ -405,6 +405,21 @@ The bar on the right edge of each row header is **relative to the row you last c
 
 It needs a **row** selection. Clicking a column header draws the crosshair but clears the bars.
 
+### Search
+
+**Ctrl + F**, or **Search** on the **DSM Tools → DSM** ribbon tab, opens a search box above the matrix. The search only marks elements, it never hides any:
+
+| Appearance | Meaning |
+|---|---|
+| **Yellow header** | The element matches |
+| Yellow number beside a row, yellow edge below a column header | So many matches are hidden inside this collapsed element |
+
+* **Enter** goes to the next match, **Shift + Enter** to the previous one. The matrix expands whatever hides the match, selects its row, and scrolls there. After the last match it starts again.
+* **Esc** closes the search and removes the marks. The selection and the expanded elements stay.
+* The search looks at the **name** of an element, not at its path. Otherwise every type inside a matching assembly would match as well.
+* The syntax is the same as in the other search boxes: a space means *and*, `|` means *or*, a leading `-` excludes, `type:interface` finds a kind of element, and capitals find the parts of a name (`MVM` finds `MainViewModel`).
+* While the matrix is narrowed with *Focus on this cell*, only the visible part is searched. The number of matches then says *in focus*.
+
 ### Controls
 
 * **Ctrl + mouse wheel** zooms the matrix, up to 400%. The headers grow as well, but never take more than half of the view.
@@ -413,6 +428,7 @@ It needs a **row** selection. Clicking a column header draws the crosshair but c
 * **Click the arrow on a row header** to expand or collapse; hold **Shift** to do it recursively. The arrow and the name of an expanded element stay visible while you scroll through its content.
 * **Hover a cell** for consumer, provider, and weight; **hover a header** for the element's full name and type.
 * **Right-click a cell → Focus on this cell** narrows the view to that cell's consumer and provider subtrees.
+* **Ctrl + F** searches for elements, see above.
 * **DSM Tools → DSM** ribbon tab:
   * **Full matrix** restores the full matrix (undoes *Focus on this cell*) and resets the zoom to 100%.
   * **Compact headers** switches column headers between name plus number and number alone.

@@ -8,12 +8,13 @@ public sealed class DsmElement
 {
     private readonly List<DsmElement> _children = [];
 
-    internal DsmElement(string name, string typeName, DsmElement? parent, string? codeElementId)
+    internal DsmElement(string name, string typeName, DsmElement? parent, string? codeElementId, bool isGenerated)
     {
         Name = name;
         TypeName = typeName;
         Parent = parent;
         CodeElementId = codeElementId;
+        IsGenerated = isGenerated;
         Level = parent is null ? 0 : parent.Level + 1;
         parent?._children.Add(this);
     }
@@ -25,6 +26,9 @@ public sealed class DsmElement
 
     /// <summary>Id in the code graph, or null when the matrix was not built from one.</summary>
     public string? CodeElementId { get; }
+
+    /// <summary>Written by a tool and not by a person. Always false when the source does not know it.</summary>
+    public bool IsGenerated { get; }
 
     public DsmElement? Parent { get; }
 

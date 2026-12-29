@@ -51,4 +51,36 @@
   <data name="Weight" xml:space="preserve">
     <value>Weight</value>
   </data>
+  <data name="Search_Close" xml:space="preserve">
+    <value>Close the search (Esc)</value>
+  </data>
+  <data name="Search_InFocus" xml:space="preserve">
+    <value>{0} in focus</value>
+  </data>
+  <data name="Search_Matches" xml:space="preserve">
+    <value>{0} matches</value>
+  </data>
+  <data name="Search_Next" xml:space="preserve">
+    <value>Next match (Enter)</value>
+  </data>
+  <data name="Search_NoMatches" xml:space="preserve">
+    <value>No matches</value>
+  </data>
+  <data name="Search_OneMatch" xml:space="preserve">
+    <value>1 match</value>
+  </data>
+  <data name="Search_Position" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="Search_Previous" xml:space="preserve">
+    <value>Previous match (Shift+Enter)</value>
+  </data>
+  <data name="Search_Tooltip" xml:space="preserve">
+    <value>Search in the element names. Press ENTER to go to the next match.
+
+Logical operations: space = AND, '|' = OR
+Exclude a term = prefix it with '-' (e.g. "-Test")
+Search for type = type:xxx
+Search with resharper style = Use at least one uppercase character in a search term.</value>
+  </data>
 </root>

@@ -2086,4 +2086,10 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
   <data name="AllDeepRelationships" xml:space="preserve">
     <value>All (_deep)</value>
   </data>
+  <data name="Dsm_Search_Label" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="Dsm_Search_Tooltip" xml:space="preserve">
+    <value>Find elements in the matrix (Ctrl+F)</value>
+  </data>
 </root>

@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Threading;
 using CSharpCodeAnalyst.DsmMatrix.Layout;
 using CSharpCodeAnalyst.DsmMatrix.Model;
 
@@ -154,6 +155,72 @@ public partial class DsmMatrixView
             case nameof(DsmMatrixViewModel.SelectedColumn):
                 UpdateCrosshair();
                 break;
+            case nameof(DsmMatrixViewModel.CurrentMatch):
+                ScrollToCurrentMatch();
+                break;
+            case nameof(DsmMatrixViewModel.IsSearchVisible):
+                OnSearchVisibilityChanged();
+                break;
+        }
+    }
+
+    private void OnSearchVisibilityChanged()
+    {
+        if (!_viewModel!.IsSearchVisible)
+        {
+            // Text that still waits for the delay would arrive after the search was cleared.
+            CommitSearchText();
+            return;
+        }
+
+        // Only possible after the box became visible.
+        Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+        {
+            SearchBox.Focus();
+            SearchBox.SelectAll();
+        });
+    }
+
+    private void CommitSearchText()
+    {
+        SearchBox.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+    }
+
+    private void OnSearchBoxKeyDown(object sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Enter:
+                CommitSearchText();
+                var command = Keyboard.Modifiers == ModifierKeys.Shift ? _viewModel?.PreviousMatchCommand : _viewModel?.NextMatchCommand;
+                command?.Execute(null);
+                e.Handled = true;
+                break;
+            case Key.Escape:
+                _viewModel?.CloseSearchCommand.Execute(null);
+                e.Handled = true;
+                break;
+        }
+    }
+
+    /// <summary>Row and column of an element are both of interest, so both headers become visible.</summary>
+    private void ScrollToCurrentMatch()
+    {
+        if (_viewModel?.Layout.FindHeader(_viewModel.CurrentMatch) is { } header)
+        {
+            ScrollIntoView(VerticalBar, header.FirstRow);
+            ScrollIntoView(HorizontalBar, header.FirstRow);
+        }
+    }
+
+    /// <summary>Does not move what is already visible, otherwise puts it in the middle.</summary>
+    private static void ScrollIntoView(ScrollBar bar, int index)
+    {
+        var start = index * DsmGeometry.Pitch;
+        var offset = DsmGeometry.SnapToCell(bar.Value);
+        if (start < offset || start + DsmGeometry.Pitch > offset + bar.ViewportSize)
+        {
+            bar.Value = DsmGeometry.SnapToCell(start - (bar.ViewportSize - DsmGeometry.Pitch) / 2);
         }
     }
 

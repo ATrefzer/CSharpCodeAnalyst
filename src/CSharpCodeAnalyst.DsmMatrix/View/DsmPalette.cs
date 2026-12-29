@@ -23,6 +23,9 @@ internal static class DsmPalette
         Color.FromRgb(0x74, 0x8C, 0x9E)
     ];
 
+    private static readonly Color MatchColor = Color.FromRgb(0xFF, 0xDD, 0x4A);
+    private static readonly SolidColorBrush SelectedMatch = Frozen(Darken(MatchColor));
+
     private static readonly SolidColorBrush[] DepthBrushes = DepthColors.Select(Frozen).ToArray();
     private static readonly SolidColorBrush[] SelectedDepthBrushes = DepthColors.Select(color => Frozen(Darken(color))).ToArray();
 
@@ -41,6 +44,9 @@ internal static class DsmPalette
     /// <summary>What you hunt for in a matrix, so it is the only warm color.</summary>
     public static SolidColorBrush Cycle { get; } = Frozen(Color.FromRgb(0xCF, 0x5C, 0x3C));
 
+    /// <summary>A match of the search. The brightest color in the matrix, and far enough from a cycle.</summary>
+    public static SolidColorBrush Match { get; } = Frozen(MatchColor);
+
     public static SolidColorBrush Consumer { get; } = Frozen(Color.FromRgb(0x6F, 0xA8, 0x4B));
 
     public static SolidColorBrush Provider { get; } = Frozen(Color.FromRgb(0x4A, 0x8D, 0xC4));
@@ -57,10 +63,21 @@ internal static class DsmPalette
         return (isSelected ? SelectedDepthBrushes : DepthBrushes)[level % DepthColors.Length];
     }
 
-    /// <summary>The color for text on <see cref="GetDepthBrush" />. Only the two darkest selected levels need light text.</summary>
-    public static SolidColorBrush GetDepthTextBrush(int level, bool isSelected)
+    /// <summary>The background of a header. A match of the search is more important than the depth.</summary>
+    public static SolidColorBrush GetHeaderBrush(int level, bool isSelected, bool isMatch)
     {
-        return isSelected && level % DepthColors.Length >= 2 ? LightText : Text;
+        if (isMatch)
+        {
+            return isSelected ? SelectedMatch : Match;
+        }
+
+        return GetDepthBrush(level, isSelected);
+    }
+
+    /// <summary>The color for text on <see cref="GetHeaderBrush" />. Only the two darkest selected levels need light text.</summary>
+    public static SolidColorBrush GetHeaderTextBrush(int level, bool isSelected, bool isMatch)
+    {
+        return isSelected && !isMatch && level % DepthColors.Length >= 2 ? LightText : Text;
     }
 
     private static Color Darken(Color color)

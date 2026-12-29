@@ -89,7 +89,7 @@ public sealed class CodeGraphDsmBuilder
         }
 
         var parent = ancestor is null ? null : AddWithAncestors(ancestor);
-        var element = _builder.AddElement(name, codeElement.ElementType.ToString(), parent, codeElement.Id);
+        var element = _builder.AddElement(name, codeElement.ElementType.ToString(), parent, codeElement.Id, codeElement.IsGenerated);
         _elements[codeElement.Id] = element;
         return element;
     }

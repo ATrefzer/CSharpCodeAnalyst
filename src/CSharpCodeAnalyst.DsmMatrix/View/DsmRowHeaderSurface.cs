@@ -22,6 +22,13 @@ internal sealed class DsmRowHeaderSurface() : DsmSurface(HeaderFontSize)
 
     private const double NameOrderGap = 8;
 
+    /// <summary>Space around the number of matches inside a collapsed element.</summary>
+    private const double BadgePadding = 6;
+
+    private const double BadgeHeight = 16;
+
+    private static readonly Pen BadgeBorder = CreateBadgeBorder();
+
     /// <summary>The arrow points right, or down when the element is expanded. Drawn from the top left corner.</summary>
     private static readonly Geometry CollapsedArrow = Geometry.Parse("M 4,4 L 12,8.5 L 4,13 Z");
 
@@ -32,7 +39,8 @@ internal sealed class DsmRowHeaderSurface() : DsmSurface(HeaderFontSize)
 
     protected override void OnViewModelChanged(string? propertyName)
     {
-        if (propertyName is nameof(DsmMatrixViewModel.Layout) or nameof(DsmMatrixViewModel.Zoom) or nameof(DsmMatrixViewModel.SelectedRow))
+        if (propertyName is nameof(DsmMatrixViewModel.Layout) or nameof(DsmMatrixViewModel.Zoom) or nameof(DsmMatrixViewModel.SelectedRow)
+            or nameof(DsmMatrixViewModel.Search))
         {
             InvalidateVisual();
         }
@@ -48,6 +56,7 @@ internal sealed class DsmRowHeaderSurface() : DsmSurface(HeaderFontSize)
         var layout = viewModel.Layout;
         var (firstRow, endRow) = DsmGeometry.VisibleRange(VerticalOffset, VisibleHeight, layout.Size);
         var showText = IsHeaderTextReadable(viewModel);
+        var orderWidth = GetOrderWidth(layout);
 
         foreach (var header in layout.Headers)
         {
@@ -63,10 +72,13 @@ internal sealed class DsmRowHeaderSurface() : DsmSurface(HeaderFontSize)
             }
 
             var isSelected = viewModel.SelectedRow == header.Element;
-            dc.DrawRectangle(DsmPalette.GetDepthBrush(header.Element.Level, isSelected), null, rect);
+            var isMatch = viewModel.Search.IsMatch(header.Element);
+            dc.DrawRectangle(DsmPalette.GetHeaderBrush(header.Element.Level, isSelected, isMatch), null, rect);
+            var nameRight = rect.Right - OrderMargin - orderWidth - NameOrderGap;
             if (!header.IsExpanded)
             {
                 DrawIndicator(dc, rect, viewModel.GetRelationToSelectedRow(header.Element));
+                nameRight = DrawBadge(dc, rect, nameRight, viewModel.Search.CountInside(header.Element), showText);
             }
 
             if (!showText)
@@ -74,14 +86,14 @@ internal sealed class DsmRowHeaderSurface() : DsmSurface(HeaderFontSize)
                 continue;
             }
 
-            var textBrush = DsmPalette.GetDepthTextBrush(header.Element.Level, isSelected);
+            var textBrush = DsmPalette.GetHeaderTextBrush(header.Element.Level, isSelected, isMatch);
             if (header.IsExpanded)
             {
                 DrawStripText(dc, header, rect, textBrush);
             }
             else
             {
-                DrawRowText(dc, header, rect, textBrush);
+                DrawRowText(dc, header, rect, nameRight, textBrush);
             }
 
             if (header.IsExpandable)
@@ -147,7 +159,7 @@ internal sealed class DsmRowHeaderSurface() : DsmSurface(HeaderFontSize)
         name?.DrawRotated(dc, rect.X + DsmGeometry.CellSize / 2, top);
     }
 
-    private void DrawRowText(DrawingContext dc, DsmHeader header, Rect rect, Brush textBrush)
+    private void DrawRowText(DrawingContext dc, DsmHeader header, Rect rect, double nameRight, Brush textBrush)
     {
         var centerY = rect.Y + rect.Height / 2;
 
@@ -159,8 +171,42 @@ internal sealed class DsmRowHeaderSurface() : DsmSurface(HeaderFontSize)
         }
 
         var nameLeft = rect.X + ArrowSpace;
-        Texts.Get(DsmMatrixViewModel.GetDisplayName(header.Element), orderLeft - NameOrderGap - nameLeft, textBrush)
+        Texts.Get(DsmMatrixViewModel.GetDisplayName(header.Element), nameRight - nameLeft, textBrush)
             ?.Draw(dc, nameLeft, centerY);
+    }
+
+    /// <summary>Shows how many matches of the search are hidden inside a collapsed element.</summary>
+    /// <returns>Where the name has to end.</returns>
+    private double DrawBadge(DrawingContext dc, Rect rect, double right, int count, bool showText)
+    {
+        if (count == 0)
+        {
+            return right;
+        }
+
+        var text = Texts.Get(count.ToString(CultureInfo.InvariantCulture));
+        var width = text.Width + 2 * BadgePadding;
+        var left = right - width;
+        if (left < rect.X + ArrowSpace)
+        {
+            return right;
+        }
+
+        var centerY = rect.Y + rect.Height / 2;
+        dc.DrawRoundedRectangle(DsmPalette.Match, BadgeBorder, new Rect(left, centerY - BadgeHeight / 2, width, BadgeHeight), BadgeHeight / 2, BadgeHeight / 2);
+        if (showText)
+        {
+            text.Draw(dc, left + BadgePadding, centerY);
+        }
+
+        return left - NameOrderGap;
+    }
+
+    private static Pen CreateBadgeBorder()
+    {
+        var pen = new Pen(DsmPalette.Text, 1);
+        pen.Freeze();
+        return pen;
     }
 
     private static void DrawIndicator(DrawingContext dc, Rect rect, DsmRelation relation)

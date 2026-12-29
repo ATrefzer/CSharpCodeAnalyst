@@ -124,6 +124,92 @@ namespace CSharpCodeAnalyst.DsmMatrix.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Close the search (Esc).
+        /// </summary>
+        public static string Search_Close {
+            get {
+                return ResourceManager.GetString("Search_Close", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} in focus.
+        /// </summary>
+        public static string Search_InFocus {
+            get {
+                return ResourceManager.GetString("Search_InFocus", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} matches.
+        /// </summary>
+        public static string Search_Matches {
+            get {
+                return ResourceManager.GetString("Search_Matches", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Next match (Enter).
+        /// </summary>
+        public static string Search_Next {
+            get {
+                return ResourceManager.GetString("Search_Next", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to No matches.
+        /// </summary>
+        public static string Search_NoMatches {
+            get {
+                return ResourceManager.GetString("Search_NoMatches", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to 1 match.
+        /// </summary>
+        public static string Search_OneMatch {
+            get {
+                return ResourceManager.GetString("Search_OneMatch", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} of {1}.
+        /// </summary>
+        public static string Search_Position {
+            get {
+                return ResourceManager.GetString("Search_Position", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Previous match (Shift+Enter).
+        /// </summary>
+        public static string Search_Previous {
+            get {
+                return ResourceManager.GetString("Search_Previous", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Search in the element names. Press ENTER to go to the next match.
+        ///
+        ///Logical operations: space = AND, &apos;|&apos; = OR
+        ///Exclude a term = prefix it with &apos;-&apos; (e.g. &quot;-Test&quot;)
+        ///Search for type = type:xxx
+        ///Search with resharper style = Use at least one uppercase character in a search term..
+        /// </summary>
+        public static string Search_Tooltip {
+            get {
+                return ResourceManager.GetString("Search_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Element {0}.
         /// </summary>
         public static string ToolTip_ElementTitle {

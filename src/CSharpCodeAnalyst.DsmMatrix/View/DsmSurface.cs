@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -187,6 +188,13 @@ internal abstract class DsmSurface : FrameworkElement
     protected static bool IsHeaderTextReadable(DsmMatrixViewModel viewModel)
     {
         return viewModel.Zoom * HeaderFontSize >= MinHeaderFontSize;
+    }
+
+    /// <summary>All digits have the same width, so the largest number is also the widest one.</summary>
+    protected double GetOrderWidth(DsmLayout layout)
+    {
+        var largest = layout.Rows.Max(row => row.Element.Order);
+        return Texts.Get(largest.ToString(CultureInfo.InvariantCulture)).Width;
     }
 
     protected static Rect GetCellRect(int column, int row)

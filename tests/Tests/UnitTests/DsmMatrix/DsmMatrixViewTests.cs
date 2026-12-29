@@ -233,6 +233,59 @@ public class DsmMatrixViewTests
     }
 
     [Test]
+    public void Search_Enter_DoesNotWaitForTheDelayAndScrollsToTheMatch()
+    {
+        _viewModel.ShowSearchCommand.Execute(null);
+        WaitForLayout();
+        var box = (TextBox)_view.FindName("SearchBox")!;
+        Assert.That(box.IsVisible, Is.True);
+
+        box.Text = "Type150";
+        Press(box, Key.Enter);
+
+        var index = _viewModel.Layout.FindIndex(_viewModel.SelectedRow)!.Value;
+        var cells = GetSurface("Cells");
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.SelectedRow!.Name, Is.EqualTo("Type150"));
+            Assert.That(index * DsmGeometry.Pitch, Is.InRange(cells.VerticalOffset, cells.VerticalOffset + _verticalBar.ViewportSize - DsmGeometry.Pitch));
+            Assert.That(index * DsmGeometry.Pitch, Is.InRange(cells.HorizontalOffset, cells.HorizontalOffset + cells.ActualWidth - DsmGeometry.Pitch));
+        });
+        AssertFirstRowIsComplete();
+    }
+
+    [Test]
+    public void Search_EnterOnAVisibleMatch_DoesNotScroll()
+    {
+        _viewModel.SearchText = "Type3";
+        _viewModel.NextMatchCommand.Execute(null);
+        WaitForLayout();
+
+        Assert.That(GetVerticalOffset(), Is.EqualTo(0));
+    }
+
+    [Test]
+    public async Task Search_EscapeWhileTyping_LeavesNothingBehind()
+    {
+        _viewModel.ShowSearchCommand.Execute(null);
+        WaitForLayout();
+        var box = (TextBox)_view.FindName("SearchBox")!;
+
+        box.Text = "Type1";
+        Press(box, Key.Escape);
+
+        // Longer than the delay of the search box.
+        await Task.Delay(500);
+        WaitForLayout();
+        Assert.Multiple(() =>
+        {
+            Assert.That(box.IsVisible, Is.False);
+            Assert.That(box.Text, Is.Empty);
+            Assert.That(_viewModel.Search.Matches, Is.Empty);
+        });
+    }
+
+    [Test]
     public void DraggingTheThumb_TheFirstVisibleRowIsComplete()
     {
         _verticalBar.Value = 100;
@@ -274,6 +327,13 @@ public class DsmMatrixViewTests
         }
 
         return result;
+    }
+
+    private static void Press(UIElement element, Key key)
+    {
+        var source = PresentationSource.FromVisual(element)!;
+        element.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent });
+        WaitForLayout();
     }
 
     private void Zoom(int steps)

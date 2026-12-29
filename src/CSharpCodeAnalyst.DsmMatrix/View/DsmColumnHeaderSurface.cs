@@ -21,6 +21,9 @@ internal sealed class DsmColumnHeaderSurface() : DsmSurface(HeaderFontSize)
     /// <summary>Space between the headers and the first row.</summary>
     private const double BottomMargin = 7;
 
+    /// <summary>Height of the mark for matches of the search inside a collapsed element.</summary>
+    private const double MatchMarkHeight = 5;
+
     /// <summary>Without names there is still room for this number, so the height rarely changes.</summary>
     private const int MinOrder = 9999;
 
@@ -35,6 +38,7 @@ internal sealed class DsmColumnHeaderSurface() : DsmSurface(HeaderFontSize)
                 InvalidateVisual();
                 break;
             case nameof(DsmMatrixViewModel.SelectedColumn):
+            case nameof(DsmMatrixViewModel.Search):
                 InvalidateVisual();
                 break;
         }
@@ -74,19 +78,25 @@ internal sealed class DsmColumnHeaderSurface() : DsmSurface(HeaderFontSize)
             var center = rect.X + rect.Width / 2;
 
             var isSelected = viewModel.SelectedColumn == element;
-            dc.DrawRectangle(DsmPalette.GetDepthBrush(element.Level, isSelected), null, rect);
+            var isMatch = viewModel.Search.IsMatch(element);
+            dc.DrawRectangle(DsmPalette.GetHeaderBrush(element.Level, isSelected, isMatch), null, rect);
+            if (!isMatch && viewModel.Search.CountInside(element) > 0)
+            {
+                dc.DrawRectangle(DsmPalette.Match, null, new Rect(rect.X, Math.Max(0, height - MatchMarkHeight), rect.Width, MatchMarkHeight));
+            }
+
             if (!showText)
             {
                 continue;
             }
 
-            var textBrush = DsmPalette.GetDepthTextBrush(element.Level, isSelected);
+            var textBrush = DsmPalette.GetHeaderTextBrush(element.Level, isSelected, isMatch);
             var order = Texts.Get(element.Order.ToString(CultureInfo.InvariantCulture), textBrush);
             order.DrawRotated(dc, center, TextMargin + orderWidth - order.Width);
 
             if (viewModel.ColumnNamesVisible)
             {
-                Texts.Get(DsmMatrixViewModel.GetDisplayName(element), height - nameTop - DsmGeometry.Gap, textBrush)
+                Texts.Get(DsmMatrixViewModel.GetDisplayName(element), height - nameTop - MatchMarkHeight - DsmGeometry.Gap, textBrush)
                     ?.DrawRotated(dc, center, nameTop);
             }
         }
@@ -123,12 +133,5 @@ internal sealed class DsmColumnHeaderSurface() : DsmSurface(HeaderFontSize)
 
         var minWidth = Texts.Get(MinOrder.ToString(CultureInfo.InvariantCulture)).Width;
         return Math.Max(minWidth, GetOrderWidth(viewModel.Layout)) + 2 * TextMargin;
-    }
-
-    /// <summary>All digits have the same width, so the largest number is also the widest one.</summary>
-    private double GetOrderWidth(DsmLayout layout)
-    {
-        var largest = layout.Rows.Max(row => row.Element.Order);
-        return Texts.Get(largest.ToString(CultureInfo.InvariantCulture)).Width;
     }
 }

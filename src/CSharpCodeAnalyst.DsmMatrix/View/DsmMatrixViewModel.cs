@@ -38,6 +38,8 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
     private readonly HashSet<DsmElement> _expanded = [];
     private readonly DsmModel _model;
     private readonly RelayCommand _focusOnCellCommand;
+    private readonly RelayCommand _nextMatchCommand;
+    private readonly RelayCommand _previousMatchCommand;
 
     /// <summary>The elements of the cell in focus, or null while the full matrix is shown.</summary>
     private HashSet<DsmElement>? _included;
@@ -50,6 +52,10 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
 
         ShowFullMatrixCommand = new RelayCommand(ShowFullMatrix);
         _focusOnCellCommand = new RelayCommand(FocusOnCell, () => SelectedRow is not null && SelectedColumn is not null);
+        ShowSearchCommand = new RelayCommand(ShowSearch);
+        CloseSearchCommand = new RelayCommand(() => IsSearchVisible = false);
+        _nextMatchCommand = new RelayCommand(() => GoToMatch(1), () => Search.Matches.Count > 0);
+        _previousMatchCommand = new RelayCommand(() => GoToMatch(-1), () => Search.Matches.Count > 0);
     }
 
     public DsmLayout Layout { get; private set; }
@@ -83,6 +89,80 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
     public int? HoveredRow { get; private set; }
 
     public int? HoveredColumn { get; private set; }
+
+    /// <summary>Hiding the search also ends it.</summary>
+    public bool IsSearchVisible
+    {
+        get;
+        set
+        {
+            SetField(ref field, value);
+            if (!value)
+            {
+                SearchText = string.Empty;
+            }
+        }
+    }
+
+    public string SearchText
+    {
+        get;
+        set
+        {
+            if (field != value)
+            {
+                field = value;
+                OnPropertyChanged(nameof(SearchText));
+                UpdateSearch();
+            }
+        }
+    } = string.Empty;
+
+    /// <summary>What matches <see cref="SearchText" />. Marks elements, but never hides any.</summary>
+    public DsmSearch Search { get; private set; } = DsmSearch.Empty;
+
+    /// <summary>The match the search went to last. Raised again when it goes to the same one.</summary>
+    public DsmElement? CurrentMatch { get; private set; }
+
+    public string SearchResultText
+    {
+        get
+        {
+            if (string.IsNullOrWhiteSpace(SearchText))
+            {
+                return string.Empty;
+            }
+
+            var count = Search.Matches.Count;
+            var text = (Search.FindIndex(CurrentMatch), count) switch
+            {
+                (_, 0) => Strings.Search_NoMatches,
+                ({ } index, _) => string.Format(Strings.Search_Position, index + 1, count),
+                (_, 1) => Strings.Search_OneMatch,
+                _ => string.Format(Strings.Search_Matches, count)
+            };
+
+            // Otherwise it would look as if an element did not exist at all.
+            return _included is null ? text : string.Format(Strings.Search_InFocus, text);
+        }
+    }
+
+    /// <summary>Opens the search, or returns to it if it is already open.</summary>
+    public ICommand ShowSearchCommand { get; }
+
+    public ICommand CloseSearchCommand { get; }
+
+    /// <summary>Goes to the next match and expands everything that hides it. Starts again after the last one.</summary>
+    public ICommand NextMatchCommand
+    {
+        get => _nextMatchCommand;
+    }
+
+    /// <inheritdoc cref="NextMatchCommand" />
+    public ICommand PreviousMatchCommand
+    {
+        get => _previousMatchCommand;
+    }
 
     /// <summary>Shows all elements again and resets the zoom.</summary>
     public ICommand ShowFullMatrixCommand { get; }
@@ -203,9 +283,63 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
         }
     }
 
+    private void ShowSearch()
+    {
+        if (IsSearchVisible)
+        {
+            // The view puts the cursor into the search box.
+            OnPropertyChanged(nameof(IsSearchVisible));
+        }
+
+        IsSearchVisible = true;
+    }
+
+    private void UpdateSearch()
+    {
+        Search = DsmSearch.Create(_model, SearchText, _included);
+        if (Search.FindIndex(CurrentMatch) is null)
+        {
+            CurrentMatch = null;
+        }
+
+        OnPropertyChanged(nameof(Search));
+        OnPropertyChanged(nameof(SearchResultText));
+        _nextMatchCommand.RaiseCanExecuteChanged();
+        _previousMatchCommand.RaiseCanExecuteChanged();
+    }
+
+    /// <param name="step">1 for the next match, -1 for the previous one.</param>
+    private void GoToMatch(int step)
+    {
+        var count = Search.Matches.Count;
+        if (count == 0)
+        {
+            return;
+        }
+
+        // Without a current match forward starts with the first one and backward with the last one.
+        var start = Search.FindIndex(CurrentMatch) ?? (step > 0 ? -1 : count);
+        CurrentMatch = Search.Matches[(start + step + count) % count];
+
+        if (Layout.FindHeader(CurrentMatch) is null)
+        {
+            for (var ancestor = CurrentMatch.Parent; ancestor is not null; ancestor = ancestor.Parent)
+            {
+                _expanded.Add(ancestor);
+            }
+
+            UpdateLayout();
+        }
+
+        Select(CurrentMatch, null);
+        OnPropertyChanged(nameof(SearchResultText));
+        OnPropertyChanged(nameof(CurrentMatch));
+    }
+
     private void ShowFullMatrix()
     {
         _included = null;
+        UpdateSearch();
         UpdateLayout();
         Zoom = 1.0;
     }
@@ -220,6 +354,7 @@ public sealed class DsmMatrixViewModel : INotifyPropertyChanged
         _included = [];
         Include(SelectedRow);
         Include(SelectedColumn);
+        UpdateSearch();
         UpdateLayout();
 
         // What is left is small. Opened from a zoomed out overview it would be tiny.

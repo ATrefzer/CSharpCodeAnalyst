@@ -93,6 +93,101 @@ public class DsmMatrixViewModelTests
     }
 
     [Test]
+    public void Search_MarksWithoutChangingWhatIsVisible()
+    {
+        _viewModel.SearchText = "a | x";
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Rows, Is.EqualTo(new[] { _app, _lib, _other }));
+            Assert.That(_viewModel.Search.Matches, Is.EqualTo(new[] { _app, _a, _x }));
+            Assert.That(_viewModel.Search.CountInside(_app), Is.EqualTo(1));
+            Assert.That(_viewModel.SelectedRow, Is.Null);
+            Assert.That(_viewModel.SearchResultText, Is.EqualTo("3 matches"));
+        });
+    }
+
+    [Test]
+    public void NextMatch_ExpandsThePathSelectsAndStartsAgain()
+    {
+        _viewModel.SearchText = "a | x";
+
+        var visited = new List<DsmElement?>();
+        var texts = new List<string>();
+        for (var i = 0; i < 4; i++)
+        {
+            _viewModel.NextMatchCommand.Execute(null);
+            visited.Add(_viewModel.SelectedRow);
+            texts.Add(_viewModel.SearchResultText);
+        }
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(visited, Is.EqualTo(new[] { _app, _a, _x, _app }));
+            Assert.That(texts, Is.EqualTo(new[] { "1 of 3", "2 of 3", "3 of 3", "1 of 3" }));
+            Assert.That(Rows, Is.EqualTo(new[] { _a, _b, _x, _other }), "only what hid a match is expanded");
+        });
+    }
+
+    [Test]
+    public void PreviousMatch_StartsWithTheLastOne()
+    {
+        _viewModel.SearchText = "a | x";
+
+        _viewModel.PreviousMatchCommand.Execute(null);
+        Assert.That(_viewModel.SelectedRow, Is.EqualTo(_x));
+
+        _viewModel.PreviousMatchCommand.Execute(null);
+        Assert.That(_viewModel.SelectedRow, Is.EqualTo(_a));
+    }
+
+    [Test]
+    public void Search_WithoutAMatch_SaysSo()
+    {
+        _viewModel.SearchText = "missing";
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.SearchResultText, Is.EqualTo("No matches"));
+            Assert.That(_viewModel.NextMatchCommand.CanExecute(null), Is.False);
+            Assert.That(() => _viewModel.NextMatchCommand.Execute(null), Throws.Nothing);
+        });
+    }
+
+    [Test]
+    public void Search_InFocus_FindsOnlyWhatIsShown()
+    {
+        _viewModel.Select(_lib, _other);
+        _viewModel.FocusOnCellCommand.Execute(null);
+
+        _viewModel.SearchText = "a | x";
+        Assert.That(_viewModel.Search.Matches, Is.EqualTo(new[] { _x }));
+        Assert.That(_viewModel.SearchResultText, Is.EqualTo("1 match in focus"));
+
+        _viewModel.ShowFullMatrixCommand.Execute(null);
+        Assert.That(_viewModel.Search.Matches, Is.EqualTo(new[] { _app, _a, _x }));
+        Assert.That(_viewModel.SearchResultText, Is.EqualTo("3 matches"));
+    }
+
+    [Test]
+    public void CloseSearch_RemovesTheMarksButKeepsTheSelection()
+    {
+        _viewModel.ShowSearchCommand.Execute(null);
+        _viewModel.SearchText = "x";
+        _viewModel.NextMatchCommand.Execute(null);
+
+        _viewModel.CloseSearchCommand.Execute(null);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_viewModel.IsSearchVisible, Is.False);
+            Assert.That(_viewModel.SearchText, Is.Empty);
+            Assert.That(_viewModel.Search.Matches, Is.Empty);
+            Assert.That(_viewModel.SelectedRow, Is.EqualTo(_x));
+        });
+    }
+
+    [Test]
     public void SelectionText_NamesOnlyWhatIsSelected()
     {
         Assert.That(_viewModel.SelectionText, Is.Empty);
