@@ -1,6 +1,6 @@
 # Dead Code
 
-Finds code that nothing in your solution references anymore. 
+Finds code that nothing in your solution references anymore.
 
 Run it from **Analyzers → Dead Code**.
 
@@ -14,58 +14,56 @@ You get a sortable table:
 | **Kind** | Class, Interface, Method, Field, Property... |
 | **Access** | Public, private, internal, etc. |
 | **Confidence** | How much you can trust the finding (see below) |
-| **Notes** | Anything worth knowing. |
+| **Notes** | Anything worth knowing (see below) |
+
+- **One class, one row.** If a whole class is dead, you get a single row for the class, not one per method. If only some of its methods are dead, you get rows for just those methods.
+- **Getters and setters count separately.** If a property is read but never written, you get a row for its setter, e.g. `Customer.Name.set_Name` with the kind `PropertyAccessor`.
 
 **Tips:**
-- Right-click a row for *Jump to code* or *Copy to explorer graph* to inspect a finding before acting on it.
+- Right-click a row for *Jump to code* or *Show in Code Explorer* to inspect a finding before acting on it.
 - Use the filter box to cut down noise on large codebases, e.g. `-Strings. -Tests` excludes anything matching those terms.
 
 ### Confidence levels
 
-| Confidence       | Meaning |
+| Confidence | Meaning |
 |---|---|
-| 🟢 **High**   | Nothing outside your code could call this (it's private/internal). Safe to trust. Never given to a public property (see below). |
-| 🟠 **Medium** | Public code with no note. Probably safe, but a caller outside the analyzed solution could exist. Public properties and findings used only by tests are capped at Medium. |
-| 🔴 **Low**    | The Notes column flags a reason the finding might be wrong (e.g. it could be an entry point, or reached via attributes/reflection). Check before deleting. |
+| 🟢 **High** | The element, or a class around it, is private or internal, so no code outside your solution can call it. Only reflection or dependency injection could still use it. |
+| 🟠 **Medium** | Everything else, mostly public and protected code. Probably dead, but a caller outside the analyzed solution could exist. Public properties and code used only by tests never get more than Medium. |
+| 🔴 **Low** | A note says that something the analysis cannot see may use the element. Check before deleting. |
 
+### What the notes mean
 
-### What the Notes mean
+Some notes raise a doubt and set the confidence to Low. The others only explain the finding.
 
-If Notes has a value, it's one of two things:
+| Note | Sets Low? | Meaning |
+|---|---|---|
+| `Entry point` | Yes | This is `Main` or a top-level statement. The runtime calls it. |
+| `Attributes: ...` | Yes | The element or one of its members has attributes, so a framework may call it. For a single getter or setter, the attributes of its property count as well. Attributes that only address the compiler, debugger or code analysis, such as `[Obsolete]` or `[DebuggerDisplay]`, do not cause this note. |
+| `Implements external contract: ...` | Yes | This implements or overrides something from outside your codebase (like `IDisposable.Dispose` or `object.ToString`), directly or through a base class of yours. The framework is the real caller, so it is almost certainly still needed. |
+| `Implemented but never called: ...` | No | An interface or base class member that is implemented or overridden, but nothing calls it. The note lists the implementations. |
+| `Implements unused contract: ...` | No | This implements an interface or base class member that is itself dead. Both can likely go together. |
+| `Used only by tests: ...` | No | Only the listed tests use this, no production code does. Whether to keep it is your call. |
+| `Generated code` | No | A tool wrote this, not a person. Deleting it is pointless, because the next build creates it again. |
 
-- **A warning to double-check** — there may be a caller the tool can't see (reflection, a framework, dependency injection).
-- **An explanation** — the tool understands the finding fully and is telling you what else would break or disappear if you delete it.
+## Limits of the analysis
 
-Here's what each specific note means:
+### Looks dead, but may be in use
 
-**Warnings to double-check:**
+- **Reflection and dependency injection.** A class that is only found at runtime looks dead, for example with assembly scanning. If you register a class by name, as in `AddScoped<IMail, Mail>()`, the class counts as used, but its constructor is still reported.
+- **XAML bindings.** `{Binding}` and `{StaticResource}` are not seen. Element tags, `{x:Static}`, `{x:Type}` and event handlers are.
+- **Public properties.** Serializers and bindings read them by reflection. This is why they never reach High, not even in an internal class. A `private set` is out of reach for both and can still be High.
+- **Serialized types.** If a type carries a serialization attribute (`[DataContract]`, `[Serializable]`, `[JsonObject]`, ...), its public properties and constructors are not reported. A plain class without such an attribute, the normal case with `System.Text.Json`, is not recognized, so its properties can show up. Use the filter box to hide such types.
+- **Callers in other solutions.** If you build a library, its public API looks dead here even if other solutions use it.
 
-| Note | Meaning |
-|---|---|
-| `Entry point` | This is `Main`, or a top-level statement — the runtime calls it, so "no code references it" is expected and not a sign it's unused. |
-| `Generated code` | A tool wrote this, not a person. The finding is technically correct, but it'll just be regenerated on the next build — not something you'd manually delete. |
-| `Attributes: ...` | This element has attributes attached (listed in the note; for a single getter or setter also those of its property), which often means a framework calls it behind the scenes — e.g. a test runner or serializer. |
+### Is dead, but is not reported
 
-**Explanations:**
+- **Circular dead code.** Two classes that only reference each other keep each other alive.
+- **Code used only by dead code.** It shows up after you delete its caller and run the analysis again.
+- **Test classes.** A test runner calls them, so they and everything inside them are never reported. This includes classes that inherit from a test class. Helper classes outside of test classes are reported like any other code.
 
-| Note | Meaning |
-|---|---|
-| `Implemented but never called: ...` | This is an interface/abstract member that's implemented somewhere, but nothing ever calls it through the interface. |
-| `Implements unused contract: ...` | This implements an interface member that is itself dead — so both the interface member and this implementation can likely go together. |
-| `Implements external contract: ...` | This implements something from outside your codebase (like `IDisposable.Dispose` or `object.ToString`), directly or through a base class of yours. The framework is the real caller, so this is almost certainly still needed. |
-| `Used only by tests: ...` | No production code calls this — only the listed tests do. Whether to keep it is your call, but production code doesn't need it. |
+## Before you delete
 
-## Things worth knowing before you delete
-
-- **One class, one row.** If a whole class is dead, you get a single row for the class — not one per method. If only some of its methods are dead, you get rows for just those methods.
-- **Deletions happen in rounds.** After you delete a finding, run the analysis again — deleting code can reveal more dead code.
-- **Two rows can look identical.** Generic types and overloaded methods (`Foo(int)` vs `Foo(string)`) can display with the same name. Use *Jump to code* to confirm you're looking at the right one.
-- **Public properties never reach High.** A serializer (`System.Text.Json`, ...) or a XAML `{Binding}` reads them by reflection, which is invisible to the analysis. This also applies to public properties of internal classes, because the serializer call or the binding sits in the same assembly. A `private set` is out of reach for both and can still be High.
-- **XAML bindings aren't seen.** `{Binding}` and `{StaticResource}` in XAML are invisible to the analysis.
-- **Reflection and DI are invisible.** Anything only referenced at runtime through these mechanisms can't be detected.
-- **Serialized types are only recognized by their attribute.** The public properties and constructors of a type are not reported when the type carries a serialization attribute (`[DataContract]`, `[Serializable]`, `[JsonObject]`, ...). A plain class that is serialized without one — the normal case with `System.Text.Json` — is not recognized: its properties show up as unread or unwritten. Use the filter box to hide such types.
-- **A derived test class counts as a test class.** A class inheriting from a test fixture runs the inherited tests, so it is treated as test code even without an attribute of its own.
-- **External libraries aren't in scope.** If you're building a library consumed by other solutions, its public API will look "dead" here even if it's actively used elsewhere.
-- **Circular dead code isn't caught.** Two classes that only reference each other, and nothing else, will each look "used" — because they reference one another. The tool can't detect this kind of mutual dead code.
-
-**Bottom line:** trust High-confidence, empty-note findings the most. Always check Notes and Confidence before deleting anything else — and re-run the analysis after each round of cleanup.
+1. Start with High findings that have no note, and keep reflection and dependency injection in mind.
+2. For all other findings, check the notes and the callers the analysis cannot see.
+3. Use *Jump to code* to confirm you are looking at the right element. Overloads such as `Foo(int)` and `Foo(string)` show up with the same name.
+4. Run the analysis again after each round. Deleting code can reveal more dead code.
