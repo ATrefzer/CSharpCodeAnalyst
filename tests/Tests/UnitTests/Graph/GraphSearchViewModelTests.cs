@@ -30,6 +30,23 @@ public class GraphSearchViewModelTests
     }
 
     [Test]
+    public void Search_MatchesTheNameAndNotThePath()
+    {
+        var graph = new TestCodeGraph();
+        var history = graph.CreateNamespace("History");
+        graph.CreateClass("BrushFactory", history, "History.BrushFactory");
+        _state.LoadSession(graph, new PresentationState());
+
+        Search("history");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(_state.PresentationState.IsSearchHighlighted("History"), Is.True);
+            Assert.That(_state.PresentationState.IsSearchHighlighted("BrushFactory"), Is.False);
+        });
+    }
+
+    [Test]
     public void Search_AnotherGraph_UpdatesTheNumber()
     {
         Search("order");

@@ -2087,6 +2087,16 @@ Note: The leading anchor part of a pattern must be an exact match.</value>
     <value>All (_deep)</value>
   </data>
   <data name="GraphSearch_Placeholder" xml:space="preserve">
-    <value>Find by full path, e.g. History.Brush... (Ctrl+F)</value>
+    <value>Find by name only... (Ctrl+F)</value>
+  </data>
+  <data name="GraphSearch_Tooltip" xml:space="preserve">
+    <value>Search in the names of the elements in the graph.
+
+Logical operations: space = AND, '|' = OR
+Exclude a term = prefix it with '-' (checks the element's own name, not its path)
+Search for type = type:xxx
+Search for internal code elements = source:intern
+Search for external code elements = source:extern
+Search with resharper style = Use at least one uppercase character in a search term.</value>
   </data>
 </root>

@@ -98,7 +98,9 @@ public sealed class GraphSearchViewModel : INotifyPropertyChanged
             return;
         }
 
-        var root = SearchExpressionFactory.CreateSearchExpression(SearchText);
+        // Like all views that show the hierarchy. With the path everything inside a matching container would match
+        // as well. The advanced search is for paths.
+        var root = SearchExpressionFactory.CreateSearchExpression(SearchText, SearchExpressionFactory.TextSearchField.Name);
         var matchingNodeIds = new List<string>();
 
         var nodes = _state.CodeGraph.Nodes;

@@ -839,7 +839,7 @@
                                             </TextBlock.Style>
                                         </TextBlock>
                                         <Image Style="{StaticResource InfoStyle}"
-                                               ToolTip="{x:Static resources:Strings.SearchPattern_Tooltip}" />
+                                               ToolTip="{x:Static resources:Strings.GraphSearch_Tooltip}" />
                                     </Grid>
                                 </DockPanel>
 
