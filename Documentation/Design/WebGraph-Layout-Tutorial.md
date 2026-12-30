@@ -118,7 +118,7 @@ Jeder Knoten ist ein kleiner Magnet, der andere Knoten abstößt. Jede Kante ist
 | `idealEdgeLength` | `100` | `100` | Gewünschte Kantenlänge (Standard wäre `50`). Größere Werte lockern den Graphen auf. |
 | `nodeSeparation` | `75` | `75` | Mindestabstand (in Modell-Pixeln) zwischen zwei Knoten. |
 | `nodeDimensionsIncludeLabels` | `true` | `true` | Berücksichtigt die Textbreite der Labels, damit sich Beschriftungen nicht überlappen. |
-| `fit` / `padding` | `true` / `30` | **`false`** | Ob Cytoscape danach die Kamera auf den ganzen Graphen aufzieht (mit 30 px Rand). Bei inkrementellen Updates immer `false`, weil **wir selbst** die Kamera steuern. |
+| `fit` | `false` | `false` | Ob Cytoscape danach selbst die Kamera auf den ganzen Graphen aufzieht. `runLayout()` schaltet das immer ab: Beim Voll-Layout passt es den Graphen erst nach dem Strecken (4.3) ein, mit 30 px Rand. Bei inkrementellen Updates steuern **wir selbst** die Kamera. |
 
 ### 4.2 `elk` (`elk-down` / `elk-right` – Eclipse Layout Kernel)
 
@@ -145,13 +145,15 @@ Dabei ist ELK **echt Container-fähig**: Namespaces, Klassen und Methoden bleibe
 
 ### 4.3 Auf die Fensterform strecken (`stretchToWindow`)
 
-Die Algorithmen kennen die Form des Fensters nicht. Hängt fast alles voneinander ab, liegt auf jeder Ebene nur ein Knoten, und es entsteht eine schmale Säule mit übereinanderliegenden Kanten.
+Die Algorithmen kennen die Form des Fensters nicht. Hängt fast alles voneinander ab, liegt auf jeder Ebene nur ein Knoten, seitlich kaum versetzt. Es entsteht eine schmale Säule mit übereinanderliegenden Kanten.
 
-`stretchToWindow()` zieht die Knoten deshalb nach dem Layout auf der Achse auseinander, auf der noch Platz ist, höchstens um den Faktor `MAX_STRETCH = 3`. Die Knoten behalten ihre Größe. Weil die andere Achse den Zoom bestimmt, wird dabei auf dem Bildschirm nichts kleiner.
+`stretchToWindow()` vergrößert deshalb nach dem Layout die vorhandenen Abstände auf der Achse, auf der noch Platz ist, höchstens um den Faktor `MAX_STRETCH = 3`. Die Knoten behalten ihre Größe. Weil die andere Achse den Zoom bestimmt, wird dabei auf dem Bildschirm nichts kleiner.
 
 * **Voll-Layout:** wird immer gestreckt, danach in das Fenster eingepasst.
 * **Inkrementell mit `elk`:** wird ebenfalls gestreckt, weil ELK alles neu berechnet. Sonst würde der Graph beim Erkunden zwischen schmal und breit springen.
 * **Inkrementell mit `fcose`:** wird nicht gestreckt, denn es startet von den schon gestreckten Positionen.
+
+Eine reine Kette (`A → B → C`) bleibt eine Säule: Ihre Knoten liegen genau übereinander, es gibt also keinen seitlichen Abstand zu vergrößern. Das stört nicht, weil sich dort keine Kanten überdecken.
 
 Änderst du die Fenstergröße, passt sich die Form erst beim nächsten Layout an (Taste **`L`**).
 
@@ -169,7 +171,7 @@ flowchart TD
     Empty -- Nein --> Fresh{"freshStart?\n(resetLayout == true ODER\nCanvas war vorher leer)"}
 
     Fresh -- Ja --> RebuildFresh["cy neu befüllen\n(ohne alte Positionen)"]
-    RebuildFresh --> FullLayout["Voll-Layout (fit: true)\n+ Zoom deckeln auf max. 3.0\n+ optional focusNode(focusId)"]
+    RebuildFresh --> FullLayout["Voll-Layout (ins Fenster einpassen)\n+ Zoom deckeln auf max. 3.0\n+ optional focusNode(focusId)"]
 
     Fresh -- Nein --> Save["Alte Positionen, Parents, Selektion\n& Anker (anchorBefore) in Map sichern"]
     Save --> RebuildMap["cy.elements().remove() + cy.add(elements)\n• Überlebende: alte Position & Selektion\n• Neue Knoten: seedNewPosition()"]
@@ -223,7 +225,7 @@ Hier passiert der eigentliche Trick, durch den auch `elk` (obwohl es intern alle
 Das ist der wichtigste Abschnitt, um alle Zoom- und Kamera-Reaktionen wirklich **vorhersagen** zu können.
 
 ### 7.1 Warum `MAX_AUTO_FIT_ZOOM = 3` existiert
-Wenn du eine Cycle-Group öffnest, sind anfangs oft nur 2–4 kleine eingeklappte Knoten da. Ein unbegrenztes `fit: true` zieht diese 2 Knoten auf 500–800 % Zoom auf!
+Wenn du eine Cycle-Group öffnest, sind anfangs oft nur 2–4 kleine eingeklappte Knoten da. Ein unbegrenztes Einpassen zieht diese 2 Knoten auf 500–800 % Zoom auf!
 * `clampAutoFitZoom()` begrenzt jedes automatische `fit` (Voll-Layout, `L`, `F`, Tab-Wechsel) auf maximal **`3.0` (300 %)**.
 * Bei 4 Knoten sieht das groß und knackig aus; bei 1–2 Knoten explodieren sie nicht mehr über den ganzen Monitor.
 * **Manuelles Zoomen per Mausrad ist davon nie betroffen.** Dafür gelten eigene Grenzen, siehe 7.4.
@@ -270,6 +272,7 @@ Vorher (eingeklappt):              Nachher (40 Kinder aufgeklappt):
 `app.js` behandelt das Mausrad selbst und fängt das Ereignis ab, bevor Cytoscape es sieht. Cytoscape rät anhand der ersten vier Radbewegungen, ob eine Maus oder ein Touchpad benutzt wird. Rät es falsch, was bei fein auflösenden Rädern vorkommt, schrumpft der Graph nach wenigen Rasten zu einem Punkt.
 
 * **Gleichmäßig:** Der Zoom hängt nur von der gescrollten Strecke ab. Eine Raste (`WHEEL_NOTCH_PX = 100`) ändert ihn um `WHEEL_ZOOM_PER_NOTCH = 1.05`, egal ob sie als ein Ereignis oder in vielen kleinen ankommt.
+* **Touchpad-Pinch:** kommt als Radereignis mit gesetztem Strg und sehr kleinen Werten an. Strg + echtes Mausrad sieht genauso aus, hat aber viel größere Werte. Deshalb zählt ein Ereignis mit Strg höchstens als eine Raste (`PINCH_MAX_NOTCHES`).
 * **Untergrenze:** Beim Herauszoomen ist Schluss, wenn der Graph noch etwa das halbe Fenster füllt. Kleine Graphen lassen sich bis `MIN_WHEEL_ZOOM = 0.5` verkleinern.
 * **Obergrenze:** `MAX_WHEEL_ZOOM = 10`.
 * **Nie aus dem Bild:** Beim Herauszoomen bleibt immer ein Teil des Graphen sichtbar (`keepGraphInView`).
