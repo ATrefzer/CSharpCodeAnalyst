@@ -1,5 +1,21 @@
 # What's New
 
+# Version v1.0.154
+
+## Code Explorer
+- **Dagre layouts removed:** Use *Layered ↓* and *Layered →* instead (formerly named *ELK, nested*). They offer the same two directions, handle nested elements better and also work for larger graphs, where Dagre often failed.
+- **Better use of the window:** All layouts now spread the graph to the shape of the window instead of drawing a narrow column. Fewer edges run through other elements.
+- **The selected element stays in place:** When following relationships or expanding elements, the element you started from could jump to another position.
+- **Even zoom with the mouse wheel:** One notch now zooms by the same amount with every mouse and touchpad, and zooming out stops while the graph is still visible. Before, some mice shrank the graph to a dot within a few notches.
+
+## AI Advisor
+- **Works with current Claude models again:** Claude models that think before they answer, such as Claude Sonnet 5.6, failed with *Unexpected Anthropic response format*.
+- **Longer answers:** The length limit is about four times higher, and an answer may take up to 10 minutes. If it is still cut off, a note at the end says so.
+- **Clearer error messages:** The application now tells you when the model declined the request or reached the length limit before it started to answer.
+
+## Fixes
+- **Start from another folder:** The application crashed at startup when it was started from a folder other than its own, for example from a terminal. It now always reads and saves `appsettings.json` next to `CSharpCodeAnalyst.exe`.
+
 # Version v1.0.153
 
 ## DSM
@@ -18,15 +34,10 @@
 ## Code Explorer
 - **Search box always visible:** It no longer has to be opened with the magnifier. Ctrl+F goes to the search box, Esc clears it, and the number of matches is shown.
 - **Search by name:** The search compares the name of an element and no longer its full path, like the tree and the DSM. Searching for a namespace no longer marks everything inside it. Use the Advanced Search to search by path.
-- **Dagre layouts removed:** Use *Layered ↓* and *Layered →* instead (formerly named *ELK, nested*). They offer the same two directions, handle nested elements better and also work for larger graphs, where Dagre often failed.
-- **Better use of the window:** All layouts now spread the graph to the shape of the window instead of drawing a narrow column. Fewer edges run through other elements.
-- **The selected element stays in place:** When following relationships or expanding elements, the element you started from could jump to another position.
-- **Even zoom with the mouse wheel:** One notch now zooms by the same amount with every mouse and touchpad, and zooming out stops while the graph is still visible. Before, some mice shrank the graph to a dot within a few notches.
 
 ## Fixes
 - **Crash with very large projects:** The DSM, the cycle search and the system metrics could end the application when several thousand elements depend on each other in a row.
 - **DSI files:** Constructors no longer appear below an element without a name.
-- **Start from another folder:** The application crashed at startup when it was started from a folder other than its own, for example from a terminal. It now always reads and saves `appsettings.json` next to `CSharpCodeAnalyst.exe`.
 
 # Version v1.0.152
 
