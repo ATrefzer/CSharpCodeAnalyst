@@ -111,7 +111,7 @@ The UI is not built on a DI container. `App.StartUi` wires up singletons manuall
 
 **Initialisation:** `WebGraphControl` (a `UserControl` wrapping `WebView2`) must be in the WPF visual tree to initialise, so the web tab is tab index 0 in `MainWindow` (eager-init on startup). The WebView2 user-data folder goes to `%LocalAppData%\CSharpCodeAnalyst\WebView2`.
 
-The ~200-element soft limit (`AppSettings.WarningCodeElementLimit`) still applies; Cytoscape's canvas-based renderer handles it comfortably with `fcose` or `dagre` layouts.
+The ~200-element soft limit (`AppSettings.WarningCodeElementLimit`) still applies; Cytoscape's canvas-based renderer handles it comfortably with the `fcose` or ELK layouts.
 
 ### Feature Map
 Interactive type-level exploration view combining a squarified **Treemap Spotlight**, **2D Subway Swimlanes**, and **Expanding Trace Columns**.

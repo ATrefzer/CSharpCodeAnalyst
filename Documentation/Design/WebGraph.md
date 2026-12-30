@@ -1680,6 +1680,8 @@ Randnotiz: Bei *neueren* WebView2-Versionen gibt es auch einen „Composition"-H
 
 # Algorithmen
 
+> **Hinweis:** dagre wurde im Dezember 2026 entfernt. ELK bietet dieselben Schichten-Layouts, beherrscht verschachtelte Knoten besser und bricht bei größeren Graphen nicht ab. Die Abschnitte zu dagre in diesem Dokument beschreiben den früheren Stand.
+
 **dagre = ein Algorithmus**, nicht eine Sammlung.
 
 Es ist genau *ein* Layout-Verfahren: das **Sugiyama-Style layered (hierarchische) Graph-Drawing** — Knoten werden in Ebenen (Ranks) angeordnet, gerichtete Kanten zeigen möglichst alle in eine Richtung. Klassisch für DAGs/Abhängigkeits- und Call-Graphen.

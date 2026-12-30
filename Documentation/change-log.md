@@ -18,6 +18,7 @@
 ## Code Explorer
 - **Search box always visible:** It no longer has to be opened with the magnifier. Ctrl+F goes to the search box, Esc clears it, and the number of matches is shown.
 - **Search by name:** The search compares the name of an element and no longer its full path, like the tree and the DSM. Searching for a namespace no longer marks everything inside it. Use the Advanced Search to search by path.
+- **Dagre layouts removed:** Use *Layered ↓* and *Layered →* instead (formerly named *ELK, nested*). They offer the same two directions, handle nested elements better and also work for larger graphs, where Dagre often failed.
 
 ## Fixes
 - **Crash with very large projects:** The DSM, the cycle search and the system metrics could end the application when several thousand elements depend on each other in a row.

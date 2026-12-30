@@ -19,7 +19,7 @@ flowchart LR
 
     subgraph JS["WebView2 (JavaScript / Cytoscape.js)"]
         Cy["Cytoscape-Instanz (cy)\n(x/y-Positionen,\nPan, Zoom, Rendering)"]
-        Alg["Layout-Algorithmen\n(fcose, dagre, elk)"]
+        Alg["Layout-Algorithmen\n(fcose, elk)"]
     end
 
     State -- "Changed-Event" --> Ctrl
@@ -98,9 +98,9 @@ Das ist **entscheidend** für das Verständnis von Expand/Collapse:
 
 ---
 
-## 4. Die 3 Layout-Algorithmen und was ihre Einstellungen bedeuten
+## 4. Die 2 Layout-Algorithmen und was ihre Einstellungen bedeuten
 
-Cytoscape ist nur der **Zeichner**. Die eigentliche Frage *„Welcher Knoten bekommt welches `(x, y)`?“* beantworten die drei Layout-Plugins in `LAYOUTS` (`app.js`):
+Cytoscape ist nur der **Zeichner**. Die eigentliche Frage *„Welcher Knoten bekommt welches `(x, y)`?“* beantworten die zwei Layout-Plugins in `LAYOUTS` (`app.js`):
 
 ### 4.1 `fcose` (Fast Compound Spring Embedder – Feder-/Physik-Modell)
 
@@ -119,26 +119,15 @@ Jeder Knoten ist ein kleiner Magnet, der andere Knoten abstößt. Jede Kante ist
 | `nodeDimensionsIncludeLabels` | `true` | `true` | Berücksichtigt die Textbreite der Labels, damit sich Beschriftungen nicht überlappen. |
 | `fit` / `padding` | `true` / `30` | **`false`** | Ob Cytoscape danach die Kamera auf den ganzen Graphen aufzieht (mit 30 px Rand). Bei inkrementellen Updates immer `false`, weil **wir selbst** die Kamera steuern. |
 
-### 4.2 `dagre` (`dagre-tb` / `dagre-lr` – Klassisches Schichten-Layout)
+### 4.2 `elk` (`elk-down` / `elk-right` – Eclipse Layout Kernel)
 
 **Wie es denkt:**
-Wie ein Organigramm (Sugiyama-Algorithmus):
+Wie ein Organigramm (`algorithm: "layered"`, Sugiyama-Algorithmus):
 1. Kantenrichtungen festlegen (Zyklen temporär umdrehen).
-2. Jeden Knoten einer Ebene (Layer/Rank) zuordnen – bei `TB` von oben nach unten, bei `LR` von links nach rechts.
+2. Jeden Knoten einer Ebene (Layer) zuordnen – bei `DOWN` von oben nach unten, bei `RIGHT` von links nach rechts.
 3. Knoten innerhalb jeder Ebene so sortieren, dass sich möglichst wenig Kanten kreuzen.
 
-**Die Einstellungen in `app.js`:**
-* `rankDir`: `"TB"` (Top → Bottom) oder `"LR"` (Left → Right).
-* `nodeSep: 50`: Abstand zwischen Nachbarknoten *innerhalb* derselben Ebene.
-* `rankSep: 60`: Abstand *zwischen* zwei Ebenen.
-* `edgeSep: 10`: Abstand paralleler Kanten.
-
-**Wichtige Eigenheit:** `dagre` kennt **keinen inkrementellen Modus** – es rechnet alle Koordinaten immer komplett neu (startend bei `(0, 0)`). Außerdem hat es nur begrenzte Unterstützung für verschachtelte Container.
-
-### 4.3 `elk` (`elk-down` / `elk-right` – Eclipse Layout Kernel)
-
-**Wie es denkt:**
-Im Prinzip wie `dagre` (`algorithm: "layered"`), aber **echt Container-fähig**: Namespaces, Klassen und Methoden bleiben sauber ineinander verschachtelt, während die Flussrichtung trotzdem durch alle Ebenen hindurch funktioniert.
+Dabei ist ELK **echt Container-fähig**: Namespaces, Klassen und Methoden bleiben sauber ineinander verschachtelt, während die Flussrichtung trotzdem durch alle Ebenen hindurch funktioniert.
 
 **Die Einstellungen in `app.js`:**
 * `"elk.direction"`: `"DOWN"` oder `"RIGHT"`.
@@ -147,8 +136,8 @@ Im Prinzip wie `dagre` (`algorithm: "layered"`), aber **echt Container-fähig**:
 * `"elk.layered.spacing.nodeNodeBetweenLayers": 60`: Abstand zwischen den Ebenen.
 
 **Zwei wichtige Eigenheiten von ELK:**
-1. Wie `dagre` rechnet ELK bei jedem Aufruf alle Positionen komplett neu.
-2. **ELK läuft asynchron** (liefert ein JavaScript-`Promise`, während `fcose` und `dagre` sofort synchron fertig sind). Und `elk.stop()` bricht eine laufende Berechnung nicht wirklich ab!
+1. ELK kennt **keinen inkrementellen Modus** – es rechnet bei jedem Aufruf alle Positionen komplett neu.
+2. **ELK läuft asynchron** (liefert ein JavaScript-`Promise`, während `fcose` sofort synchron fertig ist). Und `elk.stop()` bricht eine laufende Berechnung nicht wirklich ab!
    * **Deshalb gibt es `renderGeneration` in `app.js`:** Jedes `runLayout()` zählt `renderGeneration` um 1 hoch. Wenn eine ältere ELK-Berechnung verspätet fertig wird, stimmt ihre gespeicherte Nummer `gen` nicht mehr mit `renderGeneration` überein → ihr Ergebnis wird ignoriert.
 
 ---
@@ -190,7 +179,7 @@ Obwohl `cy.elements().remove(); cy.add(elements);` alle Elemente neu erstellt, m
 
 ## 6. Wie das Anker-Pinning für *alle* Layouts funktioniert (`applyAnchoredTransition`)
 
-Hier passiert der eigentliche Trick, durch den auch `dagre` und `elk` (obwohl sie intern alles neu berechnen!) deinen Knoten nicht wegschieben:
+Hier passiert der eigentliche Trick, durch den auch `elk` (obwohl es intern alles neu berechnet!) deinen Knoten nicht wegschieben:
 
 ### Schritt 1: Welcher Knoten ist der Anker?
 1. Wenn C# ein `focusId` mitgibt (z. B. bei *Incoming Relationships*, *Expand*, *Collapse*, *Add Parent*) und dieser Knoten vorher schon existierte → **das ist der Anker**.
@@ -267,13 +256,13 @@ Vorher (eingeklappt):              Nachher (40 Kinder aufgeklappt):
 
 | Aktion | Layout-Typ | Kamera / Zoom | Selektion & Feedback |
 | :--- | :--- | :--- | :--- |
-| **Knoten → Incoming / Outgoing** (Menü oder `↑`/`↓`/`PgUp`/`PgDn`) | Inkrementell (`fcose` sanft, `dagre`/`elk` neu aber auf Anker geschoben) + 280 ms Morphing | Bleibt stehen (Anker exakt unter der Maus); zoomt nur bei `zoom > 1.15` + Überlauf sanft raus | Selektion bleibt erhalten; neue Knoten leuchten 900 ms blau |
+| **Knoten → Incoming / Outgoing** (Menü oder `↑`/`↓`/`PgUp`/`PgDn`) | Inkrementell (`fcose` sanft, `elk` neu aber auf Anker geschoben) + 280 ms Morphing | Bleibt stehen (Anker exakt unter der Maus); zoomt nur bei `zoom > 1.15` + Überlauf sanft raus | Selektion bleibt erhalten; neue Knoten leuchten 900 ms blau |
 | **Doppelklick: Container aufklappen (klein/mittel)** | Inkrementell + 280 ms Morphing (Kinder blühen aus Container-Mitte auf) | Bleibt stehen (oder zoomt bei `zoom > 1.15` sanft raus bis mind. `0.8`) | Container bleibt zentriert, neue Kinder leuchten blau; landet im **Undo** |
 | **Doppelklick: Container aufklappen (riesig)** | Inkrementell (ab >150 Knoten ohne Animation) | Zoom bleibt bei mind. `0.75`/`0.8` auf leerer Mitte → **`F`** zeigt alles | Landet im **Undo** |
 | **Doppelklick: Container zuklappen** | **Kein Layout!** | Bleibt komplett still | Container schrumpft exakt an seinen alten Mittelpunkt; landet im **Undo** |
 | **Knoten / Kante löschen (`Entf`)** | **Kein Layout!** | Bleibt komplett still | Gelöschte verschwinden aus Selektion; Rest bewegt sich 0 px |
 | **Complete Relationships** (nur neue Kanten zwischen vorhandenen Knoten) | **Kein Layout!** | Bleibt komplett still | Neue Kanten erscheinen einfach zwischen den stehenden Knoten |
-| **Show Data Flow** umschalten (Kanten drehen sich um) | Inkrementell (`edgesReplacedInPlace`) + Morphing | Anker (falls 1 Knoten selektiert) oder Schwerpunkt bleibt stehen | Bei `dagre`/`elk` dreht sich die Flussrichtung sauber um |
+| **Show Data Flow** umschalten (Kanten drehen sich um) | Inkrementell (`edgesReplacedInPlace`) + Morphing | Anker (falls 1 Knoten selektiert) oder Schwerpunkt bleibt stehen | Bei `elk` dreht sich die Flussrichtung sauber um |
 | **Flat ↔ Hierarchisch** umschalten | Inkrementell (`parentChanged`) + Morphing | Anker oder Schwerpunkt bleibt stehen | Verschachtelung wird aufgelöst bzw. wiederhergestellt |
 | **Cycle-Group doppelklicken** (auch dieselbe nochmal!) | **Voll-Reset** (`resetLayout = true`) | `fit` mit max. `3.0` Zoom, zentriert | Alte Positionen & Selektion werden verworfen |
 | **Undo (`Ctrl+Z`)** | Inkrementell (`resetLayout = false`) | Bleibt ruhig (bei Rückgängigmachen eines Add sogar **gar kein Layout!**) | Vorheriger Zustand (inkl. Expand/Collapse) wird ruhig wiederhergestellt |

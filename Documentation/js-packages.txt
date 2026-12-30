@@ -1,15 +1,18 @@
-https://cdn.jsdelivr.net/npm/elkjs/lib/elk.bundled.js
+JavaScript-Bibliotheken des Web Graph (src/CSharpCodeAnalyst/Features/WebGraph/Web/lib)
+Stand: 2026-12-30
 
-https://www.jsdelivr.com/?query=cytoscape
-https://cdnjs.com/libraries?q=elk
+Die Dateien sind unverändert von npm übernommen. Nach einem Update diese Liste anpassen und,
+falls sich eine Lizenz ändert, auch README.md und ThirdParty/Notices.
 
-Bibliothek	            CDN Link
-cytoscape.min (Kern)	https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.21.0/cytoscape.min.js	
-dagre	                https://cdnjs.cloudflare.com/ajax/libs/dagre/0.8.5/dagre.min.js	
-cytoscape-fcose	        https://cdn.jsdelivr.net/npm/cytoscape-fcose@1.0.0/cytoscape-fcose.js	
-cytoscape-dagre	        https://cdn.jsdelivr.net/npm/cytoscape-dagre@2.5.0/cytoscape-dagre.js	
-cytoscape-navigator	    https://cdn.jsdelivr.net/npm/cytoscape-navigator@2.0.2/cytoscape-navigator.js	
-cytoscape-svg	        https://cdn.jsdelivr.net/npm/cytoscape-svg@0.4.0/cytoscape-svg.js	
-cytoscape-elk	        https://cdn.jsdelivr.net/npm/cytoscape-elk@2.3.0/cytoscape-elk.js	
-layout-base	            https://cdn.jsdelivr.net/npm/layout-base@2.0.1/layout-base.js	
-case-base	(Kein direkter CDN-Link in den Suchergebnissen gefunden)	-
+Bibliothek           Version  Lizenz                       Link
+cytoscape            3.35.1   MIT                          https://cdn.jsdelivr.net/npm/cytoscape@3.35.1/dist/cytoscape.min.js
+elkjs                0.12.2   EPL-2.0 OR GPL-3.0-or-later  https://cdn.jsdelivr.net/npm/elkjs@0.12.2/lib/elk.bundled.js
+cytoscape-elk        2.4.0    MIT                          https://cdn.jsdelivr.net/npm/cytoscape-elk@2.4.0/dist/cytoscape-elk.js
+cytoscape-fcose      2.2.0    MIT                          https://cdn.jsdelivr.net/npm/cytoscape-fcose@2.2.0/cytoscape-fcose.js
+cose-base            2.2.0    MIT                          https://cdn.jsdelivr.net/npm/cose-base@2.2.0/cose-base.js
+layout-base          2.0.1    MIT                          https://cdn.jsdelivr.net/npm/layout-base@2.0.1/layout-base.js
+cytoscape-navigator  2.0.2    MIT                          https://cdn.jsdelivr.net/npm/cytoscape-navigator@2.0.2/cytoscape-navigator.js
+cytoscape-svg        0.4.0    GPL-3.0                      https://cdn.jsdelivr.net/npm/cytoscape-svg@0.4.0/cytoscape-svg.js
+
+Hinweis
+- elkjs 0.13.0 ist auf npm als veraltet markiert und nicht das neueste Release.

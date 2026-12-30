@@ -317,11 +317,10 @@ Please keep these points in mind:
 You can find the direct link to the collection here: [Icon-Portfolio des Autors Juicy_fish | Freepik](https://de.freepik.com/autor/juicy-fish/icons)
 - The dependency graphs are rendered with **Cytoscape.js**. The default layout is the **fcose**
 extension (built on **cose-base** / **layout-base**); additional layered layouts are available via
-**dagre** (with **cytoscape.js-dagre**) and **ELK** (**elkjs** with **cytoscape.js-elk**).
-Cytoscape.js, fcose, cose-base, layout-base, dagre, cytoscape.js-dagre and cytoscape.js-elk are
-MIT-licensed; **elkjs** is licensed under EPL-2.0.
+**ELK** (**elkjs** with **cytoscape.js-elk**).
+Cytoscape.js, fcose, cose-base, layout-base and cytoscape.js-elk are MIT-licensed; **elkjs** is dual-licensed under EPL-2.0 or GPL-3.0-or-later.
 https://github.com/cytoscape/cytoscape.js / https://github.com/iVis-at-Bilkent/cytoscape.js-fcose /
-https://github.com/dagrejs/dagre / https://github.com/kieler/elkjs
+https://github.com/kieler/elkjs
 - SVG export uses the **cytoscape-svg** extension by kinimesi, licensed under GPL-3.0 (same as this project).
 https://github.com/kinimesi/cytoscape-svg
 - The minimap (bird's-eye overview) in the web graph view uses the **cytoscape.js-navigator** extension, licensed under MIT.

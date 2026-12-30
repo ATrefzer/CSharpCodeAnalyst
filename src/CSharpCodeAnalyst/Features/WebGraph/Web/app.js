@@ -32,9 +32,8 @@ function postToHost(message) {
 //
 // fcose = fast Compound Spring Embedder. Unlike the built-in "cose" it understands
 // nested (compound) nodes, so class containers don't blow up and overlap.
-// dagre = Sugiyama-style layered (hierarchical) layout, good for directed graphs;
-// rankDir picks the flow direction (top->bottom vs. left->right). Note: dagre has
-// only limited compound support, so nesting is best preserved by fcose.
+// elk = Eclipse Layout Kernel, used here for its Sugiyama-style layered (hierarchical)
+// layout, good for directed graphs; 'elk.direction' picks the flow direction.
 const LAYOUTS = {
     "fcose": {
         name: "fcose",
@@ -47,31 +46,9 @@ const LAYOUTS = {
         padding: 30,
         fit: true,
     },
-    "dagre-tb": {
-        name: "dagre",
-        rankDir: "TB",
-        nodeDimensionsIncludeLabels: true,
-        nodeSep: 50,
-        rankSep: 60,
-        edgeSep: 10,
-        animate: false,
-        padding: 30,
-        fit: true,
-    },
-    "dagre-lr": {
-        name: "dagre",
-        rankDir: "LR",
-        nodeDimensionsIncludeLabels: true,
-        nodeSep: 50,
-        rankSep: 60,
-        edgeSep: 10,
-        animate: false,
-        padding: 30,
-        fit: true,
-    },
-    // ELK layered: like dagre's hierarchical flow but genuinely compound-aware, so our
-    // nested namespace/class/method containers keep their nesting. ELK-specific options
-    // go under the `elk` key; 'elk.direction' DOWN mirrors dagre TB.
+    // ELK layered: hierarchical flow and genuinely compound-aware, so our nested
+    // namespace/class/method containers keep their nesting. ELK-specific options
+    // go under the `elk` key.
     "elk-down": {
         name: "elk",
         nodeDimensionsIncludeLabels: true,
@@ -164,7 +141,7 @@ function getIncrementalLayout() {
 // to fcose so rendering never breaks.
 // onStop (optional) runs once the layout has positioned everything, guarded by generation so
 // an obsolete async layout (e.g. ELK) is ignored. Attached BEFORE run() because discrete
-// layouts (e.g. dagre) emit "layoutstop" synchronously inside run().
+// layouts (e.g. fcose) emit "layoutstop" synchronously inside run().
 function runLayout(onStop, layoutConfig) {
     if (currentLayout) {
         currentLayout.stop();
@@ -927,7 +904,7 @@ window.relayoutGraph = function () {
 };
 
 // Switch the layout algorithm and re-run it on the current elements. C# pushes the
-// key (e.g. "dagre-tb") from the ribbon ComboBox and at startup. Unknown keys fall
+// key (e.g. "elk-down") from the ribbon ComboBox and at startup. Unknown keys fall
 // back to fcose (see getLayout), so a missing offline lib never breaks rendering.
 window.setLayout = function (name) {
     currentLayoutName = name;
