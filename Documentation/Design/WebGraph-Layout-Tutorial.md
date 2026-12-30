@@ -115,6 +115,7 @@ Jeder Knoten ist ein kleiner Magnet, der andere Knoten abstößt. Jede Kante ist
 | `quality` | `"default"` | **`"proof"`** | `"default"` nutzt eine schnelle grobe Vor-Phase + kurze Verfeinerung. Für echtes inkrementelles Verfeinern (`randomize: false`) braucht `fcose` `"proof"` (langsamere Abkühlung, sauberere Konfliktauflösung ohne Überlappungen). |
 | `initialEnergyOnIncremental` | *(Standard)* | **`0.25`** | Wie viel „Schwung“ (Temperatur) das Feder-System beim inkrementellen Lauf bekommt (`0.0` = fast eingefroren, `1.0` = darf sich weit bewegen). `0.25` heißt: **Bestehende Knoten weichen nur sanft aus**, während neue Knoten sich ihren Platz suchen. |
 | `packComponents` | `true` | **`false`** | Packt unverbundene Teilgraphen kompakt zusammen. Funktioniert laut `fcose` nur bei `randomize: true` sinnvoll – bei inkrementellen Updates würde es isolierte Gruppen umherwerfen, daher `false`. |
+| `idealEdgeLength` | `100` | `100` | Gewünschte Kantenlänge (Standard wäre `50`). Größere Werte lockern den Graphen auf. |
 | `nodeSeparation` | `75` | `75` | Mindestabstand (in Modell-Pixeln) zwischen zwei Knoten. |
 | `nodeDimensionsIncludeLabels` | `true` | `true` | Berücksichtigt die Textbreite der Labels, damit sich Beschriftungen nicht überlappen. |
 | `fit` / `padding` | `true` / `30` | **`false`** | Ob Cytoscape danach die Kamera auf den ganzen Graphen aufzieht (mit 30 px Rand). Bei inkrementellen Updates immer `false`, weil **wir selbst** die Kamera steuern. |
@@ -134,11 +135,25 @@ Dabei ist ELK **echt Container-fähig**: Namespaces, Klassen und Methoden bleibe
 * `"elk.hierarchyHandling": "INCLUDE_CHILDREN"`: Sorgt dafür, dass die gesamte Verschachtelung in *einem* gemeinsamen Schichten-Durchlauf berechnet wird (ohne das ignorieren Kanten zwischen tief verschachtelten Methoden die globale Richtung).
 * `"elk.spacing.nodeNode": 50`: Abstand zwischen Knoten derselben Ebene.
 * `"elk.layered.spacing.nodeNodeBetweenLayers": 60`: Abstand zwischen den Ebenen.
+* `"elk.spacing.edgeNode": 60`: Platz, den ELK zwischen Kanten und Knoten freihält. Das macht den Graphen breiter, auch wenn auf jeder Ebene nur ein Knoten liegt.
+* `"elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX"`: Wie ELK die Knoten innerhalb einer Ebene verteilt. Zusammen mit dem Strecken (4.3) laufen damit am wenigsten Kanten durch fremde Knoten.
 
 **Zwei wichtige Eigenheiten von ELK:**
 1. ELK kennt **keinen inkrementellen Modus** – es rechnet bei jedem Aufruf alle Positionen komplett neu.
 2. **ELK läuft asynchron** (liefert ein JavaScript-`Promise`, während `fcose` sofort synchron fertig ist). Und `elk.stop()` bricht eine laufende Berechnung nicht wirklich ab!
    * **Deshalb gibt es `renderGeneration` in `app.js`:** Jedes `runLayout()` zählt `renderGeneration` um 1 hoch. Wenn eine ältere ELK-Berechnung verspätet fertig wird, stimmt ihre gespeicherte Nummer `gen` nicht mehr mit `renderGeneration` überein → ihr Ergebnis wird ignoriert.
+
+### 4.3 Auf die Fensterform strecken (`stretchToWindow`)
+
+Die Algorithmen kennen die Form des Fensters nicht. Hängt fast alles voneinander ab, liegt auf jeder Ebene nur ein Knoten, und es entsteht eine schmale Säule mit übereinanderliegenden Kanten.
+
+`stretchToWindow()` zieht die Knoten deshalb nach dem Layout auf der Achse auseinander, auf der noch Platz ist, höchstens um den Faktor `MAX_STRETCH = 3`. Die Knoten behalten ihre Größe. Weil die andere Achse den Zoom bestimmt, wird dabei auf dem Bildschirm nichts kleiner.
+
+* **Voll-Layout:** wird immer gestreckt, danach in das Fenster eingepasst.
+* **Inkrementell mit `elk`:** wird ebenfalls gestreckt, weil ELK alles neu berechnet. Sonst würde der Graph beim Erkunden zwischen schmal und breit springen.
+* **Inkrementell mit `fcose`:** wird nicht gestreckt, denn es startet von den schon gestreckten Positionen.
+
+Änderst du die Fenstergröße, passt sich die Form erst beim nächsten Layout an (Taste **`L`**).
 
 ---
 
@@ -211,7 +226,7 @@ Das ist der wichtigste Abschnitt, um alle Zoom- und Kamera-Reaktionen wirklich *
 Wenn du eine Cycle-Group öffnest, sind anfangs oft nur 2–4 kleine eingeklappte Knoten da. Ein unbegrenztes `fit: true` zieht diese 2 Knoten auf 500–800 % Zoom auf!
 * `clampAutoFitZoom()` begrenzt jedes automatische `fit` (Voll-Layout, `L`, `F`, Tab-Wechsel) auf maximal **`3.0` (300 %)**.
 * Bei 4 Knoten sieht das groß und knackig aus; bei 1–2 Knoten explodieren sie nicht mehr über den ganzen Monitor.
-* **Manuelles Zoomen per Mausrad ist davon nie betroffen.**
+* **Manuelles Zoomen per Mausrad ist davon nie betroffen.** Dafür gelten eigene Grenzen, siehe 7.4.
 
 ### 7.2 Die zwei Kamera-Ausnahmeregeln nach einem inkrementellen Layout
 
@@ -249,6 +264,15 @@ Vorher (eingeklappt):              Nachher (40 Kinder aufgeklappt):
 3. Das Anchor-Pinning schiebt die **Mitte** des Containers wieder auf `(500, 300)`.
 4. Weil Regel 1 den automatischen Zoom-Out bei **`0.8`** (und Regel 2 bei **`0.75`**) abriegelt, bleiben die 40 Knoten außerhalb deines Monitors, und du stehst bei `0.8x` Zoom genau in der leeren Mitte voller Kanten!
 5. **Sofort-Vorhersage & Rettung:** Ein Druck auf **`F`** (alles ins Fenster einpassen, ohne Layout zu zerstören) oder **`L`** (komplett neu layouten + einpassen) holt sofort alle 40 Knoten ins Bild.
+
+### 7.4 Zoomen mit Mausrad und Touchpad
+
+`app.js` behandelt das Mausrad selbst und fängt das Ereignis ab, bevor Cytoscape es sieht. Cytoscape rät anhand der ersten vier Radbewegungen, ob eine Maus oder ein Touchpad benutzt wird. Rät es falsch, was bei fein auflösenden Rädern vorkommt, schrumpft der Graph nach wenigen Rasten zu einem Punkt.
+
+* **Gleichmäßig:** Der Zoom hängt nur von der gescrollten Strecke ab. Eine Raste (`WHEEL_NOTCH_PX = 100`) ändert ihn um `WHEEL_ZOOM_PER_NOTCH = 1.05`, egal ob sie als ein Ereignis oder in vielen kleinen ankommt.
+* **Untergrenze:** Beim Herauszoomen ist Schluss, wenn der Graph noch etwa das halbe Fenster füllt. Kleine Graphen lassen sich bis `MIN_WHEEL_ZOOM = 0.5` verkleinern.
+* **Obergrenze:** `MAX_WHEEL_ZOOM = 10`.
+* **Nie aus dem Bild:** Beim Herauszoomen bleibt immer ein Teil des Graphen sichtbar (`keepGraphInView`).
 
 ---
 

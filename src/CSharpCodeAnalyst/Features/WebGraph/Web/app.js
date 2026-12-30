@@ -42,6 +42,7 @@ const LAYOUTS = {
         animate: false,
         nodeDimensionsIncludeLabels: true,
         nodeSeparation: 75,
+        idealEdgeLength: 100,
         packComponents: true,
         padding: 30,
         fit: true,
@@ -63,6 +64,8 @@ const LAYOUTS = {
             // come out identical.
             "elk.hierarchyHandling": "INCLUDE_CHILDREN",
             "elk.spacing.nodeNode": 50,
+            "elk.spacing.edgeNode": 60,
+            "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
             "elk.layered.spacing.nodeNodeBetweenLayers": 60,
         },
     },
@@ -76,6 +79,8 @@ const LAYOUTS = {
             "elk.direction": "RIGHT",
             "elk.hierarchyHandling": "INCLUDE_CHILDREN",
             "elk.spacing.nodeNode": 50,
+            "elk.spacing.edgeNode": 60,
+            "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
             "elk.layered.spacing.nodeNodeBetweenLayers": 60,
         },
     },
@@ -107,6 +112,40 @@ function clampAutoFitZoom() {
 function fitCapped(padding) {
     cy.fit(undefined, padding ?? 30);
     clampAutoFitZoom();
+}
+
+// Upper limit for stretchToWindow, so that a long chain is not pulled apart completely.
+const MAX_STRETCH = 3;
+
+// The layouts do not know the shape of the window: dependencies that form a chain end up as a
+// narrow column with all edges on top of each other. This moves the nodes apart along the axis
+// that has room left. The other axis limits the zoom, so nothing gets smaller on screen.
+function stretchToWindow() {
+    const leaves = cy.nodes().not(":parent");
+    const box = cy.nodes().boundingBox({includeLabels: false});
+    if (leaves.length < 2 || cy.width() <= 0 || cy.height() <= 0 || box.w <= 0 || box.h <= 0) {
+        return;
+    }
+
+    const windowRatio = cy.width() / cy.height();
+    const isTooNarrow = box.w / box.h < windowRatio;
+    const axis = isTooNarrow ? "x" : "y";
+    const missing = isTooNarrow ? box.h * windowRatio - box.w : box.w / windowRatio - box.h;
+
+    let min = Infinity;
+    let max = -Infinity;
+    leaves.forEach(n => {
+        min = Math.min(min, n.position(axis));
+        max = Math.max(max, n.position(axis));
+    });
+    const span = max - min;
+    if (span < 1) {
+        return; // all nodes in one line, there is nothing to move apart
+    }
+
+    // Only the positions scale, the nodes keep their size. Containers follow their children.
+    const factor = Math.min(MAX_STRETCH, 1 + missing / span);
+    cy.batch(() => leaves.forEach(n => n.position(axis, min + (n.position(axis) - min) * factor)));
 }
 
 // Resolves the active layout config, falling back to fcose if the key is unknown
@@ -155,8 +194,13 @@ function runLayout(onStop, layoutConfig) {
         if (gen !== renderGeneration) {
             return;
         }
+        // ELK recomputes all positions even for an incremental update, so it has to be stretched
+        // every time. An incremental fcose run starts from positions that already are.
+        if (cfg.fit || cfg.name === "elk") {
+            stretchToWindow();
+        }
         if (cfg.fit) {
-            clampAutoFitZoom();
+            fitCapped(cfg.padding);
         }
         if (onStop) {
             onStop();
@@ -772,8 +816,10 @@ window.renderGraph = function (graph, focusId, resetLayout) {
             selected: prevSelected.has(n.id),
         };
         if (!freshStart) {
+            // A copy: Cytoscape keeps using the object it gets, so the layout would overwrite
+            // the remembered position and the anchor would no longer stay in place.
             ele.position = existed
-                ? prevPositions.get(n.id)
+                ? {...prevPositions.get(n.id)}
                 : seedNewPosition(n, newIndex++, prevPositions, anchorBefore?.pos);
         }
         elements.push(ele);
@@ -1013,6 +1059,71 @@ function shortestNonSelfCircuit(node) {
 
 cy.on("mouseover", "node, edge", evt => applyHighlight(evt.target));
 cy.on("mouseout", "node, edge", clearHighlight);
+
+// ---- Mouse wheel zoom ---------------------------------------------------------
+// Replaces the wheel handling of Cytoscape. That one guesses from the first four events whether
+// a mouse or a touchpad is in use. When it guesses wrong, which happens with high-resolution
+// wheels, a few notches shrink the graph to a dot until the application is restarted.
+// Here the zoom depends only on the distance scrolled, whatever device it comes from.
+const WHEEL_NOTCH_PX = 100;          // what a browser reports for one notch of a common mouse
+const WHEEL_ZOOM_PER_NOTCH = 1.05;
+const WHEEL_MAX_NOTCHES = 3;         // per event, a fast spin arrives as a few large ones
+const WHEEL_LINE_PX = 33;            // deltaMode "line"
+const PINCH_NOTCHES_PER_PX = 0.2;    // touchpad pinch: ctrlKey is set and the deltas are tiny
+const PINCH_MAX_PX = 50;             // Ctrl + a real wheel sets ctrlKey too, but has larger deltas
+const MIN_WHEEL_ZOOM = 0.5;
+const MAX_WHEEL_ZOOM = 10;
+
+function wheelNotches(evt) {
+    const px = evt.deltaMode === WheelEvent.DOM_DELTA_PIXEL ? evt.deltaY : evt.deltaY * WHEEL_LINE_PX;
+    const isPinch = evt.ctrlKey && Math.abs(px) < PINCH_MAX_PX;
+    const notches = isPinch ? px * PINCH_NOTCHES_PER_PX : px / WHEEL_NOTCH_PX;
+    return Math.max(-WHEEL_MAX_NOTCHES, Math.min(WHEEL_MAX_NOTCHES, notches));
+}
+
+// Zooming out ends when the whole graph takes up half of the window. A graph that fits at a
+// large zoom may still be shrunk to MIN_WHEEL_ZOOM.
+function minWheelZoom(box) {
+    const fitZoom = Math.min(cy.width() / box.w, cy.height() / box.h);
+    return Math.min(MIN_WHEEL_ZOOM, fitZoom / 2);
+}
+
+// Zooming out next to the graph could end with an empty window. Keep a part of it in view.
+function keepGraphInView(box) {
+    const zoom = cy.zoom();
+    const pan = cy.pan();
+    const clamp = (value, start, size, windowSize) => {
+        const visible = Math.min(80, size * zoom);
+        return Math.max(visible - (start + size) * zoom, Math.min(windowSize - visible - start * zoom, value));
+    };
+    cy.pan({x: clamp(pan.x, box.x1, box.w, cy.width()), y: clamp(pan.y, box.y1, box.h, cy.height())});
+}
+
+// Registered on the document in the capture phase, so it runs before the handler of Cytoscape.
+document.addEventListener("wheel", evt => {
+    if (!cy.container().contains(evt.target)) {
+        return; // e.g. the minimap, which has its own zoom
+    }
+    evt.preventDefault();
+    evt.stopImmediatePropagation();
+    if (evt.deltaY === 0 || evt.buttons !== 0 || cy.nodes().empty()) {
+        return; // no zoom while dragging
+    }
+
+    const box = cy.nodes().boundingBox({includeLabels: false});
+    const zoom = cy.zoom();
+    const wanted = zoom * Math.pow(WHEEL_ZOOM_PER_NOTCH, -wheelNotches(evt));
+    // A view that is already beyond a limit stays there, it must not jump back.
+    const level = wanted < zoom
+        ? Math.max(wanted, Math.min(zoom, minWheelZoom(box)))
+        : Math.min(wanted, Math.max(zoom, MAX_WHEEL_ZOOM));
+
+    const rect = cy.container().getBoundingClientRect();
+    cy.zoom({level, renderedPosition: {x: evt.clientX - rect.left, y: evt.clientY - rect.top}});
+    if (wanted < zoom) {
+        keepGraphInView(box);
+    }
+}, {capture: true, passive: false});
 
 // ---- User interaction -> host ----------------------------------------------
 cy.on("tap", "node", evt => {
