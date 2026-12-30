@@ -32,9 +32,8 @@ function postToHost(message) {
 //
 // fcose = fast Compound Spring Embedder. Unlike the built-in "cose" it understands
 // nested (compound) nodes, so class containers don't blow up and overlap.
-// dagre = Sugiyama-style layered (hierarchical) layout, good for directed graphs;
-// rankDir picks the flow direction (top->bottom vs. left->right). Note: dagre has
-// only limited compound support, so nesting is best preserved by fcose.
+// elk = Eclipse Layout Kernel, used here for its Sugiyama-style layered (hierarchical)
+// layout, good for directed graphs; 'elk.direction' picks the flow direction.
 const LAYOUTS = {
     "fcose": {
         name: "fcose",
@@ -43,40 +42,15 @@ const LAYOUTS = {
         animate: false,
         nodeDimensionsIncludeLabels: true,
         nodeSeparation: 75,
+        idealEdgeLength: 100,
         packComponents: true,
-        padding: 30,
-        fit: true,
     },
-    "dagre-tb": {
-        name: "dagre",
-        rankDir: "TB",
-        nodeDimensionsIncludeLabels: true,
-        nodeSep: 50,
-        rankSep: 60,
-        edgeSep: 10,
-        animate: false,
-        padding: 30,
-        fit: true,
-    },
-    "dagre-lr": {
-        name: "dagre",
-        rankDir: "LR",
-        nodeDimensionsIncludeLabels: true,
-        nodeSep: 50,
-        rankSep: 60,
-        edgeSep: 10,
-        animate: false,
-        padding: 30,
-        fit: true,
-    },
-    // ELK layered: like dagre's hierarchical flow but genuinely compound-aware, so our
-    // nested namespace/class/method containers keep their nesting. ELK-specific options
-    // go under the `elk` key; 'elk.direction' DOWN mirrors dagre TB.
+    // ELK layered: hierarchical flow and genuinely compound-aware, so our nested
+    // namespace/class/method containers keep their nesting. ELK-specific options
+    // go under the `elk` key.
     "elk-down": {
         name: "elk",
         nodeDimensionsIncludeLabels: true,
-        fit: true,
-        padding: 30,
         elk: {
             algorithm: "layered",
             "elk.direction": "DOWN",
@@ -86,19 +60,21 @@ const LAYOUTS = {
             // come out identical.
             "elk.hierarchyHandling": "INCLUDE_CHILDREN",
             "elk.spacing.nodeNode": 50,
+            "elk.spacing.edgeNode": 60,
+            "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
             "elk.layered.spacing.nodeNodeBetweenLayers": 60,
         },
     },
     "elk-right": {
         name: "elk",
         nodeDimensionsIncludeLabels: true,
-        fit: true,
-        padding: 30,
         elk: {
             algorithm: "layered",
             "elk.direction": "RIGHT",
             "elk.hierarchyHandling": "INCLUDE_CHILDREN",
             "elk.spacing.nodeNode": 50,
+            "elk.spacing.edgeNode": 60,
+            "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
             "elk.layered.spacing.nodeNodeBetweenLayers": 60,
         },
     },
@@ -117,7 +93,7 @@ const TRANSITION_DURATION_MS = 280;
 
 // Gently cap automatic fit-to-graph zoom so 1-2 node graphs don't blow up to 600%+,
 // while keeping small cycle groups (3-5 nodes) comfortably large and readable.
-// Manual zooming via mouse wheel remains unrestricted.
+// Manual zooming via mouse wheel has its own limits, see "Mouse wheel zoom".
 const MAX_AUTO_FIT_ZOOM = 3;
 
 function clampAutoFitZoom() {
@@ -127,9 +103,48 @@ function clampAutoFitZoom() {
     }
 }
 
-function fitCapped(padding) {
-    cy.fit(undefined, padding ?? 30);
+function fitCapped() {
+    cy.fit(undefined, 30);
     clampAutoFitZoom();
+}
+
+// Upper limit for stretchToWindow, so that a narrow graph is not pulled apart completely.
+const MAX_STRETCH = 3;
+
+// The layouts do not know the shape of the window. When almost everything depends on each other,
+// there is one node per layer, only slightly shifted sideways, and the edges lie on top of each
+// other. This enlarges the existing distances along the axis that has room left. The other axis
+// limits the zoom, so nothing gets smaller on screen.
+// A plain chain (A -> B -> C) has no sideways distances. It stays a column, which is fine
+// because no edges overlap there.
+function stretchToWindow() {
+    const leaves = cy.nodes().not(":parent");
+    const box = cy.nodes().boundingBox({includeLabels: false});
+    if (leaves.length < 2 || cy.width() <= 0 || cy.height() <= 0 || box.w <= 0 || box.h <= 0) {
+        return;
+    }
+
+    const windowRatio = cy.width() / cy.height();
+    const isTooNarrow = box.w / box.h < windowRatio;
+    const axis = isTooNarrow ? "x" : "y";
+    const missing = isTooNarrow ? box.h * windowRatio - box.w : box.w / windowRatio - box.h;
+
+    let min = Infinity;
+    let max = -Infinity;
+    leaves.forEach(n => {
+        min = Math.min(min, n.position(axis));
+        max = Math.max(max, n.position(axis));
+    });
+    const span = max - min;
+    if (span < 1) {
+        return; // all nodes in one line, there is nothing to enlarge
+    }
+
+    // Only the distances between the nodes grow, the nodes keep their size and containers follow
+    // their children. So "span" alone has to supply the missing length:
+    // span * factor = span + missing.
+    const factor = Math.min(MAX_STRETCH, 1 + missing / span);
+    cy.batch(() => leaves.forEach(n => n.position(axis, min + (n.position(axis) - min) * factor)));
 }
 
 // Resolves the active layout config, falling back to fcose if the key is unknown
@@ -138,15 +153,10 @@ function getLayout() {
     return LAYOUTS[currentLayoutName] || LAYOUTS["fcose"];
 }
 
-// Builds an incremental layout config for updates to an existing graph: keeps fit: false
-// (we anchor the viewport onto the focal node ourselves) and switches fcose from random
-// restarts to incremental refinement from the existing positions.
+// Builds an incremental layout config for updates to an existing graph: switches fcose from
+// random restarts to incremental refinement from the existing positions.
 function getIncrementalLayout() {
-    const base = getLayout();
-    const cfg = Object.assign({}, base, {
-        fit: false,
-        animate: false,
-    });
+    const cfg = Object.assign({}, getLayout(), {animate: false});
 
     if (cfg.name === "fcose") {
         cfg.randomize = false;
@@ -158,14 +168,11 @@ function getIncrementalLayout() {
     return cfg;
 }
 
-// Starts a layout (defaulting to the active full layout config), cancelling any in-flight
-// run first. If the chosen layout extension is not registered (its offline lib was not
-// bundled), Cytoscape throws when the layout name is unknown — we catch that and fall back
-// to fcose so rendering never breaks.
-// onStop (optional) runs once the layout has positioned everything, guarded by generation so
-// an obsolete async layout (e.g. ELK) is ignored. Attached BEFORE run() because discrete
-// layouts (e.g. dagre) emit "layoutstop" synchronously inside run().
-function runLayout(onStop, layoutConfig) {
+// Starts the active layout, cancelling any in-flight run first.
+// A full layout (the default) repositions everything and frames the whole graph. An incremental
+// one updates an existing graph and leaves the camera to the caller.
+// onStop (optional) runs once all positions are final.
+function runLayout(onStop, incremental = false) {
     if (currentLayout) {
         currentLayout.stop();
     }
@@ -173,34 +180,42 @@ function runLayout(onStop, layoutConfig) {
     cy.elements().stop(true, true);
 
     const gen = ++renderGeneration;
-    const cfg = layoutConfig || getLayout();
-    const guardedOnStop = (onStop || cfg.fit) ? () => {
-        if (gen !== renderGeneration) {
-            return;
-        }
-        if (cfg.fit) {
-            clampAutoFitZoom();
-        }
-        if (onStop) {
-            onStop();
-        }
-    } : null;
 
-    try {
-        currentLayout = cy.layout(cfg);
-        if (guardedOnStop) {
-            currentLayout.one("layoutstop", guardedOnStop);
-        }
+    const start = () => {
+        const cfg = incremental ? getIncrementalLayout() : getLayout();
+
+        // Cytoscape must not fit by itself, the positions are only final after the stretching.
+        currentLayout = cy.layout(Object.assign({}, cfg, {fit: false}));
+
+        // Attached BEFORE run() because discrete layouts (e.g. fcose) emit "layoutstop"
+        // synchronously inside run().
+        currentLayout.one("layoutstop", () => {
+            if (gen !== renderGeneration) {
+                return; // an obsolete async layout (ELK)
+            }
+            // ELK recomputes all positions even for an incremental update, so it has to be
+            // stretched every time. An incremental fcose run starts from stretched positions.
+            if (!incremental || cfg.name === "elk") {
+                stretchToWindow();
+            }
+            if (!incremental) {
+                fitCapped();
+            }
+            if (onStop) {
+                onStop();
+            }
+        });
         currentLayout.run();
+    };
+
+    // Cytoscape throws when the layout extension is not registered (its offline lib was not
+    // bundled). Fall back to fcose so rendering never breaks.
+    try {
+        start();
     } catch (err) {
         console.warn("Layout '" + currentLayoutName + "' failed, falling back to fcose:", err);
         currentLayoutName = "fcose";
-        const fallback = layoutConfig ? getIncrementalLayout() : LAYOUTS["fcose"];
-        currentLayout = cy.layout(fallback);
-        if (guardedOnStop) {
-            currentLayout.one("layoutstop", guardedOnStop);
-        }
-        currentLayout.run();
+        start();
     }
 
     return currentLayout;
@@ -795,8 +810,10 @@ window.renderGraph = function (graph, focusId, resetLayout) {
             selected: prevSelected.has(n.id),
         };
         if (!freshStart) {
+            // A copy: Cytoscape keeps using the object it gets, so the layout would overwrite
+            // the remembered position and the anchor would no longer stay in place.
             ele.position = existed
-                ? prevPositions.get(n.id)
+                ? {...prevPositions.get(n.id)}
                 : seedNewPosition(n, newIndex++, prevPositions, anchorBefore?.pos);
         }
         elements.push(ele);
@@ -844,7 +861,7 @@ window.renderGraph = function (graph, focusId, resetLayout) {
         cy.nodes().not(":parent").forEach(n => startPositions.set(n.id(), {...n.position()}));
         runLayout(
             () => applyAnchoredTransition(startPositions, anchorBefore, survivingIds, addedIds, focusId),
-            getIncrementalLayout()
+            true
         );
     }
 
@@ -915,7 +932,7 @@ window.setMissingEdges = function (counts) {
 // Web View tab becomes visible again, so positions the user dragged are preserved.
 window.refitGraph = function () {
     cy.resize();
-    fitCapped(30);
+    fitCapped();
 };
 
 // Re-run the layout on the current elements (full reposition). The ribbon "Layout"
@@ -927,7 +944,7 @@ window.relayoutGraph = function () {
 };
 
 // Switch the layout algorithm and re-run it on the current elements. C# pushes the
-// key (e.g. "dagre-tb") from the ribbon ComboBox and at startup. Unknown keys fall
+// key (e.g. "elk-down") from the ribbon ComboBox and at startup. Unknown keys fall
 // back to fcose (see getLayout), so a missing offline lib never breaks rendering.
 window.setLayout = function (name) {
     currentLayoutName = name;
@@ -1036,6 +1053,95 @@ function shortestNonSelfCircuit(node) {
 
 cy.on("mouseover", "node, edge", evt => applyHighlight(evt.target));
 cy.on("mouseout", "node, edge", clearHighlight);
+
+// ---- Mouse wheel zoom ---------------------------------------------------------
+// Replaces the wheel handling of Cytoscape. That one guesses from the first four events whether
+// a mouse or a touchpad is in use. When it guesses wrong, which happens with high-resolution
+// wheels, a few notches shrink the graph to a dot until the application is restarted.
+// Here the zoom depends only on the distance scrolled, whatever device it comes from.
+const WHEEL_NOTCH_PX = 100;          // what a browser reports for one notch of a common mouse
+const WHEEL_ZOOM_PER_NOTCH = 1.05;
+const WHEEL_MAX_NOTCHES = 3;         // per event, a fast spin arrives as a few large ones
+const WHEEL_LINE_PX = 33;            // deltaMode "line"
+const PINCH_NOTCHES_PER_PX = 0.2;    // a touchpad pinch arrives as a wheel event with tiny deltas
+const PINCH_MAX_NOTCHES = 1;         // per event
+const MIN_WHEEL_ZOOM = 0.5;
+const MAX_WHEEL_ZOOM = 10;
+
+function wheelNotches(evt) {
+    let px = evt.deltaY;
+    if (evt.deltaMode === WheelEvent.DOM_DELTA_LINE) {
+        px *= WHEEL_LINE_PX;
+    } else if (evt.deltaMode === WheelEvent.DOM_DELTA_PAGE) {
+        px *= WHEEL_NOTCH_PX; // Windows setting "one screen at a time": one page per notch
+    }
+
+    // ctrlKey is set for a pinch, but also for Ctrl + a real wheel. The two cannot be told apart,
+    // so the low maximum has to keep the much larger deltas of a real wheel in check.
+    if (evt.ctrlKey) {
+        return clamp(px * PINCH_NOTCHES_PER_PX, -PINCH_MAX_NOTCHES, PINCH_MAX_NOTCHES);
+    }
+    return clamp(px / WHEEL_NOTCH_PX, -WHEEL_MAX_NOTCHES, WHEEL_MAX_NOTCHES);
+}
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+// Zooming out ends when the whole graph takes up half of the window. A graph that fits at a
+// large zoom may still be shrunk to MIN_WHEEL_ZOOM.
+function minWheelZoom(box) {
+    const fitZoom = Math.min(cy.width() / box.w, cy.height() / box.h);
+    return Math.min(MIN_WHEEL_ZOOM, fitZoom / 2);
+}
+
+// Zooming out next to the graph could end with an empty window. Keep a part of it in view.
+function keepGraphInView(box) {
+    const zoom = cy.zoom();
+    const pan = cy.pan();
+    const clampPan = (value, start, size, windowSize) => {
+        const visible = Math.min(80, size * zoom);
+        const minPan = visible - (start + size) * zoom;      // right / bottom edge of the graph
+        const maxPan = windowSize - visible - start * zoom;  // left / top edge of the graph
+        return clamp(value, minPan, maxPan);
+    };
+    const x = clampPan(pan.x, box.x1, box.w, cy.width());
+    const y = clampPan(pan.y, box.y1, box.h, cy.height());
+    if (x !== pan.x || y !== pan.y) {
+        cy.pan({x, y});
+    }
+}
+
+// Cytoscape listens on its container in the capture phase. Only a capturing listener further up,
+// on the document, runs before it and can keep the event away from it. Its own switch,
+// userZoomingEnabled: false, is no alternative: it also turns off pinching on a touchscreen.
+document.addEventListener("wheel", evt => {
+    if (!cy.container().contains(evt.target)) {
+        return; // e.g. the minimap, which has its own zoom
+    }
+    evt.preventDefault();
+    evt.stopImmediatePropagation();
+    if (evt.deltaY === 0 || evt.buttons !== 0 || cy.nodes().empty()) {
+        return; // no zoom while dragging
+    }
+
+    // A running camera animation would overwrite the zoom with its next frame.
+    cy.stop(true, false);
+
+    const box = cy.nodes().boundingBox({includeLabels: false});
+    const zoom = cy.zoom();
+    const wanted = zoom * Math.pow(WHEEL_ZOOM_PER_NOTCH, -wheelNotches(evt));
+    // A view that is already beyond a limit stays there, it must not jump back.
+    const level = wanted < zoom
+        ? Math.max(wanted, Math.min(zoom, minWheelZoom(box)))
+        : Math.min(wanted, Math.max(zoom, MAX_WHEEL_ZOOM));
+
+    const rect = cy.container().getBoundingClientRect();
+    cy.zoom({level, renderedPosition: {x: evt.clientX - rect.left, y: evt.clientY - rect.top}});
+    if (wanted < zoom) {
+        keepGraphInView(box);
+    }
+}, {capture: true, passive: false});
 
 // ---- User interaction -> host ----------------------------------------------
 cy.on("tap", "node", evt => {

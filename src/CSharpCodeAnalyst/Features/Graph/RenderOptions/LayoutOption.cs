@@ -11,7 +11,7 @@ public class LayoutOption(string name, string label)
 {
     public static readonly LayoutOption Default = new("fcose", Strings.Layout_Force_Label);
 
-    /// <summary>The Cytoscape layout key pushed to JS (e.g. "fcose", "dagre-tb").</summary>
+    /// <summary>The Cytoscape layout key pushed to JS (e.g. "fcose", "elk-down").</summary>
     public string Name { get; } = name;
 
     public override string ToString()

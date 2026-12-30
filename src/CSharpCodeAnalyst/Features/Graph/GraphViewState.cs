@@ -38,7 +38,7 @@ public class GraphViewState
     public HighlightMode HighlightMode { get; private set; } = HighlightMode.EdgeHovered;
 
     /// <summary>
-    ///     The active graph layout key (e.g. "fcose", "dagre-tb"). Cytoscape stays the
+    ///     The active graph layout key (e.g. "fcose", "elk-down"). Cytoscape stays the
     ///     renderer; only the layout extension that computes positions changes.
     /// </summary>
     public string LayoutName { get; private set; } = "fcose";

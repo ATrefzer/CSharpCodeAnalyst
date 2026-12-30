@@ -19,7 +19,7 @@ flowchart LR
 
     subgraph JS["WebView2 (JavaScript / Cytoscape.js)"]
         Cy["Cytoscape-Instanz (cy)\n(x/y-Positionen,\nPan, Zoom, Rendering)"]
-        Alg["Layout-Algorithmen\n(fcose, dagre, elk)"]
+        Alg["Layout-Algorithmen\n(fcose, elk)"]
     end
 
     State -- "Changed-Event" --> Ctrl
@@ -98,9 +98,9 @@ Das ist **entscheidend** für das Verständnis von Expand/Collapse:
 
 ---
 
-## 4. Die 3 Layout-Algorithmen und was ihre Einstellungen bedeuten
+## 4. Die 2 Layout-Algorithmen und was ihre Einstellungen bedeuten
 
-Cytoscape ist nur der **Zeichner**. Die eigentliche Frage *„Welcher Knoten bekommt welches `(x, y)`?“* beantworten die drei Layout-Plugins in `LAYOUTS` (`app.js`):
+Cytoscape ist nur der **Zeichner**. Die eigentliche Frage *„Welcher Knoten bekommt welches `(x, y)`?“* beantworten die zwei Layout-Plugins in `LAYOUTS` (`app.js`):
 
 ### 4.1 `fcose` (Fast Compound Spring Embedder – Feder-/Physik-Modell)
 
@@ -115,41 +115,47 @@ Jeder Knoten ist ein kleiner Magnet, der andere Knoten abstößt. Jede Kante ist
 | `quality` | `"default"` | **`"proof"`** | `"default"` nutzt eine schnelle grobe Vor-Phase + kurze Verfeinerung. Für echtes inkrementelles Verfeinern (`randomize: false`) braucht `fcose` `"proof"` (langsamere Abkühlung, sauberere Konfliktauflösung ohne Überlappungen). |
 | `initialEnergyOnIncremental` | *(Standard)* | **`0.25`** | Wie viel „Schwung“ (Temperatur) das Feder-System beim inkrementellen Lauf bekommt (`0.0` = fast eingefroren, `1.0` = darf sich weit bewegen). `0.25` heißt: **Bestehende Knoten weichen nur sanft aus**, während neue Knoten sich ihren Platz suchen. |
 | `packComponents` | `true` | **`false`** | Packt unverbundene Teilgraphen kompakt zusammen. Funktioniert laut `fcose` nur bei `randomize: true` sinnvoll – bei inkrementellen Updates würde es isolierte Gruppen umherwerfen, daher `false`. |
+| `idealEdgeLength` | `100` | `100` | Gewünschte Kantenlänge (Standard wäre `50`). Größere Werte lockern den Graphen auf. |
 | `nodeSeparation` | `75` | `75` | Mindestabstand (in Modell-Pixeln) zwischen zwei Knoten. |
 | `nodeDimensionsIncludeLabels` | `true` | `true` | Berücksichtigt die Textbreite der Labels, damit sich Beschriftungen nicht überlappen. |
-| `fit` / `padding` | `true` / `30` | **`false`** | Ob Cytoscape danach die Kamera auf den ganzen Graphen aufzieht (mit 30 px Rand). Bei inkrementellen Updates immer `false`, weil **wir selbst** die Kamera steuern. |
+| `fit` | `false` | `false` | Ob Cytoscape danach selbst die Kamera auf den ganzen Graphen aufzieht. `runLayout()` schaltet das immer ab: Beim Voll-Layout passt es den Graphen erst nach dem Strecken (4.3) ein, mit 30 px Rand. Bei inkrementellen Updates steuern **wir selbst** die Kamera. |
 
-### 4.2 `dagre` (`dagre-tb` / `dagre-lr` – Klassisches Schichten-Layout)
+### 4.2 `elk` (`elk-down` / `elk-right` – Eclipse Layout Kernel)
 
 **Wie es denkt:**
-Wie ein Organigramm (Sugiyama-Algorithmus):
+Wie ein Organigramm (`algorithm: "layered"`, Sugiyama-Algorithmus):
 1. Kantenrichtungen festlegen (Zyklen temporär umdrehen).
-2. Jeden Knoten einer Ebene (Layer/Rank) zuordnen – bei `TB` von oben nach unten, bei `LR` von links nach rechts.
+2. Jeden Knoten einer Ebene (Layer) zuordnen – bei `DOWN` von oben nach unten, bei `RIGHT` von links nach rechts.
 3. Knoten innerhalb jeder Ebene so sortieren, dass sich möglichst wenig Kanten kreuzen.
 
-**Die Einstellungen in `app.js`:**
-* `rankDir`: `"TB"` (Top → Bottom) oder `"LR"` (Left → Right).
-* `nodeSep: 50`: Abstand zwischen Nachbarknoten *innerhalb* derselben Ebene.
-* `rankSep: 60`: Abstand *zwischen* zwei Ebenen.
-* `edgeSep: 10`: Abstand paralleler Kanten.
-
-**Wichtige Eigenheit:** `dagre` kennt **keinen inkrementellen Modus** – es rechnet alle Koordinaten immer komplett neu (startend bei `(0, 0)`). Außerdem hat es nur begrenzte Unterstützung für verschachtelte Container.
-
-### 4.3 `elk` (`elk-down` / `elk-right` – Eclipse Layout Kernel)
-
-**Wie es denkt:**
-Im Prinzip wie `dagre` (`algorithm: "layered"`), aber **echt Container-fähig**: Namespaces, Klassen und Methoden bleiben sauber ineinander verschachtelt, während die Flussrichtung trotzdem durch alle Ebenen hindurch funktioniert.
+Dabei ist ELK **echt Container-fähig**: Namespaces, Klassen und Methoden bleiben sauber ineinander verschachtelt, während die Flussrichtung trotzdem durch alle Ebenen hindurch funktioniert.
 
 **Die Einstellungen in `app.js`:**
 * `"elk.direction"`: `"DOWN"` oder `"RIGHT"`.
 * `"elk.hierarchyHandling": "INCLUDE_CHILDREN"`: Sorgt dafür, dass die gesamte Verschachtelung in *einem* gemeinsamen Schichten-Durchlauf berechnet wird (ohne das ignorieren Kanten zwischen tief verschachtelten Methoden die globale Richtung).
 * `"elk.spacing.nodeNode": 50`: Abstand zwischen Knoten derselben Ebene.
 * `"elk.layered.spacing.nodeNodeBetweenLayers": 60`: Abstand zwischen den Ebenen.
+* `"elk.spacing.edgeNode": 60`: Platz, den ELK zwischen Kanten und Knoten freihält. Das macht den Graphen breiter, auch wenn auf jeder Ebene nur ein Knoten liegt.
+* `"elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX"`: Wie ELK die Knoten innerhalb einer Ebene verteilt. Zusammen mit dem Strecken (4.3) laufen damit am wenigsten Kanten durch fremde Knoten.
 
 **Zwei wichtige Eigenheiten von ELK:**
-1. Wie `dagre` rechnet ELK bei jedem Aufruf alle Positionen komplett neu.
-2. **ELK läuft asynchron** (liefert ein JavaScript-`Promise`, während `fcose` und `dagre` sofort synchron fertig sind). Und `elk.stop()` bricht eine laufende Berechnung nicht wirklich ab!
+1. ELK kennt **keinen inkrementellen Modus** – es rechnet bei jedem Aufruf alle Positionen komplett neu.
+2. **ELK läuft asynchron** (liefert ein JavaScript-`Promise`, während `fcose` sofort synchron fertig ist). Und `elk.stop()` bricht eine laufende Berechnung nicht wirklich ab!
    * **Deshalb gibt es `renderGeneration` in `app.js`:** Jedes `runLayout()` zählt `renderGeneration` um 1 hoch. Wenn eine ältere ELK-Berechnung verspätet fertig wird, stimmt ihre gespeicherte Nummer `gen` nicht mehr mit `renderGeneration` überein → ihr Ergebnis wird ignoriert.
+
+### 4.3 Auf die Fensterform strecken (`stretchToWindow`)
+
+Die Algorithmen kennen die Form des Fensters nicht. Hängt fast alles voneinander ab, liegt auf jeder Ebene nur ein Knoten, seitlich kaum versetzt. Es entsteht eine schmale Säule mit übereinanderliegenden Kanten.
+
+`stretchToWindow()` vergrößert deshalb nach dem Layout die vorhandenen Abstände auf der Achse, auf der noch Platz ist, höchstens um den Faktor `MAX_STRETCH = 3`. Die Knoten behalten ihre Größe. Weil die andere Achse den Zoom bestimmt, wird dabei auf dem Bildschirm nichts kleiner.
+
+* **Voll-Layout:** wird immer gestreckt, danach in das Fenster eingepasst.
+* **Inkrementell mit `elk`:** wird ebenfalls gestreckt, weil ELK alles neu berechnet. Sonst würde der Graph beim Erkunden zwischen schmal und breit springen.
+* **Inkrementell mit `fcose`:** wird nicht gestreckt, denn es startet von den schon gestreckten Positionen.
+
+Eine reine Kette (`A → B → C`) bleibt eine Säule: Ihre Knoten liegen genau übereinander, es gibt also keinen seitlichen Abstand zu vergrößern. Das stört nicht, weil sich dort keine Kanten überdecken.
+
+Änderst du die Fenstergröße, passt sich die Form erst beim nächsten Layout an (Taste **`L`**).
 
 ---
 
@@ -165,7 +171,7 @@ flowchart TD
     Empty -- Nein --> Fresh{"freshStart?\n(resetLayout == true ODER\nCanvas war vorher leer)"}
 
     Fresh -- Ja --> RebuildFresh["cy neu befüllen\n(ohne alte Positionen)"]
-    RebuildFresh --> FullLayout["Voll-Layout (fit: true)\n+ Zoom deckeln auf max. 3.0\n+ optional focusNode(focusId)"]
+    RebuildFresh --> FullLayout["Voll-Layout (ins Fenster einpassen)\n+ Zoom deckeln auf max. 3.0\n+ optional focusNode(focusId)"]
 
     Fresh -- Nein --> Save["Alte Positionen, Parents, Selektion\n& Anker (anchorBefore) in Map sichern"]
     Save --> RebuildMap["cy.elements().remove() + cy.add(elements)\n• Überlebende: alte Position & Selektion\n• Neue Knoten: seedNewPosition()"]
@@ -190,7 +196,7 @@ Obwohl `cy.elements().remove(); cy.add(elements);` alle Elemente neu erstellt, m
 
 ## 6. Wie das Anker-Pinning für *alle* Layouts funktioniert (`applyAnchoredTransition`)
 
-Hier passiert der eigentliche Trick, durch den auch `dagre` und `elk` (obwohl sie intern alles neu berechnen!) deinen Knoten nicht wegschieben:
+Hier passiert der eigentliche Trick, durch den auch `elk` (obwohl es intern alles neu berechnet!) deinen Knoten nicht wegschieben:
 
 ### Schritt 1: Welcher Knoten ist der Anker?
 1. Wenn C# ein `focusId` mitgibt (z. B. bei *Incoming Relationships*, *Expand*, *Collapse*, *Add Parent*) und dieser Knoten vorher schon existierte → **das ist der Anker**.
@@ -219,10 +225,10 @@ Hier passiert der eigentliche Trick, durch den auch `dagre` und `elk` (obwohl si
 Das ist der wichtigste Abschnitt, um alle Zoom- und Kamera-Reaktionen wirklich **vorhersagen** zu können.
 
 ### 7.1 Warum `MAX_AUTO_FIT_ZOOM = 3` existiert
-Wenn du eine Cycle-Group öffnest, sind anfangs oft nur 2–4 kleine eingeklappte Knoten da. Ein unbegrenztes `fit: true` zieht diese 2 Knoten auf 500–800 % Zoom auf!
+Wenn du eine Cycle-Group öffnest, sind anfangs oft nur 2–4 kleine eingeklappte Knoten da. Ein unbegrenztes Einpassen zieht diese 2 Knoten auf 500–800 % Zoom auf!
 * `clampAutoFitZoom()` begrenzt jedes automatische `fit` (Voll-Layout, `L`, `F`, Tab-Wechsel) auf maximal **`3.0` (300 %)**.
 * Bei 4 Knoten sieht das groß und knackig aus; bei 1–2 Knoten explodieren sie nicht mehr über den ganzen Monitor.
-* **Manuelles Zoomen per Mausrad ist davon nie betroffen.**
+* **Manuelles Zoomen per Mausrad ist davon nie betroffen.** Dafür gelten eigene Grenzen, siehe 7.4.
 
 ### 7.2 Die zwei Kamera-Ausnahmeregeln nach einem inkrementellen Layout
 
@@ -261,19 +267,29 @@ Vorher (eingeklappt):              Nachher (40 Kinder aufgeklappt):
 4. Weil Regel 1 den automatischen Zoom-Out bei **`0.8`** (und Regel 2 bei **`0.75`**) abriegelt, bleiben die 40 Knoten außerhalb deines Monitors, und du stehst bei `0.8x` Zoom genau in der leeren Mitte voller Kanten!
 5. **Sofort-Vorhersage & Rettung:** Ein Druck auf **`F`** (alles ins Fenster einpassen, ohne Layout zu zerstören) oder **`L`** (komplett neu layouten + einpassen) holt sofort alle 40 Knoten ins Bild.
 
+### 7.4 Zoomen mit Mausrad und Touchpad
+
+`app.js` behandelt das Mausrad selbst und fängt das Ereignis ab, bevor Cytoscape es sieht. Cytoscape rät anhand der ersten vier Radbewegungen, ob eine Maus oder ein Touchpad benutzt wird. Rät es falsch, was bei fein auflösenden Rädern vorkommt, schrumpft der Graph nach wenigen Rasten zu einem Punkt.
+
+* **Gleichmäßig:** Der Zoom hängt nur von der gescrollten Strecke ab. Eine Raste (`WHEEL_NOTCH_PX = 100`) ändert ihn um `WHEEL_ZOOM_PER_NOTCH = 1.05`, egal ob sie als ein Ereignis oder in vielen kleinen ankommt.
+* **Touchpad-Pinch:** kommt als Radereignis mit gesetztem Strg und sehr kleinen Werten an. Strg + echtes Mausrad sieht genauso aus, hat aber viel größere Werte. Deshalb zählt ein Ereignis mit Strg höchstens als eine Raste (`PINCH_MAX_NOTCHES`).
+* **Untergrenze:** Beim Herauszoomen ist Schluss, wenn der Graph noch etwa das halbe Fenster füllt. Kleine Graphen lassen sich bis `MIN_WHEEL_ZOOM = 0.5` verkleinern.
+* **Obergrenze:** `MAX_WHEEL_ZOOM = 10`.
+* **Nie aus dem Bild:** Beim Herauszoomen bleibt immer ein Teil des Graphen sichtbar (`keepGraphInView`).
+
 ---
 
 ## 8. Vorhersage-Spickzettel: „Wenn ich X tue – was passiert?“
 
 | Aktion | Layout-Typ | Kamera / Zoom | Selektion & Feedback |
 | :--- | :--- | :--- | :--- |
-| **Knoten → Incoming / Outgoing** (Menü oder `↑`/`↓`/`PgUp`/`PgDn`) | Inkrementell (`fcose` sanft, `dagre`/`elk` neu aber auf Anker geschoben) + 280 ms Morphing | Bleibt stehen (Anker exakt unter der Maus); zoomt nur bei `zoom > 1.15` + Überlauf sanft raus | Selektion bleibt erhalten; neue Knoten leuchten 900 ms blau |
+| **Knoten → Incoming / Outgoing** (Menü oder `↑`/`↓`/`PgUp`/`PgDn`) | Inkrementell (`fcose` sanft, `elk` neu aber auf Anker geschoben) + 280 ms Morphing | Bleibt stehen (Anker exakt unter der Maus); zoomt nur bei `zoom > 1.15` + Überlauf sanft raus | Selektion bleibt erhalten; neue Knoten leuchten 900 ms blau |
 | **Doppelklick: Container aufklappen (klein/mittel)** | Inkrementell + 280 ms Morphing (Kinder blühen aus Container-Mitte auf) | Bleibt stehen (oder zoomt bei `zoom > 1.15` sanft raus bis mind. `0.8`) | Container bleibt zentriert, neue Kinder leuchten blau; landet im **Undo** |
 | **Doppelklick: Container aufklappen (riesig)** | Inkrementell (ab >150 Knoten ohne Animation) | Zoom bleibt bei mind. `0.75`/`0.8` auf leerer Mitte → **`F`** zeigt alles | Landet im **Undo** |
 | **Doppelklick: Container zuklappen** | **Kein Layout!** | Bleibt komplett still | Container schrumpft exakt an seinen alten Mittelpunkt; landet im **Undo** |
 | **Knoten / Kante löschen (`Entf`)** | **Kein Layout!** | Bleibt komplett still | Gelöschte verschwinden aus Selektion; Rest bewegt sich 0 px |
 | **Complete Relationships** (nur neue Kanten zwischen vorhandenen Knoten) | **Kein Layout!** | Bleibt komplett still | Neue Kanten erscheinen einfach zwischen den stehenden Knoten |
-| **Show Data Flow** umschalten (Kanten drehen sich um) | Inkrementell (`edgesReplacedInPlace`) + Morphing | Anker (falls 1 Knoten selektiert) oder Schwerpunkt bleibt stehen | Bei `dagre`/`elk` dreht sich die Flussrichtung sauber um |
+| **Show Data Flow** umschalten (Kanten drehen sich um) | Inkrementell (`edgesReplacedInPlace`) + Morphing | Anker (falls 1 Knoten selektiert) oder Schwerpunkt bleibt stehen | Bei `elk` dreht sich die Flussrichtung sauber um |
 | **Flat ↔ Hierarchisch** umschalten | Inkrementell (`parentChanged`) + Morphing | Anker oder Schwerpunkt bleibt stehen | Verschachtelung wird aufgelöst bzw. wiederhergestellt |
 | **Cycle-Group doppelklicken** (auch dieselbe nochmal!) | **Voll-Reset** (`resetLayout = true`) | `fit` mit max. `3.0` Zoom, zentriert | Alte Positionen & Selektion werden verworfen |
 | **Undo (`Ctrl+Z`)** | Inkrementell (`resetLayout = false`) | Bleibt ruhig (bei Rückgängigmachen eines Add sogar **gar kein Layout!**) | Vorheriger Zustand (inkl. Expand/Collapse) wird ruhig wiederhergestellt |

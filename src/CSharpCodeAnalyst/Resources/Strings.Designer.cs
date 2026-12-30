@@ -3569,25 +3569,7 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Layered → (Dagre).
-        /// </summary>
-        public static string Layout_DagreLeftRight_Label {
-            get {
-                return ResourceManager.GetString("Layout_DagreLeftRight_Label", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Layered ↓ (Dagre).
-        /// </summary>
-        public static string Layout_DagreTopBottom_Label {
-            get {
-                return ResourceManager.GetString("Layout_DagreTopBottom_Label", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Layered ↓ (ELK, nested).
+        ///   Looks up a localized string similar to Layered ↓.
         /// </summary>
         public static string Layout_ElkDown_Label {
             get {
@@ -3596,7 +3578,7 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Layered → (ELK, nested).
+        ///   Looks up a localized string similar to Layered →.
         /// </summary>
         public static string Layout_ElkRight_Label {
             get {
@@ -3605,7 +3587,7 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Force (fCoSE).
+        ///   Looks up a localized string similar to Force.
         /// </summary>
         public static string Layout_Force_Label {
             get {
