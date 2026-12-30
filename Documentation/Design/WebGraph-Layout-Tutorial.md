@@ -1,4 +1,4 @@
-# WebGraph & Layout-Mechaniken – Das „Endlich verstehen“-Tutorial
+# WebGraph & Layout-Mechaniken
 
 Dieses Tutorial erklärt Schritt für Schritt und ohne Vorwissen in Cytoscape.js, was zwischen C# (`WebGraphControl`) und JavaScript (`app.js`) passiert, sobald du im Code Explorer klickst, aufklappst, löschst oder eine Cycle-Group öffnest.
 
