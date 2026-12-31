@@ -207,10 +207,13 @@ Every orange cell lies in the row or the column of `Management`. In words: `Mana
 
 That shape tells you how to break the cycle. It is not a long ring, it is a **star around a mediator** (typical with callbacks). Since everything passes through the same hub, the same mechanism, such as an interface or an event, can often break all four pairs. Invert one direction of each pair and the star collapses into a clean hierarchy.
 
-#### Two kinds of cycles, two ways to fix them
+#### How to resolve a cycle
 
-* **The classes form a cycle.** Break one direction, for example with an interface or an event.
-* **Only the namespaces form a cycle, the classes do not.** Often one class is in the wrong namespace. Move it, and the cycle is gone. You do not need a new interface.
+Not every cycle needs the same fix. First find out whether the classes themselves form a cycle, or only their namespaces.
+
+If the classes form a cycle, you have to change the code. You can break one direction with an interface or an event, as in the example above. Sometimes there is a simpler way: the other class needs only a small part of your class. Move this part into a class of its own. Then both can use it, and they no longer need each other.
+
+If only the namespaces form a cycle, the code is just in the wrong place. Often it is enough to move one class to another namespace. If only a part of the class belongs there, split the class and move only that part.
 
 **Which direction should you cut?** Compare the two numbers of an orange pair. If one is much smaller, start there: it is less work, and it is often the direction nobody intended. If the numbers are similar, as in the example above (`12` and `9`, `4` and `4`), they do not help. Then ask which module should not know about the other.
 
