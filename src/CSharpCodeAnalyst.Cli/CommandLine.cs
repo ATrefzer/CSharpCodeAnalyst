@@ -34,6 +34,8 @@ internal static class CommandLine
                                 Parser options (override appsettings.json if present):
                                   -exclude-projects:<regex>   Semicolon-separated regexes of projects to exclude.
                                   -include-external[:bool]    Include external framework/NuGet types in the graph.
+                                  -configuration:<name>       Build configuration to evaluate the projects in, e.g. Release.
+                                                              Must have been built before. Default: Debug.
 
                                 General:
                                   -validate                   Optional (validation is the default command).

@@ -24,7 +24,8 @@ compiling: it resolves the **source files**, **references** and **compiler optio
 runs constantly in the background to power IntelliSense and error squiggles.
 
 Roslyn's `MSBuildWorkspace` needs exactly that information — sources, references and options — to
-build its in-memory model of your code; it does not need the compiled DLL. The catch: a design-time
+build its in-memory model of your code; it does not need the compiled DLL (WPF projects are an
+exception, see [Which build configuration?](#which-build-configuration)). The catch: a design-time
 build is a **different code path** than a full build, so custom or framework-specific targets (e.g.
 WPF's markup targets) can behave differently under it — which is how a full build in Visual Studio
 can succeed while the design-time evaluation here fails.
@@ -43,18 +44,32 @@ can succeed while the design-time evaluation here fails.
 
 ### Why build first?
 
-The app compiles your code in memory to find out what each name refers to. It does not need your
-output assemblies, but it needs what the build leaves behind:
+The app compiles your code in memory to find out what each name refers to. For that it needs what the
+build leaves behind:
 
 - **NuGet packages.** Without a restore, the types from the packages are unknown. That does not only
   lose the references *to* the package. A call to a method from a missing package cannot be resolved as
   a whole, and the types it names go with it: `services.AddSingleton<IOrders, Orders>()` then leaves no
   edge to `IOrders` or `Orders`, and both can look like dead code.
 - **Generated code**, for example the C# half of WPF XAML files.
+- **The DLLs of referenced projects**, if a WPF project uses their controls in XAML.
 
 The import does not stop in this case. It shows the problem in the **Errors/Warnings** dialog as
 *"Project '...' may have an incomplete graph"*, followed by the compiler error (typically `CS0246` or
 `CS0234`). Build the solution and import it again.
+
+### Which build configuration?
+
+The import evaluates your solution in one build configuration, **Debug** by default. If you only build
+Release, choose *Release* under **Settings → Application Settings → Build configuration for the solution
+import**, or pass `-configuration:Release` to the command-line tool. You can also type the name of a
+configuration of your own.
+
+This matters most for WPF. The C# half of a XAML file is generated again during the import. If the XAML
+uses a control from another project, the XAML compiler loads that project's DLL from the output folder of
+the configuration, for example `bin\Debug`. If the DLL is missing or outdated there, the import reports
+*"The tag '...' does not exist in XML namespace ..."*, followed by many `CS0103` errors for
+`InitializeComponent` and the named elements of the window.
 
 ### Litmus test: does `dotnet build` work?
 
@@ -104,6 +119,12 @@ itself.
 A `NullReferenceException` thrown **inside MSBuild** while evaluating that project (typically a
 .NET Framework WPF project — see the limitation above). That one project could not be loaded. The
 remaining projects are still analyzed.
+
+### Error: "The tag '...' does not exist in XML namespace ..."
+
+The XAML compiler did not find an up-to-date DLL of the referenced project. Build the solution in the
+configuration the import uses, or change that configuration. See
+[Which build configuration?](#which-build-configuration)
 
 ### Warning: "Found project reference without a matching metadata reference"
 

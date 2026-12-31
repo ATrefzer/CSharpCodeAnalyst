@@ -1,5 +1,10 @@
 # What's New
 
+# Unreleased
+
+## Import
+- **Choose the build configuration:** The C# solution import always used Debug. If you had only built Release, WPF projects could fail with *The tag '...' does not exist in XML namespace*. You can now choose the configuration in the settings. `CSharpCodeAnalyst.Cli` has the new argument `-configuration`.
+
 # Version v1.0.154
 
 ## Code Explorer

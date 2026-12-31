@@ -5080,6 +5080,24 @@ namespace CSharpCodeAnalyst.Resources {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Build configuration for the solution import.
+        /// </summary>
+        public static string Settings_BuildConfiguration {
+            get {
+                return ResourceManager.GetString("Settings_BuildConfiguration", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Choose the configuration you last built. The import reads the output of referenced projects from its folder, for example bin\Release..
+        /// </summary>
+        public static string Settings_BuildConfiguration_Tooltip {
+            get {
+                return ResourceManager.GetString("Settings_BuildConfiguration_Tooltip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Code Element Warning _Limit:.
         /// </summary>
         public static string Settings_CodeElementWarningLimit {

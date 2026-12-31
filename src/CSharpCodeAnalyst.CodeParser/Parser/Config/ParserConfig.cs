@@ -5,11 +5,12 @@ public class ParserConfig
     private readonly ProjectExclusionRegExCollection _projectExclusionFilters;
 
     public ParserConfig(ProjectExclusionRegExCollection projectExclusionFilters, bool includeExternals,
-        bool includeXamlReferences = true)
+        bool includeXamlReferences = true, string? buildConfiguration = null)
     {
         _projectExclusionFilters = projectExclusionFilters;
         IncludeExternals = includeExternals;
         IncludeXamlReferences = includeXamlReferences;
+        BuildConfiguration = string.IsNullOrWhiteSpace(buildConfiguration) ? null : buildConfiguration.Trim();
     }
 
     public bool IncludeExternals { get; }
@@ -33,6 +34,14 @@ public class ParserConfig
     ///     XAML looks unreferenced.
     /// </summary>
     public bool IncludeXamlReferences { get; }
+
+    /// <summary>
+    ///     The MSBuild configuration ("Debug", "Release", ...) the projects are evaluated in. Null leaves
+    ///     the choice to MSBuild, which means Debug for practically every project.
+    ///     It has to be a configuration that was built before: the WPF markup compiler runs during the
+    ///     design-time build and loads the referenced projects' DLLs from that configuration's output folder.
+    /// </summary>
+    public string? BuildConfiguration { get; }
 
     public bool IsProjectIncluded(string projectName)
     {

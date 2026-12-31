@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using CSharpCodeAnalyst.CodeParser.Parser;
 using Microsoft.Build.Evaluation;
 using Microsoft.Build.Locator;
 
@@ -30,7 +31,11 @@ namespace CSharpCodeAnalyst.CodeParser.Xaml;
 ///         evaluated once, which is why this is an instance and not a static helper.
 ///     </para>
 /// </summary>
-public sealed class XamlFileLocator : IDisposable
+/// <param name="buildConfiguration">
+///     The build configuration to evaluate the projects in, or null for MSBuild's default. An item can be
+///     conditional on it.
+/// </param>
+public sealed class XamlFileLocator(string? buildConfiguration = null) : IDisposable
 {
     /// <summary>
     ///     The item types a XAML file can legitimately have. Everything else is either not XAML we could
@@ -97,14 +102,8 @@ public sealed class XamlFileLocator : IDisposable
     /// </summary>
     private IReadOnlyList<string> FromProjectFile(string projectFilePath)
     {
-        // Evaluated without configuration properties; on non-Windows hosts enable Windows targeting
-        // so net*-windows project files still evaluate instead of failing with NETSDK1100.
-        var collection = (ProjectCollection)(_collection ??= OperatingSystem.IsWindows()
-            ? new ProjectCollection()
-            : new ProjectCollection(new Dictionary<string, string>
-            {
-                ["EnableWindowsTargeting"] = "true"
-            }));
+        var collection = (ProjectCollection)(_collection ??=
+            new ProjectCollection(MsBuildProperties.Create(buildConfiguration)));
         var project = collection.LoadProject(projectFilePath);
 
         return project.AllEvaluatedItems

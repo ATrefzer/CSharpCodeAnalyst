@@ -229,7 +229,8 @@ public class ValidateCommandTests
                                       {
                                         "ApplicationSettings": {
                                           "DefaultProjectExcludeFilter": ".*Tests;.*Benchmarks",
-                                          "IncludeExternalCode": true
+                                          "IncludeExternalCode": true,
+                                          "BuildConfiguration": "Release"
                                         }
                                       }
                                       """);
@@ -248,7 +249,7 @@ public class ValidateCommandTests
 
         CliSettings? capturedOverridden = null;
         await CommandLine.RunAsync(
-            [$"-sln:{slnPath}", $"-rules:{rulesPath}", "-exclude-projects:.*Specs", "-include-external:false"],
+            [$"-sln:{slnPath}", $"-rules:{rulesPath}", "-exclude-projects:.*Specs", "-include-external:false", "-configuration:Staging"],
             new StringWriter(),
             new StringWriter(),
             (_, settings) =>
@@ -260,8 +261,22 @@ public class ValidateCommandTests
 
         Assert.Multiple(() =>
         {
-            Assert.That(capturedFromFile, Is.EqualTo(new CliSettings(".*Tests;.*Benchmarks", true)));
-            Assert.That(capturedOverridden, Is.EqualTo(new CliSettings(".*Specs", false)));
+            Assert.That(capturedFromFile, Is.EqualTo(new CliSettings(".*Tests;.*Benchmarks", true, "Release")));
+            Assert.That(capturedOverridden, Is.EqualTo(new CliSettings(".*Specs", false, "Staging")));
+        });
+    }
+
+    [Test]
+    public async Task ConfigurationWithoutName_FailsLoudlyWithExitCode2()
+    {
+        var error = new StringWriter();
+
+        var code = await CommandLine.RunAsync(["-sln:a.sln", "-rules:r.txt", "-configuration"], new StringWriter(), error);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(code, Is.EqualTo(CommandLine.Failure));
+            Assert.That(error.ToString(), Does.Contain("-configuration requires a name"));
         });
     }
 

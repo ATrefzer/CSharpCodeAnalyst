@@ -125,7 +125,8 @@ internal sealed class ValidateCommand
             ? CliSettings.CleanupProjectFilters(_options.ProjectExcludeFilter)
             : baseSettings.ProjectExcludeFilter;
         var includeExternal = _options.IncludeExternalCode ?? baseSettings.IncludeExternalCode;
-        return new CliSettings(excludeFilter, includeExternal);
+        var buildConfiguration = _options.BuildConfiguration ?? baseSettings.BuildConfiguration;
+        return new CliSettings(excludeFilter, includeExternal, buildConfiguration);
     }
 
     private async Task WriteSarifAsync(
@@ -163,7 +164,8 @@ internal sealed class ValidateCommand
 
         var filter = new ProjectExclusionRegExCollection();
         filter.Initialize(settings.ProjectExcludeFilter);
-        var parser = new Parser(new ParserConfig(filter, settings.IncludeExternalCode));
+        var parser = new Parser(new ParserConfig(filter, settings.IncludeExternalCode,
+            buildConfiguration: settings.BuildConfiguration));
         var parseResult = await parser.ParseAsync(solutionPath).ConfigureAwait(false);
 
         return new SolutionParseOutput(
