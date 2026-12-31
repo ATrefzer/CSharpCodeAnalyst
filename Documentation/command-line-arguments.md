@@ -15,6 +15,7 @@ It ships in two ways:
 | -quiet                    | no       | Suppress progress/info messages on `stderr` (report still goes to `stdout`, errors to `stderr`).        |
 | -exclude-projects:<regex> | no       | Semicolon-separated regexes of project names to exclude (overrides `appsettings.json` if present).      |
 | -include-external[:bool]  | no       | Include external framework/NuGet types in the graph (overrides `appsettings.json` if present).          |
+| -configuration:<name>     | no       | Build configuration to evaluate the projects in, e.g. `Release`. Must have been built before (overrides `appsettings.json` if present, default `Debug`). |
 | -validate                 | no       | Optional (validation is the default command when omitted).                                              |
 | -help                     | no       | Show the usage.                                                                                         |
 
@@ -58,7 +59,7 @@ The Architectural Rules view has a **Command line** button (clipboard icon) that
 
 `CSharpCodeAnalyst.Cli` is a true console application (`OutputType=Exe`), so stdout, stderr, pipes, output redirection and exit codes (`$LASTEXITCODE` in PowerShell, `$?` in bash) work natively with no `Start-Process` wrapper.
 
-`appsettings.json` (if present next to the CLI, e.g. in the desktop release folder) is resolved relative to `AppContext.BaseDirectory`, not the process's current working directory. In the standalone CLI package no `appsettings.json` is required — built-in defaults are used unless overridden via `-exclude-projects` / `-include-external`.
+`appsettings.json` (if present next to the CLI, e.g. in the desktop release folder) is resolved relative to `AppContext.BaseDirectory`, not the process's current working directory. In the standalone CLI package no `appsettings.json` is required — built-in defaults are used unless overridden via `-exclude-projects` / `-include-external` / `-configuration`.
 
 ## SARIF output
 

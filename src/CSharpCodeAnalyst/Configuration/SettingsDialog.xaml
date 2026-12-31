@@ -52,6 +52,19 @@
                                           Content="{x:Static resources:Strings.Settings_ShowOverviewOnImport}"
                                           Margin="0,5"
                                           ToolTip="{x:Static resources:Strings.Settings_ShowOverviewOnImport_Tooltip}" />
+
+                                <TextBlock Margin="0,5,0,3"
+                                           Text="{x:Static resources:Strings.Settings_BuildConfiguration}"
+                                           ToolTip="{x:Static resources:Strings.Settings_BuildConfiguration_Tooltip}" />
+                                <!-- Editable: a solution can define configurations of its own. -->
+                                <ComboBox x:Name="BuildConfigurationComboBox"
+                                          IsEditable="True"
+                                          HorizontalAlignment="Stretch"
+                                          Margin="0,0,0,5"
+                                          ToolTip="{x:Static resources:Strings.Settings_BuildConfiguration_Tooltip}">
+                                    <ComboBoxItem Content="Debug" />
+                                    <ComboBoxItem Content="Release" />
+                                </ComboBox>
                             </StackPanel>
                         </GroupBox>
 

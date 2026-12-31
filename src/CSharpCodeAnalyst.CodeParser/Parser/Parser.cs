@@ -113,19 +113,12 @@ public class Parser(ParserConfig config, IProgress<string>? progress = null)
 
     /// <summary>
     ///     Creates an <see cref="MSBuildWorkspace" /> that can also open solutions containing
-    ///     <c>net*-windows</c> projects when running on Linux or macOS (avoiding NETSDK1100).
+    ///     <c>net*-windows</c> projects when running on Linux or macOS (avoiding NETSDK1100), and that
+    ///     evaluates the projects in the configured build configuration.
     /// </summary>
-    private static MSBuildWorkspace CreateMsBuildWorkspace()
+    private MSBuildWorkspace CreateMsBuildWorkspace()
     {
-        if (OperatingSystem.IsWindows())
-        {
-            return MSBuildWorkspace.Create();
-        }
-
-        return MSBuildWorkspace.Create(new Dictionary<string, string>
-        {
-            ["EnableWindowsTargeting"] = "true"
-        });
+        return MSBuildWorkspace.Create(MsBuildProperties.Create(config.BuildConfiguration));
     }
 
     /// <summary>
@@ -274,7 +267,7 @@ public class Parser(ParserConfig config, IProgress<string>? progress = null)
 
         // Constructed only here, and only now: it holds an MSBuild ProjectCollection, so the type must not
         // be touched before Initializer.InitializeMsBuildLocator has run.
-        using (var locator = new XamlFileLocator())
+        using (var locator = new XamlFileLocator(config.BuildConfiguration))
         {
             foreach (var project in solution.Projects)
             {

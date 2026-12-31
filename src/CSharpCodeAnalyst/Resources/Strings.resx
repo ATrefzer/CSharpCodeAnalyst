@@ -849,6 +849,12 @@ Use "Copy setup command" to get the line that registers it with Claude Code. Sto
   <data name="Mcp_SetupCopied" xml:space="preserve">
     <value>Setup command copied. Run it in a terminal to register the server with Claude Code.</value>
   </data>
+  <data name="Settings_BuildConfiguration" xml:space="preserve">
+    <value>Build configuration for the solution import</value>
+  </data>
+  <data name="Settings_BuildConfiguration_Tooltip" xml:space="preserve">
+    <value>Choose the configuration you last built. The import reads the output of referenced projects from its folder, for example bin\Release.</value>
+  </data>
   <data name="Settings_IncludeExternalCode" xml:space="preserve">
     <value>Include _external code</value>
   </data>

@@ -5,6 +5,8 @@ namespace CSharpCodeAnalyst.Configuration;
 
 public class AppSettings
 {
+    public const string DefaultBuildConfiguration = "Debug";
+
     private const string FileName = "appsettings.json";
 
     /// <summary>
@@ -34,6 +36,16 @@ public class AppSettings
     public bool AutomaticallyFillGapsInHierarchy { get; set; } = true;
 
     public bool IncludeExternalCode { get; set; }
+
+    /// <summary>
+    ///     The build configuration a solution is imported in. Has to be one that was built before, see
+    ///     Documentation/supported-projects.md. Free text, because a solution can define its own.
+    /// </summary>
+    public string BuildConfiguration
+    {
+        get;
+        set => field = string.IsNullOrWhiteSpace(value) ? DefaultBuildConfiguration : value.Trim();
+    } = DefaultBuildConfiguration;
 
     /// <summary>
     ///     When a solution is imported, fill the canvas with the whole graph collapsed to give an
@@ -76,6 +88,7 @@ public class AppSettings
             DefaultProjectExcludeFilter = this.DefaultProjectExcludeFilter,
             AutomaticallyFillGapsInHierarchy = this.AutomaticallyFillGapsInHierarchy,
             IncludeExternalCode = this.IncludeExternalCode,
+            BuildConfiguration = this.BuildConfiguration,
             ShowOverviewOnImport = this.ShowOverviewOnImport,
             McpServerPort = this.McpServerPort
         };

@@ -7,7 +7,7 @@ namespace CSharpCodeAnalyst.Cli;
 ///     executable (e.g. when shipped alongside <c>CSharpCodeAnalyst.exe</c>). Missing the file is
 ///     normal in standalone / CI setups and simply uses built-in defaults.
 /// </summary>
-internal sealed record CliSettings(string ProjectExcludeFilter, bool IncludeExternalCode)
+internal sealed record CliSettings(string ProjectExcludeFilter, bool IncludeExternalCode, string? BuildConfiguration = null)
 {
     public static CliSettings Default { get; } = new(string.Empty, false);
 
@@ -44,7 +44,14 @@ internal sealed record CliSettings(string ProjectExcludeFilter, bool IncludeExte
                 includeExternal = externalElement.GetBoolean();
             }
 
-            return new CliSettings(excludeFilter, includeExternal);
+            string? buildConfiguration = null;
+            if (section.TryGetProperty("BuildConfiguration", out var configurationElement) &&
+                configurationElement.ValueKind == JsonValueKind.String)
+            {
+                buildConfiguration = configurationElement.GetString();
+            }
+
+            return new CliSettings(excludeFilter, includeExternal, buildConfiguration);
         }
         catch (Exception)
         {

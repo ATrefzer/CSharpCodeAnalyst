@@ -10,7 +10,8 @@ internal sealed record ValidateOptions(
     string? SourceRoot,
     bool Quiet,
     string? ProjectExcludeFilter,
-    bool? IncludeExternalCode)
+    bool? IncludeExternalCode,
+    string? BuildConfiguration)
 {
     private static readonly HashSet<string> KnownKeys = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -22,6 +23,7 @@ internal sealed record ValidateOptions(
         "quiet",
         "exclude-projects",
         "include-external",
+        "configuration",
         "help",
         "?"
     };
@@ -65,6 +67,12 @@ internal sealed record ValidateOptions(
             return false;
         }
 
+        if (arguments.Has("configuration") && string.IsNullOrWhiteSpace(arguments.Get("configuration")))
+        {
+            problem = "Argument -configuration requires a name (-configuration:<name>).";
+            return false;
+        }
+
         bool? includeExternal = null;
         if (arguments.Has("include-external"))
         {
@@ -96,7 +104,8 @@ internal sealed record ValidateOptions(
             SourceRoot: arguments.Get("source-root"),
             Quiet: arguments.Has("quiet"),
             ProjectExcludeFilter: excludeFilter,
-            IncludeExternalCode: includeExternal);
+            IncludeExternalCode: includeExternal,
+            BuildConfiguration: arguments.Get("configuration"));
 
         problem = string.Empty;
         return true;
