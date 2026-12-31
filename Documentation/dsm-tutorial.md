@@ -15,7 +15,7 @@ The DSM and the **Code Explorer** answer different questions:
 * **Use the DSM when you want to see the whole system**: spot oversized modules, leaking internals, misplaced classes, and stray dependencies.
 * **Use the Code Explorer when you already have a starting point**, such as a class or a method: follow its calls, look at its inheritance tree, or find out who uses it.
 
-All matrix screenshots come from the **DSM** tab of **C# Code Analyst** and show an earlier version of its own source code. At that time it still contained parts of the DsmSuite viewer, so assemblies named `DsmSuite.*` appear in the examples. **Appendix A** documents the colors and explains how to navigate de DSM.
+All matrix screenshots come from the **DSM** tab of **C# Code Analyst** and show an earlier version of its own source code. At that time it still contained parts of the DsmSuite viewer, so assemblies named `DsmSuite.*` appear in the examples. **Appendix A** documents the colours and explains how to navigate the DSM.
 
 ---
 
@@ -43,7 +43,7 @@ Two reading directions follow directly:
 
 **If you keep mixing up rows and columns:** click any **row header** in C# Code Analyst. A coloured bar appears on the right edge of every related row header. **Green** means *"uses my selection"*, **blue** means *"used by my selection"*, **orange** means *"both"*. You do not need to memorize the convention to start exploring.
 
-*Note on external literature:* Some DSM tools and books use the mirrored convention (row uses column). If a matrix elsewhere appears backwards, check its convention first.
+*Note on other tools:* DsmSuite, Lattix, and IntelliJ IDEA read a cell the same way: the column uses the row. NDepend does too, but it shows every dependency twice: blue means *"column uses row"*, green means *"row uses column"*. So in NDepend, an entry above the diagonal is normal and does not mean there is a cycle.
 
 ### Applying the rule: one question, matrix and graph
 
@@ -207,12 +207,20 @@ Every orange cell lies in the row or the column of `Management`. In words: `Mana
 
 That shape tells you how to break the cycle. It is not a long ring, it is a **star around a mediator** (typical with callbacks). Since everything passes through the same hub, the same mechanism, such as an interface or an event, can often break all four pairs. Invert one direction of each pair and the star collapses into a clean hierarchy.
 
+#### Two kinds of cycles, two ways to fix them
+
+* **The classes form a cycle.** Break one direction, for example with an interface or an event.
+* **Only the namespaces form a cycle, the classes do not.** Often one class is in the wrong namespace. Move it, and the cycle is gone. You do not need a new interface.
+
+**Which direction should you cut?** Compare the two numbers of an orange pair. If one is much smaller, start there: it is less work, and it is often the direction nobody intended. If the numbers are similar, as in the example above (`12` and `9`, `4` and `4`), they do not help. Then ask which module should not know about the other.
+
 ### 3.4 "Which dependency should I clean up first?"
 
 The number in a cell counts the type-to-type dependencies behind it (not the individual calls). It means completely different things depending on where it sits:
 
 * **High numbers in expected places**, such as the `153` from `CSharpCodeAnalyst` to `CodeGraph` or the `74` from `DsmViewer.Application` to `DsmViewer.Model`, mark **load-bearing walls**. You do not want to remove them, but you want to know where they are before refactoring around them. A high number between two modules that are *supposed* to be independent means the opposite: they are fused, and the separation exists only on paper.
-* **Low numbers in unexpected places**, a lonely `1` or `2` far away from other entries, are usually a shortcut under deadline pressure or a misplaced helper class. In the screenshot at the top of this document, `CSharpCodeAnalyst` has a `1` on `DsmSuite.DsmViewer.View`. Here that single reference is intentional (embedding the viewer control, a deep module with a narrow entry point). Elsewhere, a lonely `1` is often accidental. The DSM raises the question; the code answers it.
+* **Low numbers in unexpected places**, a lonely `1` or `2` far away from other entries, are usually a shortcut under deadline pressure or a misplaced helper class. But a `1` can also be intentional. The DSM raises the question, the code answers it.
+  *Do not judge a `1` on its own:* in the screenshot at the top of this document, `CSharpCodeAnalyst` has a `1` on `DsmSuite.DsmViewer.View`. This looks like one narrow entry point: the application embeds the viewer control and nothing else. Now read further down the same column. The application also uses `ViewModel` (5), `Application` (5), `Analyzer.Model` (1), `DsmViewer.Model` (3), and `Common.Util` (1). So it does not only use the control, it also reaches into the parts behind it. The `1` is fine, but the viewer has no real boundary (see "One entry point vs. many" in 3.2).
 * **Far bottom-left entries** may be layer-skipping. They are cycle-free and will never turn orange, but a top-level module may be reaching straight past intermediate layers into a low-level one. Expected for shared models or contracts; worth checking if UI code reaches directly into persistence.
 
 **Start with the small numbers in the wrong places.** A cycle or a layering violation is a problem no matter how big its number is. But the number tells you roughly how much work it is to remove: a `2` is often done in an hour, a `90` is a project. So begin with the `1`s and `2`s. Each one you remove makes the matrix cleaner and the next problem easier to see.
@@ -295,6 +303,7 @@ Try answering these four questions before opening the answers.
 
 <details>
 <summary>Answer</summary>
+
 `CSharpCodeAnalyst` is the application at the top of the dependency chain. Any entry in its row would mean a library depends back on the application, inverting the dependency direction and making that library unusable on its own.
 
 </details>
@@ -312,6 +321,7 @@ The analyzers talk only to the SDK contract and the graph model, not to the host
 
 <details>
 <summary>Answer</summary>
+
 `Common.Util` is de facto a `DsmSuite`-internal library. Only a single type dependency ties `CSharpCodeAnalyst` to it, so for this library there is just one spot to touch (right-click the cell, then **Focus on this cell**).
 
 </details>
@@ -341,7 +351,7 @@ What is in the matrix on the **DSM** tab, what its colours mean, and how to oper
 ### What is in the matrix
 
 * **One row per type.** Methods, fields, and properties are not shown; their dependencies count towards the containing type. Types from outside the solution are left out.
-* **Namespaces that hold nothing but a single other namespace are merged into one row**, so a row can read `CSharpCodeAnalyst.CodeGraph` instead of forcing two expands that each reveal one line. A row label is always the namespace path relative to its parent
+* **Namespaces that hold nothing but a single other namespace are merged into one row**, so a row can read `CSharpCodeAnalyst.CodeGraph` instead of forcing two expands that each reveal one line. A row label is always the namespace path relative to its parent.
 * **Rows and columns are sorted automatically within each parent** so dependencies fall below the diagonal, and the members of a cycle on that level always stand next to each other. Section 3.3 and Appendix B rely on that.
 * **An expanded type has no row of its own.** If a type contains nested types, expanding it shows only those. Its own dependencies are visible again once you collapse it.
 
