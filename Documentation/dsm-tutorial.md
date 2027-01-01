@@ -6,16 +6,16 @@
 
 ## Why Use a Matrix When You Already Have a Graph?
 
-A graph visualization is intuitive at 15 elements and unreadable at 500. Edges cross and automatic layouts rearrange existing nodes whenever the graph changes (destroying your mental map).
+Graph visualizations work well with a few elements but are unreadable with hundreds. Edges cross and automatic layouts rearrange existing nodes whenever the graph changes (destroying your mental map).
 
-A Dependency Structure Matrix (DSM) trades intuitive arrows for scalability. Every element gets one row and one column. There are no crossing lines, the layout is deterministic, and hundreds of types stay readable as a single picture.
+A Dependency Structure Matrix (DSM) gives up intuitive arrows for better scalability. Each element has its own row and column. There are no crossing lines, the same code always gives the same layout, and you can see hundreds of types in one clear picture.
 
 The DSM and the **Code Explorer** answer different questions:
 
 * **Use the DSM when you want to see the whole system**: spot oversized modules, leaking internals, misplaced classes, and stray dependencies.
 * **Use the Code Explorer when you already have a starting point**, such as a class or a method: follow its calls, look at its inheritance tree, or find out who uses it.
 
-All matrix screenshots come from the **DSM** tab of **C# Code Analyst** and show an earlier version of its own source code. At that time it still contained parts of the DsmSuite viewer, so assemblies named `DsmSuite.*` appear in the examples. **Appendix A** documents the colours and explains how to navigate the DSM.
+All matrix screenshots are from the **DSM** tab in **C# Code Analyst** and show an earlier version of its own source code. Back then, it still included parts of the DsmSuite viewer, so you'll see assemblies named `DsmSuite.*` in the examples. **Appendix A** explains the colors and how to use the DSM.
 
 ---
 
@@ -25,7 +25,7 @@ All examples here follow one convention:
 
 > **A number in cell (row R, column C) means: C uses R.**
 
-A quick mnemonic: read **from the top down, then left**. Column calls row.
+Here's a quick way to remember: read **from the top down, then to the left**. The column uses the row.
 
 ```
           1  2  3
@@ -34,14 +34,14 @@ A quick mnemonic: read **from the top down, then left**. Column calls row.
 3 Storage    x  .
 ```
 
-In this small matrix (`.` marks the diagonal, `x` marks a dependency): `UI` (column 1) uses `Service` (row 2), and `Service` (column 2) uses `Storage` (row 3).
+In this small matrix, the `.` shows the diagonal and `x` marks a dependency. `UI` (column 1) uses `Service` (row 2), and `Service` (column 2) uses `Storage` (row 3).
 
 Two reading directions follow directly:
 
 * **Across a row:** *"Who uses me?"* (fan-in, afferent coupling). A full row means many parts of the system rely on this element.
 * **Down a column:** *"What do I use?"* (fan-out, efferent coupling). A full column means this element reaches into many other parts.
 
-**If you keep mixing up rows and columns:** click any **row header** in C# Code Analyst. A coloured bar appears on the right edge of every related row header. **Green** means *"uses my selection"*, **blue** means *"used by my selection"*, **orange** means *"both"*. You do not need to memorize the convention to start exploring.
+**Tip:** if you keep confusing rows and columns, just click any **row header** in C# Code Analyst. A colored bar will show up on the right edge of each related row header. **Green** means *"uses my selection"*, **blue** means *"used by my selection"*, and **orange** means *"both"*. You don't have to memorize the convention to get started.
 
 *Note on other tools:* DsmSuite, Lattix, and IntelliJ IDEA read a cell the same way: the column uses the row. NDepend does too, but it shows every dependency twice: blue means *"column uses row"*, green means *"row uses column"*. So in NDepend, an entry above the diagonal is normal and does not mean there is a cycle.
 
@@ -53,11 +53,11 @@ With the reading rule in mind, expand `AnalyzerSdk` and scan down column `1 CSha
 
 ![](Images/public-interface.png)
 
-In the Code Explorer, answering the same question takes three steps: add both assemblies, click **"Complete relationships (deep)"** on the graph toolbar (which pulls in relationships in both directions between the two assemblies), then run **"Focus on outgoing (deep)"** on `CSharpCodeAnalyst` to remove the reverse direction and keep only what the application uses. Below, `AnalyzerSdk` is still collapsed to its namespaces (expanding to individual types quickly crowds the graph):
+To answer the same question in the Code Explorer, follow three steps: add both assemblies, click **"Complete relationships (deep)"** on the graph toolbar to pull in relationships in both directions, then run **"Focus on outgoing (deep)"** on `CSharpCodeAnalyst` to keep only what the application uses. In the screenshot below, `AnalyzerSdk` is still collapsed to its namespaces, since expanding to individual types would make the graph too crowded.
 
 ![](Images/public-interface-graph.png)
 
-Both views tell the same story. The numbers differ, because the graph counts individual relationships while a DSM cell counts type-to-type dependencies. For example, if class `A` calls two methods of class `B`, the graph shows 2 and the DSM shows 1. The matrix is faster for *"what touches what across the system?"*; the graph is better for *"how does A reach B through C?"*.
+Both views show the same dependencies, but they count them differently. The graph counts each relationship, while a DSM cell counts type-to-type dependencies. For example, if class `A` calls two methods in class `B`, the graph shows 2, but the DSM shows 1. The matrix is quicker for seeing *"what connects to what across the system?"* The graph is better for tracing *"how does A reach B through C?"*
 
 **Tip:** to inspect the coupling between just two modules without reading the whole tree, **right-click the cell** where they meet and choose **Focus on this cell**. The view narrows to those two subtrees. **Full matrix** on the **DSM Tools → DSM** ribbon tab brings you back.
 
@@ -65,9 +65,9 @@ Both views tell the same story. The numbers differ, because the graph counts ind
 
 ## 2. The First Look: Seeing the Big Picture
 
-Before reading individual cells, zoom out and look at the matrix as a picture. The overall shape tells you more than any single number.
+Before you look at individual cells, zoom out and look at the matrix as a whole picture. The overall shape gives you more information than any single number.
 
-**The lower-left triangle.** In this convention, tools sort consumers toward the top and foundations toward the bottom. In a cycle-free, layered system, every entry lands in the **lower-left triangle**: elements higher up use elements further down. Dependencies flow downhill like water.
+**The lower-left triangle.** With this convention, tools put consumers at the top and foundations at the bottom. In a cycle-free, layered system, every entry falls into the **lower-left triangle**: elements higher up use those further down. Dependencies flow downward, like water.
 
 ![](Images/big-picture.png)
 
@@ -230,7 +230,7 @@ The number in a cell counts the type-to-type dependencies behind it (not the ind
 
 ### 3.5 "Is this class in the wrong namespace?"
 
-A class that belongs to a namespace usually has something to do with its neighbours there. Look for one that does not. In this example, `PriceFormatter` lives in `Orders`, next to `OrderService` and `Order`. The lines mark the two expanded namespaces, `x` marks a dependency (column uses row):
+A class that belongs to a namespace usually has something to do with its neighbors there. Look for one that does not. In this example, `PriceFormatter` lives in `Orders`, next to `OrderService` and `Order`. The lines mark the two expanded namespaces, `x` marks a dependency (column uses row):
 
 ```
                               1  2 | 3  4  5
@@ -244,7 +244,7 @@ A class that belongs to a namespace usually has something to do with its neighbo
 
 Check `PriceFormatter` (number 5) in two steps:
 
-1. **Inside its own block:** start at the diagonal cell (5, 5) and stay within the `Orders` block. Look **left** along row 5 (columns 3 and 4): empty, so no neighbour uses it. Look **up** along column 5 (rows 3 and 4): empty, so it uses no neighbour. *(For a class sitting in the middle of its block, check both directions along its row and column inside the block.)*
+1. **Inside its own block:** start at the diagonal cell (5, 5) and stay within the `Orders` block. Look **left** along row 5 (columns 3 and 4): empty, so no neighbor uses it. Look **up** along column 5 (rows 3 and 4): empty, so it uses no neighbor. *(For a class sitting in the middle of its block, check both directions along its row and column inside the block.)*
 2. **Outside its own block:** keep scanning along row 5 and column 5 outside `Orders`. Columns 1 and 2 have entries in row 5, and both users live in `Reporting`.
 
 So `PriceFormatter` has nothing to do with `Orders` and probably belongs in `Reporting`.
@@ -289,7 +289,7 @@ A side note on **unit testing**: at the class level, scan for the fullest column
 | Cross on the diagonal | God class, change amplifier | 3.1 |
 | Most rows of a module used from outside | The module hides very little, or it is an interface package | 3.2 |
 | Lonely `1` or `2` far from the diagonal | Accidental shortcut, or a narrow integration point | 3.4 |
-| Empty in its own block, busy in the neighbour's | Misplaced class | 3.5 |
+| Empty in its own block, busy in the neighbor's | Misplaced class | 3.5 |
 
 **The three-second eye test:**
 
@@ -349,7 +349,7 @@ Two places deserve a closer look:
 
 ## Appendix A: The Matrix View in C# Code Analyst
 
-What is in the matrix on the **DSM** tab, what its colours mean, and how to operate it. Most of this is not labeled in the UI itself, so use it as a lookup.
+What is in the matrix on the **DSM** tab, what its colors mean, and how to operate it. Most of this is not labeled in the UI itself, so use it as a lookup.
 
 ### What is in the matrix
 
@@ -373,14 +373,14 @@ Expanding an element draws a shaded block on the diagonal covering everything in
 > **Inside the block** = internal to that assembly or namespace.
 > **Outside the block** = crosses the boundary.
 
-Four shades of blue-grey indicate nesting depth (darker = deeper) and **repeat after four levels**: the fifth level looks like the first. On deeply nested trees, check where a block starts and ends rather than trusting the shade.
+Four shades of blue-gray indicate nesting depth (darker = deeper) and **repeat after four levels**: the fifth level looks like the first. On deeply nested trees, check where a block starts and ends rather than trusting the shade.
 
-### Cell colours
+### Cell colors
 
-| Colour | Meaning |
+| Color | Meaning |
 |---|---|
 | Light neutral | No dependency, outside any expanded block |
-| Blue-grey ramp (4 shades) | Inside an expanded block (darker = deeper) |
+| Blue-gray ramp (4 shades) | Inside an expanded block (darker = deeper) |
 | **Warm orange** | **Mutual dependency (direct two-cycle)** |
 
 Orange overrides block shading, so cycles stay visible inside expanded modules. Hovering or selecting a row or column darkens it into a crosshair, so you can follow a cell back to its two elements.
@@ -403,11 +403,11 @@ Once you zoom out far enough that numbers are no longer readable, they are dropp
 
 Diagonal block shading stays, so module structure and dependencies remain readable together. Hovering a cell still shows the exact names and weight.
 
-### Coloured bars beside row headers
+### Colored bars beside row headers
 
 The bar on the right edge of each row header is **relative to the selected row**:
 
-| Colour | Meaning |
+| Color | Meaning |
 |---|---|
 | Green | This row **uses** the selected element |
 | Blue | This row **is used by** the selected element |
