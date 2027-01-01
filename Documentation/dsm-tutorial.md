@@ -209,6 +209,8 @@ That shape tells you how to break the cycle. It is not a long ring, it is a **st
 
 #### How to resolve a cycle
 
+You do not have to remove every cycle. Some are intentional, and some design patterns even need them. But it is a good rule to keep your namespaces free of cycles. [Why look for cycles?](why-look-for-cycles.md) explains the reasons.
+
 Not every cycle needs the same fix. First find out whether the classes themselves form a cycle, or only their namespaces.
 
 If the classes form a cycle, you have to change the code. You can break one direction with an interface or an event, as in the example above. Sometimes there is a simpler way: the other class needs only a small part of your class. Move this part into a class of its own. Then both can use it, and they no longer need each other.
@@ -226,7 +228,7 @@ The number in a cell counts the type-to-type dependencies behind it (not the ind
   *Do not judge a `1` on its own:* in the screenshot at the top of this document, `CSharpCodeAnalyst` has a `1` on `DsmSuite.DsmViewer.View`. This looks like one narrow entry point: the application embeds the viewer control and nothing else. Now read further down the same column. The application also uses `ViewModel` (5), `Application` (5), `Analyzer.Model` (1), `DsmViewer.Model` (3), and `Common.Util` (1). So it does not only use the control, it also reaches into the parts behind it. The `1` is fine, but the viewer has no real boundary (see "One entry point vs. many" in 3.2).
 * **Far bottom-left entries** may be layer-skipping. They are cycle-free and will never turn orange, but a top-level module may be reaching straight past intermediate layers into a low-level one. Expected for shared models or contracts; worth checking if UI code reaches directly into persistence.
 
-**Start with the small numbers in the wrong places.** A cycle or a layering violation is a problem no matter how big its number is. But the number tells you roughly how much work it is to remove: a `2` is often done in an hour, a `90` is a project. So begin with the `1`s and `2`s. Each one you remove makes the matrix cleaner and the next problem easier to see.
+**Start with the small numbers in the wrong places.** An unwanted cycle or a layering violation is a problem, even if its number is small. But the number tells you roughly how much work it is to remove: a `2` is often done in an hour, a `90` is a project. So begin with the `1`s and `2`s. Each one you remove makes the matrix cleaner and the next problem easier to see.
 
 ### 3.5 "Is this class in the wrong namespace?"
 
