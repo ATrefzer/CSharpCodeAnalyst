@@ -87,7 +87,7 @@ Here is a good rule of thumb: **a healthy system looks boring in a DSM.** You'll
 
 Sorting makes sure that an acyclic graph fits below the diagonal and puts consumers above their providers. However, it does **not** create a unique order. Different tools may sort independent branches in different ways.
 
-So, use the DSM to check **whether** layering is correct (nothing above the diagonal), not to find out **which** numbered layer an assembly belongs to. For a clear layer view, open the graph with a hierarchical layout like **Layered**:
+So, use the DSM to check **whether** the system has clean layers (nothing above the diagonal), not to find out **which** numbered layer an assembly belongs to. Whether these are the layers you planned, you have to check yourself. For a clear layer view, open the graph with a hierarchical layout like **Layered**:
 
 ![](Images/layer-graph.png)
 
