@@ -93,6 +93,16 @@ So, use the DSM to check **whether** the system has clean layers (nothing above 
 
 *Note on shading:* expanding a module draws a shaded block on the diagonal (one shade per nesting level). That shading shows module size and nesting depth, **not** coupling. Dependencies are the numbers (or dark cells when zoomed out); mutual dependencies (direct two-cycles) are marked orange. See Appendix A for details.
 
+### What an empty cell does not tell you
+
+An empty cell means that the code has no direct reference. It does not mean that the two elements are independent. The matrix cannot show you:
+
+* **Connections made at runtime.** If a class is loaded with reflection, no cell shows it. If a class only knows an interface, you see the interface, but not the class that does the work behind it.
+* **Shared knowledge.** One class writes a file, another one reads it. If you change the format, you have to change both, but neither uses the other.
+* **External libraries.** They are not in the matrix. So you won't see if your UI code talks directly to a database library.
+
+For shared knowledge, the Git history can help: classes that often change together may have such a hidden connection. See [Analyze a GIT repository](../README.md#analyze-a-git-repository).
+
 ---
 
 ## 3. Everyday Questions a DSM Answers
