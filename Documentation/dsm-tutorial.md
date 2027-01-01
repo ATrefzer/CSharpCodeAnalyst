@@ -275,7 +275,7 @@ In a lower-triangular system, the wave travels strictly upward and stops at the 
 
 > **C# Code Analyst** computes the average transitive closure across all types as **Propagation Cost** in its system metrics. The absolute percentage is hard to judge on its own, but its **trend across releases** is useful: if it climbs steadily, the codebase is becoming entangled even when individual commits look tidy.
 
-A side note on **unit testing**: at the class level, scan for the fullest columns (highest fan-out). Those are usually the classes with the most dependencies to set up or mock, and good candidates when you want to improve testability by splitting responsibilities.
+A quick note on **unit testing**: at the class level, look for the fullest columns (highest fan-out). These are usually the classes with the most dependencies to set up or mock, and are good candidates if you want to improve testability by splitting responsibilities.
 
 ---
 
@@ -302,7 +302,7 @@ A side note on **unit testing**: at the class level, scan for the fullest column
 
 ## 5. Practice on the Real Matrix
 
-Try answering these four questions before opening the answers.
+Try to answer these four questions before looking at the answers.
 
 **1. In the screenshot at the top of this document, why is it a good sign that row 1 (`CSharpCodeAnalyst`) is completely empty?**
 
@@ -340,10 +340,10 @@ The analyzers talk only to the SDK contract and the graph model, not to the host
 
 The overall architecture is cleanly layered: almost everything lies below the diagonal, the diagonal blocks are clear, and the intentional coupling from `Analyzers` to `AnalyzerSdk` stands out as a compact rectangular band.
 
-Two places deserve a closer look:
+There are two areas that deserve a closer look:
 
-1. **The oversized top-left block ("Large Module"):** the top-level application, by far the largest block. Its columns reach down across the whole system (it wires everything together), while its rows are empty towards the outside. Internally it still breaks into sub-blocks, so it is worth checking whether parts belong in dedicated feature assemblies.
-2. **The tiny orange markers inside the `CodeGraph` block (the fifth large block along the diagonal):** internal mutual dependencies inside an otherwise clean foundation assembly. Zooming in there gives concrete, bounded refactoring targets.
+1. **The oversized top-left block ("Large Module"):** This is the top-level application and the largest block by far. Its columns reach down across the whole system, wiring everything together, while its rows are empty toward the outside. Inside, it still breaks into sub-blocks, so it's worth checking if some parts should be in separate feature assemblies.
+2. **The small orange markers inside the `CodeGraph` block (the fifth large block along the diagonal):** These show internal mutual dependencies inside an otherwise clean foundation assembly. Zooming in here gives you clear, limited refactoring targets.
 
 </details>
 
@@ -351,11 +351,11 @@ Two places deserve a closer look:
 
 ## Appendix A: The Matrix View in C# Code Analyst
 
-What is in the matrix on the **DSM** tab, what its colors mean, and how to operate it. Most of this is not labeled in the UI itself, so use it as a lookup.
+This section explains what is in the matrix on the **DSM** tab, what the colors mean, and how to use it. Most of this is not labeled in the UI, so use this as a reference.
 
 ### What is in the matrix
 
-* **One row per type.** Methods, fields, and properties are not shown; their dependencies count towards the containing type. Types from outside the solution are left out.
+* **One row per type.** Methods, fields, and properties are not shown; their dependencies count toward the containing type. Types from outside the solution are left out.
 * **Namespaces that hold nothing but a single other namespace are merged into one row**, so a row can read `CSharpCodeAnalyst.CodeGraph` instead of forcing two expands that each reveal one line. A row label is always the namespace path relative to its parent.
 * **Rows and columns are sorted automatically within each parent** so dependencies fall below the diagonal, and the members of a cycle on that level always stand next to each other. Section 3.3 and Appendix B rely on that.
 * **An expanded type has no row of its own.** If a type contains nested types, expanding it shows only those. Its own dependencies are visible again once you collapse it.
@@ -370,12 +370,12 @@ Column headers show the element name next to the number, which makes the header 
 
 ### Diagonal blocks
 
-Expanding an element draws a shaded block on the diagonal covering everything inside it:
+When you expand an element, a shaded block appears along the diagonal and covers everything inside that element.
 
 > **Inside the block** = internal to that assembly or namespace.
 > **Outside the block** = crosses the boundary.
 
-Four shades of blue-gray indicate nesting depth (darker = deeper) and **repeat after four levels**: the fifth level looks like the first. On deeply nested trees, check where a block starts and ends rather than trusting the shade.
+There are four shades of blue-gray to show how deep the nesting is. Darker shades mean deeper levels, and after four levels, the colors repeat, so the fifth level uses the first shade again. In deeply nested trees, look at where a block begins and ends instead of relying only on the color.
 
 ### Cell colors
 
@@ -389,7 +389,7 @@ Orange overrides block shading, so cycles stay visible inside expanded modules. 
 
 ### Cell numbers
 
-The number is the **dependency weight**: how many distinct type-to-type dependencies are aggregated under that pair of elements. Above `9999` it reads `>9K`; the tooltip always shows the exact count.
+The number in each cell shows the dependency weight, which is how many unique type-to-type dependencies exist between that pair of elements. If the number is over `9999`, it displays as `>9K`, but you can always see the exact count in the tooltip.
 
 > **Fully expanded, every populated cell reads `1`.** One type depending on another counts once, however many method calls or field accesses lie behind it. The larger numbers on collapsed rows are sums of the cells inside.
 
@@ -407,7 +407,7 @@ Diagonal block shading stays, so module structure and dependencies remain readab
 
 ### Colored bars beside row headers
 
-The bar on the right edge of each row header is **relative to the selected row**:
+The bar on the right side of each row header shows how that row relates to the row you have selected:
 
 | Color | Meaning |
 |---|---|
@@ -419,7 +419,7 @@ It needs a **row** selection: click a row header, or a cell, which selects its r
 
 ### Search
 
-The search box above the matrix (**Ctrl + F**) finds elements. It only marks them, it never hides any:
+The search box above the matrix (**Ctrl + F**) helps you find elements. It only highlights them and never hides anything:
 
 | Appearance | Meaning |
 |---|---|
@@ -446,13 +446,13 @@ The search box above the matrix (**Ctrl + F**) finds elements. It only marks the
   * **Compact headers** switches column headers between name plus number and number alone.
   * **Open DSI** and **Export DSI** load or save a matrix as a `.dsi` file, the exchange format of [DsmSuite](https://github.com/ernstaii/dsmsuite.sourcecode).
 
-The view is **read-only**: it is a projection of the parsed code, so there is nothing to edit here. Metrics are computed on the application's own tabs rather than shown beside the rows.
+This view is read-only because it just shows a projection of the parsed code. You can't edit anything here. Metrics are calculated in the application's own tabs, not next to the rows.
 
 ---
 
 ## Appendix B: Why the Square Contains the Cycle
 
-Section 3.3 uses the square as a search area. This appendix explains why that works. You do not need it to use the matrix.
+Section 3.3 uses the square as a search area. This appendix explains why that approach works, but you don't need to understand it to use the matrix.
 
 ### One entry above the diagonal
 
